@@ -69,7 +69,7 @@ export function InfoHover({
         onCloseAutoFocus={(e) => hovered.current && e.preventDefault()}
         className={cn(
           'w-[26rem] max-w-[calc(100vw-2rem)] text-support leading-relaxed',
-          dim && 'pr-10',
+          dim && 'border-0 pr-10',
         )}
       >
         {children}

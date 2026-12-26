@@ -26,7 +26,7 @@ export function Toaster() {
         return (
           <Toast
             key={id}
-            className={cn(dim && "flex-col items-start space-x-0 space-y-4 p-5", className)}
+            className={cn(dim && "flex-col items-start space-x-0 space-y-4 border-0 p-5", className)}
             {...props}
           >
             <div className={cn("grid gap-1", dim && "pr-6")}>
