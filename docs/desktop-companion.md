@@ -11,8 +11,9 @@ a visual novel, a launcher, anything with no caption track and no DOM.
     hotkey  ->  drag a box  ->  Google Lens  ->  Quick Reader   (Parse Text)
                                              ->  Word Lookup    (Word Lookup)
 
-The sidebar's **Video** section is the other half of the app, and it is desktop
-only:
+Two more sidebar rows are the other half of the app. **Watch Video** sits under
+**Watch** (the Android app has it too) and **Align Subtitles** under **Tools**
+(desktop only):
 
 * **Watch Video** hosts the extension's **local video player** — the same
   `extension/player.html`, unchanged, also on the tray's *Open video player*.
@@ -75,11 +76,12 @@ have to work whatever the site is showing, or failing to show.
 
 **Everything else the companion adds, the site draws.** Inside the companion
 (`isDesktopCompanion()`, the user-agent suffix) the site's sidebar grows a
-**Video** section above Content — **Watch Video** and **Align Subtitles** —
-and **Parse Text / Word Lookup** at its foot, and the Settings page grows a
+**Watch** section above Read, holding **Watch Video**, plus **Align Subtitles**
+at the end of Tools and **Parse Text / Word Lookup** at its foot, and the Settings page grows a
 **Desktop app** group beside the site's own settings
-(`client/src/components/desktop-app.tsx`). The Video section is drawn only in
-the companion, its heading included: both rows open a window of the app's own,
+(`client/src/components/desktop-app.tsx`). The Watch section, heading
+included, is drawn only in the two apps and Align Subtitles only in the
+companion: both rows open a window of the app's own,
 and on the website there is nothing listening to either. One sidebar with a desktop
 variant rather than two copies: the nav, the language picker and Resume are
 shared, and two copies would drift.
@@ -734,7 +736,7 @@ install rather than failing vaguely. A machine with no engine at all answers
 
 ## Align Subtitles
 
-The sidebar's second Video row. A folder of videos and a folder of subtitles go
+The last row of the sidebar's Tools section, desktop only. A folder of videos and a folder of subtitles go
 in; each video comes out in the output folder with its own subtitle identified,
 retimed by up to three engines and muxed in as a selectable track.
 

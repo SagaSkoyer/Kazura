@@ -139,8 +139,8 @@ function subscribe(
 
 /* ---- The desktop sidebar and the app's settings ----
  *
- * Inside the companion the sidebar grows a Video section (Watch Video, Align
- * Subtitles) and the two capture buttons, and the Settings page grows a
+ * Inside the companion the sidebar grows Watch Video, Align Subtitles (under
+ * Tools) and the two capture buttons, and the Settings page grows a
  * "Desktop app" group. The site draws
  * them; the app does the work. Every press is a message whose TYPE the host
  * acts on, and the few values that ride along (a capture mode, a settings

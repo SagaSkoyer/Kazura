@@ -99,7 +99,7 @@ export default function Create() {
       <section className="space-y-3">
         <div className="flex items-center gap-2">
           <Languages className="h-5 w-5 text-primary" />
-          <h2 className="text-2xl font-semibold leading-none tracking-tight">Create</h2>
+          <h2 className="text-2xl font-semibold leading-none tracking-tight">Create Material</h2>
         </div>
         <p className="text-sm text-muted-foreground">
           Paste any article and we'll translate and grade it into reader-ready study material.

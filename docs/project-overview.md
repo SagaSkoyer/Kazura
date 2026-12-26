@@ -709,6 +709,13 @@ while the header is showing and down once it is hidden, so the icon always shows
 what clicking it will do — same convention as the video surfaces, which rotate
 one glyph 180° instead of swapping two.
 
+**The sidebar's sections are Read, Tools and Progress, and the apps add to them.**
+Read is Library, Quick Reader, Create Material, with Comics and OCR Reader before
+Create Material in both apps. Tools is Pre-Learn and Dictionary, with Align
+Subtitles last on the desktop. Both apps also get a Watch section (Watch Video)
+above Read. A new row goes in the section for what the user does there, not for
+which host draws it.
+
 **The sidebar's mobile rail is a different list from the desktop one.** Below
 `md` the sidebar collapses to a 64px icon rail (`w-16 md:w-60`, every label
 `hidden md:inline`), and three destinations — Pre-Learn, Saved and Vocabulary —

@@ -1488,8 +1488,7 @@ the OCR language pack for the script, and a missing one is reported as
 ## Align Subtitles is a port of the retimer, and the half that is not is why it exists
 
 Full runbook: `docs/desktop-companion.md`, "Align Subtitles". The sidebar's
-**Video** section is desktop only and holds two rows: **Watch Video** (above)
-and **Align Subtitles**, which takes a folder of videos and a folder of
+**Tools** section ends, on the desktop only, with **Align Subtitles**, which takes a folder of videos and a folder of
 subtitles, works out which subtitle belongs to which video by listening to the
 video, retimes it against that video's audio and muxes it back in.
 

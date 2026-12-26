@@ -97,8 +97,8 @@ function LanguageFlag({ language, className = "w-5 h-3 flag-svg" }: { language: 
 export default function Header() {
   const { user, updateUser } = useAuth();
   const { toast } = useToast();
-  // Inside the Desktop Companion the sidebar grows its entries: the Video
-  // section (Watch Video, Align Subtitles) and the capture buttons. Fixed for
+  // Inside the Desktop Companion the sidebar grows its entries: Watch Video,
+  // Align Subtitles (under Tools) and the capture buttons. Fixed for
   // the life of the page: it is the user agent.
   const desktop = isDesktopCompanion();
   /* The Android app hosts the same player — extension/player.html, served from
@@ -360,18 +360,12 @@ export default function Header() {
         </div>
       )}
 
-      {/* Video — the two apps only, and the whole section with it. Every row
-          here opens a surface of the app's own rather than a route: on the
-          website the player belongs to the browser extension and the aligner
-          has no file system to reach, so there is nothing for either to talk
-          to. Above Content because Watch Video has always been the rail's
-          first row.
-
-          Watch Video is both apps; Align Subtitles is the desktop alone, since
-          it is folder paths and a long local process. */}
+      {/* Watch — the two apps only, and the whole section with it: Watch Video
+          opens a surface of the app's own rather than a route, and on the
+          website the player belongs to the browser extension. */}
       {(desktop || android) && (
         <>
-          <div className="hidden md:block px-3 pb-1 pt-4 text-2xs font-semibold uppercase tracking-wider text-sidebar-foreground/40">Video</div>
+          <div className="hidden md:block px-3 pb-1 pt-4 text-2xs font-semibold uppercase tracking-wider text-sidebar-foreground/40">Watch</div>
           <button
             className={navItem()}
             title="Watch Video"
@@ -380,16 +374,10 @@ export default function Header() {
             <MonitorPlay className="h-[18px] w-[18px] shrink-0" />
             <span className="hidden md:inline">Watch Video</span>
           </button>
-          {desktop && (
-            <button className={navItem()} title="Align Subtitles" onClick={() => openDesktopAligner()}>
-              <Captions className="h-[18px] w-[18px] shrink-0" />
-              <span className="hidden md:inline">Align Subtitles</span>
-            </button>
-          )}
         </>
       )}
 
-      <div className="hidden md:block px-3 pb-1 pt-4 text-2xs font-semibold uppercase tracking-wider text-sidebar-foreground/40">Content</div>
+      <div className="hidden md:block px-3 pb-1 pt-4 text-2xs font-semibold uppercase tracking-wider text-sidebar-foreground/40">Read</div>
 
       <Link href="/r">
         <button className={navItem(location === "/r")} title="Library">
@@ -426,11 +414,14 @@ export default function Header() {
         </Link>
       )}
       <Link href="/create">
-        <button className={navItem(location.startsWith("/create"))} title="Create from article">
+        <button className={navItem(location.startsWith("/create"))} title="Create Material">
           <Languages className="h-[18px] w-[18px] shrink-0" />
-          <span className="hidden md:inline">Create</span>
+          <span className="hidden md:inline">Create Material</span>
         </button>
       </Link>
+
+      <div className="hidden md:block px-3 pb-1 pt-4 text-2xs font-semibold uppercase tracking-wider text-sidebar-foreground/40">Tools</div>
+
       {/* Pre-Learn, Saved and Vocabulary are desktop-only here — on the mobile
           rail they live in the hamburger group above the footer divider. */}
       <Link href="/pre-learn">
@@ -452,6 +443,16 @@ export default function Header() {
           <span className="hidden md:inline">Dictionary</span>
         </button>
       </Link>
+
+      {/* Align Subtitles — the desktop companion alone, since it is folder paths
+          and a long local process. A tool rather than a Watch row: it prepares
+          files, and nothing is watched there. */}
+      {desktop && (
+        <button className={navItem()} title="Align Subtitles" onClick={() => openDesktopAligner()}>
+          <Captions className="h-[18px] w-[18px] shrink-0" />
+          <span className="hidden md:inline">Align Subtitles</span>
+        </button>
+      )}
 
       <div className="hidden md:block px-3 pb-1 pt-4 text-2xs font-semibold uppercase tracking-wider text-sidebar-foreground/40">Progress</div>
 
