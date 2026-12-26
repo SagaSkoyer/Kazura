@@ -17,10 +17,11 @@
  * viewer lands back on this word.
  */
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useLocation } from "wouter";
-import { Check, Link2, Loader2 } from "lucide-react";
+import { Check, Link2, Loader2, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { useAuth } from "@/contexts/AuthContext";
 import { LANGUAGES } from "@/lib/languages";
 import { parseWordRoute, wordUrl } from "@/lib/word-url";
@@ -186,23 +187,67 @@ function CopyLinkButton({ word, language }: { word: string; language: string }) 
   );
 }
 
+/* Opens another word's page in the language of the one on screen. The text is
+ * taken as the word itself: the server looks it up, nothing is parsed here. */
+function PublicWordSearch({ language }: { language: string }) {
+  const [, setLocation] = useLocation();
+  const [text, setText] = useState("");
+
+  const search = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const path = wordUrl(text, language);
+    if (!path) return;
+    setLocation(path);
+    setText("");
+    // Puts a phone's keyboard away, so the entry is not behind it.
+    (document.activeElement as HTMLElement | null)?.blur();
+    window.scrollTo(0, 0);
+  };
+
+  return (
+    <form role="search" onSubmit={search} className="relative w-full">
+      <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ui-muted" />
+      <Input
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        placeholder={`Look up a word in ${language}…`}
+        aria-label={`Look up a word in ${language}`}
+        enterKeyHint="search"
+        autoComplete="off"
+        autoCapitalize="none"
+        spellCheck={false}
+        maxLength={100}
+        className="pl-9 text-foreground"
+      />
+    </form>
+  );
+}
+
 /* The page as a signed-out visitor sees it: the sidebar's brand block over the
- * word, and a Sign in that swaps in the login screen at the SAME URL — so once
+ * word, a search for other words in the same language, and a Sign in that swaps in the login screen at the SAME URL — so once
  * the session lands, the app's own layout takes over and renders this word. */
 export function PublicWordShell({ params }: { params: { lang: string; word: string } }) {
   const [signingIn, setSigningIn] = useState(false);
   if (signingIn) return <LoginPage />;
+  const language = parseWordRoute(params.lang, params.word)?.language;
 
   return (
     <div className="min-h-screen">
-      <header className="flex items-center gap-3 bg-sidebar px-4 py-3 text-sidebar-foreground">
-        <a href="/" className="flex items-center gap-3">
+      {/* Equal side columns keep the search centred on the window; on a phone
+          it takes a row of its own under the brand and Sign in. */}
+      <header className="grid grid-cols-2 items-center gap-3 bg-sidebar px-4 py-3 text-sidebar-foreground md:grid-cols-[1fr_minmax(0,28rem)_1fr]">
+        <a href="/" className="flex items-center gap-3 justify-self-start">
           <img src={bookLogoCream} alt="Kazura" className="sidebar-brand-mark h-8 w-8 object-contain" />
           <span className="font-serif text-lg font-semibold text-[var(--sidebar-brand)]">Kazura</span>
         </a>
-        <Button size="sm" variant="secondary" className="ml-auto" onClick={() => setSigningIn(true)}>
+        <Button size="sm" variant="secondary" className="justify-self-end md:col-start-3" onClick={() => setSigningIn(true)}>
           Sign in
         </Button>
+        {language && (
+          <div className="col-span-2 md:col-span-1 md:col-start-2 md:row-start-1">
+            <PublicWordSearch language={language} />
+          </div>
+        )}
       </header>
       <main className="p-4 sm:p-6 md:p-8 space-y-4">
         <WordPage params={params} />
