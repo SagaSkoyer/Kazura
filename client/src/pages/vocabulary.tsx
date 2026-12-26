@@ -888,14 +888,14 @@ export default function Vocabulary() {
                 Import Vocabulary
               </Button>
               <Button
-                variant="destructive"
+                variant="outline"
                 size="sm"
                 onClick={handleClearVocabulary}
                 disabled={clearVocabularyMutation.isPending}
                 className="flex items-center gap-2 h-9"
               >
                 {clearVocabularyMutation.isPending ? (
-                  <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
+                  <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-current"></div>
                 ) : (
                   <Trash2 className="h-4 w-4" />
                 )}
@@ -903,8 +903,8 @@ export default function Vocabulary() {
               </Button>
               <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
                 <DialogTrigger asChild>
-                  <Button size="sm" className="h-9">
-                    <Plus className="h-4 w-4 mr-2" />
+                  <Button variant="outline" size="sm" className="flex items-center gap-2 h-9">
+                    <Plus className="h-4 w-4" />
                     Add Word
                   </Button>
                 </DialogTrigger>
