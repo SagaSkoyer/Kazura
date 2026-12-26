@@ -1272,7 +1272,7 @@ same promise the desktop's screen grabs keep.
 reimplemented.** `@/pages/quick-reader` and `@/pages/word-lookup` each take two
 new optional props — `feed`, where text arrives from when it is not the
 companion's bridge (`@/lib/text-feed`), and `embedded`, which drops the page
-heading **and the input box with its Parse / Clear (Look up / Clear) controls**,
+heading **and the input box with its Parse / Clear controls (the Dictionary's search box)**,
 because every row spent on chrome in a third of a window is a row of the
 sentence being read, and here the camera IS the input — each crop replaces the
 passage, so a Clear would only clear what the next crop replaces. Nothing else

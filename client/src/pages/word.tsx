@@ -17,15 +17,15 @@
  * viewer lands back on this word.
  */
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState } from "react";
 import { useLocation } from "wouter";
-import { Check, Link2, Loader2, Search } from "lucide-react";
+import { Check, Link2, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { useAuth } from "@/contexts/AuthContext";
 import { LANGUAGES } from "@/lib/languages";
 import { parseWordRoute, wordUrl } from "@/lib/word-url";
 import { WordEntries, keysFor, lookupFirstHit, type WordMatch } from "@/components/word-entries";
+import { WordSearchField } from "@/components/word-search-field";
 import type { DictionaryResult } from "@/lib/dictionary-store";
 import { getFrequencyTier } from "@/pages/document-reader";
 import LoginPage from "@/pages/login";
@@ -193,33 +193,22 @@ function PublicWordSearch({ language }: { language: string }) {
   const [, setLocation] = useLocation();
   const [text, setText] = useState("");
 
-  const search = (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
+  const search = () => {
     const path = wordUrl(text, language);
     if (!path) return;
     setLocation(path);
     setText("");
-    // Puts a phone's keyboard away, so the entry is not behind it.
-    (document.activeElement as HTMLElement | null)?.blur();
     window.scrollTo(0, 0);
   };
 
   return (
-    <form role="search" onSubmit={search} className="relative w-full">
-      <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ui-muted" />
-      <Input
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        placeholder={`Look up a word in ${language}…`}
-        aria-label={`Look up a word in ${language}`}
-        enterKeyHint="search"
-        autoComplete="off"
-        autoCapitalize="none"
-        spellCheck={false}
-        maxLength={100}
-        className="pl-9 text-foreground"
-      />
-    </form>
+    <WordSearchField
+      language={language}
+      value={text}
+      onChange={setText}
+      onSubmit={search}
+      maxLength={100}
+    />
   );
 }
 

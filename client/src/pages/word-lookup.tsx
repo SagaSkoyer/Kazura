@@ -30,9 +30,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { BookA, Loader2, Search, Trash2 } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
+import { BookA, Loader2 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { isDesktopCompanion, subscribeToDesktopLookup } from "@/lib/desktop-companion";
 import { dictionaryPresence } from "@/lib/dictionary-store";
@@ -44,6 +42,7 @@ import {
   lookupFirstHit,
   type WordMatch,
 } from "@/components/word-entries";
+import { WordSearchField } from "@/components/word-search-field";
 
 type AnalyzedWord = { surface: string; lemma: string };
 
@@ -54,7 +53,7 @@ const WHOLE_TEXT_MAX_CHARS = 24;
 /* `feed` and `embedded` are the OCR Reader rendering this page in its reader
  * pane — see the same pair, and the same reasoning, on `@/pages/quick-reader`:
  * embedded, the camera is the input and each crop replaces the last, so the
- * box and its Look up / Clear row are not drawn. */
+ * title and its search box are not drawn. */
 export default function WordLookup({ feed, embedded = false }: { feed?: TextFeed; embedded?: boolean } = {}) {
   const { user } = useAuth();
   const language = user?.lastLanguage || "Japanese";
@@ -80,6 +79,7 @@ export default function WordLookup({ feed, embedded = false }: { feed?: TextFeed
       if (!trimmed) {
         setMatches([]);
         setStatus("");
+        setIsLooking(false);
         return;
       }
 
@@ -180,7 +180,9 @@ export default function WordLookup({ feed, embedded = false }: { feed?: TextFeed
 
   useEffect(() => {
     const onText = ({ text }: { text: string }) => {
-      setInputText(text);
+      // The box is one line, and an input drops a line break rather than
+      // spacing it, which would run two captured lines' words together.
+      setInputText(text.replace(/\s*\n\s*/g, " "));
       void runLookupRef.current(text);
     };
     /* A feed replaces the bridge rather than joining it — see the note on the
@@ -190,14 +192,6 @@ export default function WordLookup({ feed, embedded = false }: { feed?: TextFeed
     return subscribeToDesktopLookup(onText);
   }, [feed]);
 
-  const handleClear = () => {
-    runRef.current += 1;
-    setInputText("");
-    setMatches([]);
-    setStatus("");
-    setIsLooking(false);
-  };
-
   const anyPending = matches.some((m) => m.results === null);
   const found = matches.filter((m) => m.results && m.results.length > 0);
   const missed = matches.filter((m) => m.results && m.results.length === 0);
@@ -206,45 +200,21 @@ export default function WordLookup({ feed, embedded = false }: { feed?: TextFeed
     <div className={embedded ? "space-y-3" : "space-y-4 max-w-4xl mx-auto"}>
       <section className={embedded ? "space-y-2" : "space-y-3"}>
         {!embedded && (
-          <div className="flex items-center gap-2">
-            <BookA className="h-5 w-5 text-primary" />
-            <h2 className="text-2xl font-semibold leading-none tracking-tight">Dictionary</h2>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-center gap-2">
+              <BookA className="h-5 w-5 text-primary" />
+              <h2 className="text-2xl font-semibold leading-none tracking-tight">Dictionary</h2>
+            </div>
+            <div className="w-full sm:max-w-md">
+              <WordSearchField
+                language={language}
+                value={inputText}
+                onChange={setInputText}
+                onSubmit={() => void runLookup(inputText)}
+                busy={isLooking}
+              />
+            </div>
           </div>
-        )}
-        {!embedded && (
-        <>
-        <Textarea
-          placeholder="Type or paste a word…"
-          value={inputText}
-          onChange={(e) => setInputText(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey) {
-              e.preventDefault();
-              void runLookup(inputText);
-            }
-          }}
-          rows={2}
-          className="resize-y"
-        />
-        <div className="flex gap-2">
-          <Button
-            variant="outline"
-            onClick={() => runLookup(inputText)}
-            disabled={isLooking || !inputText.trim()}
-          >
-            {isLooking ? (
-              <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-            ) : (
-              <Search className="h-4 w-4 mr-2" />
-            )}
-            Look up
-          </Button>
-          <Button variant="outline" onClick={handleClear} disabled={!inputText && !matches.length}>
-            <Trash2 className="h-4 w-4 mr-2" />
-            Clear
-          </Button>
-        </div>
-        </>
         )}
         {status && (
           <p
