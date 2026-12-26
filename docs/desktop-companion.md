@@ -142,7 +142,8 @@ the wheel across its whole rectangle,** transparent or not. So the renderer
 measures `.chrome`'s bottom edge and reports *only* the height (`shell:height`,
 `setControlsHeight`); the width is always the window's. The cost is real and
 accepted: the top ~34px of the site cannot be clicked or scrolled, which over
-the sidebar clips the upper half of the brand button. That is what a title bar
+the sidebar clips the upper part of its first row (Resume, or Watch Video when
+there is nothing to resume). That is what a title bar
 costs, and it is the reason nothing but the icons' own height may be added to
 the strip — do not pad it, and do not give it a background to make it look like
 a bar. (The site is not asked to leave room for it either: a companion-only
@@ -1097,7 +1098,7 @@ is assembled from the site's pieces and introduces none of its own:
 
 | Part | What it is a copy of |
 |---|---|
-| app bar | the sidebar brand block — bare cream mark, no tile, serif wordmark — exactly as the player's splash wears it (`.appbar`, `extension/player.css`) |
+| app bar | the brand block — bare cream mark, no tile, serif wordmark — exactly as the player's splash wears it (`.appbar`, `extension/player.css`) |
 | page head | the Settings page's `text-2xl` serif title over the dashboard's muted lede |
 | a section | the Settings page's grouped rows: an uppercase sans label over a `rounded-lg border bg-card/50` box of hairline-separated rows (`client/src/components/desktop-app.tsx`, the site's own Desktop-app group) |
 | toggles | `components/ui/switch.tsx`, via `.switch-input` in `extension/popup.css` |
@@ -1263,8 +1264,7 @@ shortcut while the app is not running; once it runs, the window's own icon
 takes over. Being TwoTone, it no longer depends on Explorer drawing it on
 white.
 
-The window draws no mark of its own — the site's sidebar carries the brand —
-so there is no cream `logo.png`.
+The window draws no mark of its own, and neither does the site's sidebar, so there is no cream `logo.png`.
 
 All of them live under `src/` rather than in a `build/` directory, and that is
 load-bearing: electron-builder packages `src/**/*` into the asar, while

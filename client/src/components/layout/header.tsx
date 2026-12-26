@@ -29,7 +29,6 @@ import { androidBridgeAvailable, openAndroidPlayer } from "@/lib/android-app";
 import { comicOcrAvailable } from "@/lib/comic-ocr";
 import { ocrReaderAvailable } from "@/lib/ocr-reader";
 import { DesktopCaptureButtons } from "@/components/desktop-app";
-import bookLogoCream from "@assets/kazura-book-logo-cream.png";
 
 /* How long the dictionary check waits (see the effect in Header). Long
  * enough for the first render's own work — preferences, last document, the
@@ -234,7 +233,8 @@ export default function Header() {
     };
   }, [user?.id, accountLanguage, toast]);
   const [savedLanguages, setSavedLanguages] = useState<string[]>([]);
-  const [lastDocument, setLastDocument] = useState<{ user_document_id: number; title: string; current_sentence: number } | null>(null);
+  // undefined until the lookup answers, null once it says there is none.
+  const [lastDocument, setLastDocument] = useState<{ user_document_id: number; title: string; current_sentence: number } | null | undefined>(undefined);
   const [location, navigate] = useLocation();
 
   // The sidebar's Resume row: the last document read in this language.
@@ -243,12 +243,11 @@ export default function Header() {
       if (user?.id) {
         try {
           const response = await fetch(`/api/user/${user.id}/last-document?language=${encodeURIComponent(selectedLanguage)}`);
-          if (response.ok) {
-            const data = await response.json();
-            setLastDocument(data.lastDocument);
-          }
+          const data = response.ok ? await response.json() : null;
+          setLastDocument((prev) => (data ? data.lastDocument ?? null : prev ?? null));
         } catch (error) {
           console.error('Failed to load last document:', error);
+          setLastDocument((prev) => prev ?? null);
         }
       }
     };
@@ -341,34 +340,25 @@ export default function Header() {
   return (
     <>
     <aside className="site-sidebar sticky top-0 z-30 flex h-screen w-16 md:w-60 shrink-0 flex-col gap-0.5 overflow-y-auto sidebar-scroll bg-sidebar px-2 md:px-3 py-4 text-sidebar-foreground">
-      {/* Brand */}
-      <Link href="/">
-        <button className="mb-3 flex w-full items-center gap-3 px-1.5 md:px-2 py-1">
-          {/* The bare cream mark, with no gradient tile behind it. Every colour
-              scheme's --sidebar-background is dark except eReader - Contrast,
-              whose white sidebar inverts the mark to black in index.css
-              (`.sidebar-brand-mark`). The word-mark reads --sidebar-brand for
-              the same reason. */}
-          <img src={bookLogoCream} alt="Kazura" className="sidebar-brand-mark h-9 w-9 shrink-0 object-contain" />
-          <span className="hidden md:block font-serif text-lg font-semibold text-[var(--sidebar-brand)]">Kazura</span>
-        </button>
-      </Link>
-
-      {/* Resume — the slot is always reserved (one nav row tall) so the nav
-          below it does not shift down when the last-document lookup resolves. */}
-      <div className="h-10 shrink-0">
-        {lastDocument && (
-          <button
-            onClick={() => navigate(`/r/read/${lastDocument.user_document_id}`)}
-            className={cn(navRow, "h-10 bg-[var(--sidebar-resume)] text-[var(--sidebar-brand)] shadow-[inset_0_0_0_1px_var(--sidebar-resume-ring)] hover:bg-[var(--sidebar-resume-hover)]")}
-            title={`Resume - ${lastDocument.title}`}
-          >
-            <Play className="h-[18px] w-[18px] shrink-0" />
-            {/* block, not inline: an inline box will not ellipsis its overflow */}
-            <span className="hidden min-w-0 flex-1 truncate text-left md:block">Resume - {lastDocument.title}</span>
-          </button>
-        )}
-      </div>
+      {/* Resume, the rail's first row. Its slot is held (one nav row tall) while
+          the last-document lookup is in flight, so the nav below does not shift
+          when a document arrives, and closes once the answer is "none": there
+          is nothing above it, so an empty slot would be a gap at the top. */}
+      {lastDocument !== null && (
+        <div className="h-10 shrink-0">
+          {lastDocument && (
+            <button
+              onClick={() => navigate(`/r/read/${lastDocument.user_document_id}`)}
+              className={cn(navRow, "h-10 bg-[var(--sidebar-resume)] text-[var(--sidebar-brand)] shadow-[inset_0_0_0_1px_var(--sidebar-resume-ring)] hover:bg-[var(--sidebar-resume-hover)]")}
+              title={`Resume - ${lastDocument.title}`}
+            >
+              <Play className="h-[18px] w-[18px] shrink-0" />
+              {/* block, not inline: an inline box will not ellipsis its overflow */}
+              <span className="hidden min-w-0 flex-1 truncate text-left md:block">Resume - {lastDocument.title}</span>
+            </button>
+          )}
+        </div>
+      )}
 
       {/* Video — the two apps only, and the whole section with it. Every row
           here opens a surface of the app's own rather than a route: on the
