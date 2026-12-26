@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Mined cards — Kazura</title>
+    <link rel="stylesheet" href="ui-tokens.css" />
+    <link rel="stylesheet" href="fonts/ui.css" />
+    <link rel="stylesheet" href="mined.css" />
+  </head>
+  <body>
+    <!-- A window of its own, not a modal on a scrim: the OS chrome already
+         supplies the frame (and the close button), so this page IS the
+         window rather than a card floating inside one. The queue is an
+         extension-only concept — the cards live in chrome.storage/IndexedDB and
+         in the user's own saved rows, and they leave over AnkiConnect on
+         localhost, which is a place only the extension can reach. So there is
+         no page on kazura.io for this, and the popup opens this window
+         rather than a tab on the site. -->
+    <div class="page">
+      <header class="modal__head">
+        <img class="brandmark" src="icons/logo-cream.png" alt="" aria-hidden="true" />
+        <div class="modal__titles">
+          <h1 id="modal-title" class="modal__title">Mined cards</h1>
+          <p id="modal-sub" class="modal__sub">Saved for later — cue them up and send them to Anki.</p>
+        </div>
+        <div class="lang-control">
+          <button id="language-btn" class="lang-btn" title="Language" type="button">
+            <span id="language-flag" class="lang-flag" aria-hidden="true"></span>
+            <span id="language-name" class="sr-only">Language</span>
+          </button>
+          <div id="language-menu" class="lang-menu hidden"></div>
+        </div>
+      </header>
+
+      <!-- AnkiConnect is the only bridge this window uses: no .apkg, no
+           server-side deck build. Same probe and same wording as the local
+           player's mined-cards pane (player.js buildAnkiStatusRow). -->
+      <div class="bar">
+        <div class="conn">
+          <span id="conn-icon" class="conn__icon" aria-hidden="true"></span>
+          <span id="conn-text" class="conn__text">Checking Anki…</span>
+          <button id="recheck-btn" class="icon-glyph-btn" type="button" title="Recheck Anki connection" aria-label="Recheck Anki connection">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+              <polyline points="21 3 21 9 15 9" />
+            </svg>
+          </button>
+          <!-- Only shown when the probe fails: the checklist behind it is the
+               answer to "why can't it find Anki?", which a connected window
+               never asks. Same steps as the mining editor's (mine-anki.js
+               fillAnkiSetupTip). -->
+          <span id="conn-tip" class="conn__tip hidden">
+            <button class="icon-glyph-btn" type="button" aria-label="How to connect Anki" aria-describedby="conn-tip-body">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="9" />
+                <path d="M12 11v5" />
+                <path d="M12 7.6h.01" />
+              </svg>
+            </button>
+            <span id="conn-tip-body" class="conn__tip-body" role="tooltip"></span>
+          </span>
+        </div>
+        <div class="deck">
+          <label for="deck-select">Deck</label>
+          <select id="deck-select"></select>
+        </div>
+      </div>
+
+      <div id="conn-help" class="help hidden"></div>
+
+      <div class="modal__body">
+        <div id="list" class="cards"></div>
+      </div>
+
+      <footer class="modal__foot">
+        <label class="selectall">
+          <input id="select-all" type="checkbox" />
+          <span id="summary">No cards yet</span>
+        </label>
+        <div id="status" class="status"></div>
+        <button id="send-btn" class="btn -primary" type="button">Send to Anki</button>
+      </footer>
+    </div>
+
+    <!-- mining.js owns the local queue and its IndexedDB media store;
+         mine-anki.js owns the note type and the AnkiConnect transport. Both are
+         classic scripts sharing globals, and both expect their host page to
+         provide `bg` and `opts` — mined.js does that, so it loads first. -->
+    <script src="mined.js"></script>
+    <script src="mining.js"></script>
+    <script src="mine-anki.js"></script>
+  </body>
+</html>

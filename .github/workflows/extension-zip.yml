@@ -1,0 +1,145 @@
+# Builds kazura-extension.zip from extension/ on every push that touches the
+# extension, and republishes it as the rolling
+# `latest-prerelease` release so the newest build is always one stable URL away:
+#
+#   https://github.com/SagaSkoyer/Kazura/releases/download/latest-prerelease/kazura-extension.zip
+#
+# and the same for the `beta` branch, at `latest-prerelease-beta`.
+#
+# The build itself is tools/build_zip.py — the same command CLAUDE.md documents
+# for a local rebuild, so CI and a developer's machine produce the same archive
+# and the sanity checks (every expected entry present, forward-slash entry names
+# only) run on both. The script exits non-zero when one fails, which fails the
+# job.
+#
+# The zip is never committed: Extension_zip/ is git-ignored build output, and the
+# release asset is the only published copy, as it is for the desktop and
+# Android apps.
+name: Extension zip
+
+on:
+  push:
+    paths:
+      - "extension/**"
+      - "tools/build_zip.py"
+      - "tools/set_channel.py"
+      - ".github/workflows/extension-zip.yml"
+  pull_request:
+    paths:
+      - "extension/**"
+      - "tools/build_zip.py"
+      - "tools/set_channel.py"
+      - ".github/workflows/extension-zip.yml"
+  workflow_dispatch:
+
+concurrency:
+  # One build per branch; a newer push supersedes an in-flight one.
+  group: extension-zip-${{ github.ref }}
+  cancel-in-progress: true
+
+# `beta` and `main` publish separately. A beta build talks to beta.kazura.io
+# (tools/set_channel.py) and goes to its own release; any other branch only
+# builds, so a work in progress never replaces either download.
+env:
+  CHANNEL: ${{ (github.ref == 'refs/heads/beta' || github.base_ref == 'beta') && 'beta' || 'main' }}
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Switch to the beta address and IDs
+        if: env.CHANNEL == 'beta'
+        run: python tools/set_channel.py beta
+
+      - name: Build the extension zip
+        run: |
+          python tools/sync_ui_tokens.py --check
+          python tools/build_zip.py
+
+      - name: Report the manifest version
+        id: meta
+        run: |
+          version=$(python -c "import json;print(json.load(open('extension/manifest.json'))['version'])")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "manifest version $version" >> "$GITHUB_STEP_SUMMARY"
+          ls -l Extension_zip/kazura-extension.zip >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the build as a workflow artifact
+        # Pull requests only, for the same reason as the desktop workflow: a
+        # branch push publishes the release below, which serves the same zip
+        # from storage that is not metered, so uploading both charged the
+        # artifact quota ~17 MB per push for a build already available. A PR
+        # build publishes nothing, which is the case this exists for.
+        if: github.event_name == 'pull_request'
+        # And it must never take the release with it — that is exactly how a
+        # full artifact quota came to skip a publish and leave a build nobody
+        # could download.
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: kazura-extension-${{ steps.meta.outputs.version }}-${{ github.sha }}
+          path: |
+            Extension_zip/kazura-extension.zip
+            Extension_zip/manifest.json
+            Extension_zip/config.js
+          retention-days: 7
+          compression-level: 0
+
+      - name: Publish the rolling latest-prerelease build
+        # Only from a branch push in this repository: a pull_request run has no
+        # write token on a fork, and a PR build must not overwrite the shared
+        # prerelease asset anyway.
+        if: github.event_name != 'pull_request' && !github.event.repository.fork && (github.ref_name == 'main' || github.ref_name == 'beta')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=latest-prerelease
+          label="Main"
+          if [ "$CHANNEL" = beta ]; then tag="$tag-beta"; label="Beta"; fi
+          notes=$(printf '%s\n' \
+            "Automatic build of \`extension/\` — manifest version ${{ steps.meta.outputs.version }}." \
+            "" \
+            "- branch: \`${{ github.ref_name }}\`" \
+            "- commit: ${{ github.sha }}" \
+            "- built: $(date -u '+%Y-%m-%d %H:%M UTC')" \
+            "" \
+            "Unpacked install: download \`kazura-extension.zip\`, unzip it, then load the folder at \`chrome://extensions\` with Developer mode on." \
+            "" \
+            "This tag always points at the newest build of this branch; it is not a stable release.")
+          # Move the tag first — gh release edit does not retarget an existing
+          # release's commit, and a release still pinned to an old commit is a
+          # lie about what the asset contains.
+          git tag -f "$tag" "${{ github.sha }}"
+          git push -f origin "refs/tags/$tag"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release edit "$tag" \
+              --prerelease \
+              --title "${label}: Chrome extension" \
+              --notes "$notes" \
+              --target "${{ github.sha }}"
+            gh release upload "$tag" \
+              Extension_zip/kazura-extension.zip \
+              Extension_zip/manifest.json \
+              Extension_zip/config.js \
+              --clobber
+          else
+            gh release create "$tag" \
+              Extension_zip/kazura-extension.zip \
+              Extension_zip/manifest.json \
+              Extension_zip/config.js \
+              --prerelease \
+              --title "${label}: Chrome extension" \
+              --notes "$notes" \
+              --target "${{ github.sha }}"
+          fi
+          echo "published $tag" >> "$GITHUB_STEP_SUMMARY"

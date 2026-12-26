@@ -1,0 +1,17 @@
+# Gradle and Android Studio output. Nothing generated is committed except the
+# launcher icons (tools/build_icons.py) and the Gradle wrapper.
+.gradle/
+build/
+app/build/
+local.properties
+.idea/
+*.iml
+.kotlin/
+captures/
+# Never commit a signing key. CI reads it from repository secrets.
+*.jks
+*.keystore
+# The smoke test's Playwright, installed with --no-save.
+test/node_modules/
+test/package-lock.json
+dist/

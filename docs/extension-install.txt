@@ -1,0 +1,36 @@
+Kazura Chrome Extension — Local Installation Guide
+======================================================
+
+STEP 1 — Configure the backend URL
+-----------------------------------
+The production package already points to https://kazura.io. For another
+environment, edit KAZURA_API_BASE in config.js and add the same origin to
+host_permissions in manifest.json.
+
+
+STEP 2 — Re-zip the extension (if loading from zip)
+----------------------------------------------------
+After editing the files, re-zip the extension folder contents into a new zip
+before loading it into Chrome. The zip must contain the files at the root
+level (not inside a subfolder).
+
+
+STEP 3 — Load the extension in Chrome
+--------------------------------------
+1. Go to chrome://extensions
+2. Enable "Developer mode" (toggle, top-right corner)
+3. Click "Load unpacked" and select the extension/ folder
+   OR drag-and-drop the .zip file if your browser supports it
+4. The Kazura icon will appear in your toolbar (pin it via the puzzle-piece icon)
+
+
+STEP 4 — Make sure the Kazura backend is running
+----------------------------------------------------
+The extension talks to the Kazura API configured in config.js. Make sure
+that server is running before testing sign-in.
+
+
+STEP 5 — Test
+--------------
+Click the Kazura toolbar icon, enter your Kazura username (or email) and
+password, and confirm your account appears in the popup.

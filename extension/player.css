@@ -1,0 +1,1343 @@
+/* Kazura Local Player — standalone extension page.
+   Palette, radii and type follow the main site's dark theme; see the :root
+   block below for the mapping back to client/src/index.css — except the
+   splash, which overrides it with the site's Monochrome inks (the
+   `:root:has(.splashpage)` block further down). The splash in
+   particular is built from the same pieces as the web app: an app bar carrying
+   the sidebar's brand block, a serif page heading, and the dashboard's cards.
+   Keep the token block below in sync with the identical one in popup.css. */
+
+:root {
+  color-scheme: dark;
+
+  /* Lifted verbatim from the main site's dark theme — the `.color-scheme-dark`
+     block in client/src/index.css. Keep these in sync with it; the player used
+     to have its own gold palette, which is why it looked like a different
+     product. The primary is the site's brand green flattened to a neutral
+     grey (same lightness role, 0% saturation) — the extension is monochrome,
+     and the only colour that survives is the amber/red status pair. */
+  --bg: var(--ui-bg-primary);            /* --background      */
+  --bg-2: var(--ui-surface);          /* --card / --popover */
+  --card: var(--ui-surface);          /* --card            */
+  --card-hover: var(--ui-surface-hover);    /* --muted / --secondary */
+  --border: var(--ui-border);        /* --border / --input */
+  --border-strong: var(--ui-border-strong);  /* --slate-200       */
+  /* Most card borders on the site are `border-border/60` — the border token at
+     60% alpha over whatever sits behind it. */
+  --border-soft: var(--ui-border);
+  --text: var(--ui-text-primary);          /* --foreground      */
+  --muted: var(--ui-text-secondary);         /* --muted-foreground */
+  --faint: var(--ui-text-muted);          /* between muted-fg and border */
+  --primary: var(--ui-button-primary);         /* --primary / --accent, flattened to grey */
+  --primary-strong: var(--ui-button-primary-hover);  /* --chart-1, for hover/emphasis */
+  --primary-text: var(--ui-button-primary-text);  /* --primary-foreground */
+  --primary-soft: var(--ui-surface-hover); /* the `bg-primary/10` icon chips */
+  --primary-veil: transparent; /* the `to-primary/5` card washes  */
+  --danger: var(--ui-text-primary);         /* --destructive     */
+  --amber: var(--ui-text-secondary);         /* --amber-500       */
+  --sidebar: var(--ui-bg-secondary);       /* --sidebar-background */
+
+
+  /* Tailwind radii against the site's --radius: 0.625rem. */
+  --radius-md: var(--ui-radius-sm);    /* rounded-md — buttons, selects              */
+  --radius: var(--ui-radius-md);      /* rounded-lg — grouped boxes, drop zones     */
+  --radius-card: 12px; /* rounded-xl — cards, popovers, icon chips   */
+
+  /* Tailwind's shadow-sm/md are tuned for a light page; on a dark surface the
+     same geometry needs more alpha to register at all. */
+  --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.30);
+  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.36), 0 2px 4px -2px rgba(0, 0, 0, 0.36);
+  --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.42), 0 4px 6px -4px rgba(0, 0, 0, 0.42);
+
+  /* Primary is a mid grey that would disappear against arbitrary video, so
+     everything drawn ON the picture uses a lighter step of the same grey —
+     and the SAME value as the streaming card's `--s-primary` (content.css),
+     deliberately: a word wash, a mined-card confirmation and a drop target
+     must not be two different tones depending on which surface the video is
+     playing on. They once drifted apart (`hsl(110, 32%, 62%)` here, `hsl(110,
+     22%, 52%)` there), which is exactly what this comment exists to stop. */
+  --primary-on-video: hsl(0, 0%, 80%);
+  /* Chrome type is the site's UI face, Inter (tailwind.config.ts
+     fontFamily.sans), self-hosted in fonts/ui.css. The Noto CJK families stay in
+     the stack because chrome text includes video filenames and subtitle track
+     labels, which are routinely Japanese. Reading text is a separate concern —
+     it uses --sans-cjk below. */
+  --sans: var(--ui-font-ui);
+  /* Headings, matching the site's Literata. Self-hosted alongside Noto. */
+  --serif: var(--ui-font-head);
+  /* Piece 7: one type system for the whole player. Noto Sans (+ the CJK
+     siblings) is SELF-HOSTED in fonts/ and loaded by fonts/fonts.css, so the
+     player never depends on the network. The system fonts after it are a last
+     line of defence only — they'd only ever be reached if a woff2 were missing
+     from the build. */
+  --sans-cjk: "Noto Sans", "Noto Sans JP", "Noto Sans KR", "Noto Sans SC",
+    "Hiragino Sans", "Yu Gothic UI", "Yu Gothic", Meiryo,
+    "Apple SD Gothic Neo", "Malgun Gothic",
+    "PingFang SC", "Microsoft YaHei",
+    ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+}
+
+body.kazura-local-player {
+  /* Flat, exactly like the site. The splash used to sit on a radial gradient,
+     which is a shape the web app never uses; its structure now comes from the
+     app bar and the cards instead. */
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 15px;
+  -webkit-font-smoothing: antialiased;
+  /* This is an app, not a document: dragging across the toolbar, the subtitle
+     or a popup should never leave a trail of blue selection. Text that is
+     actually worth copying opts back in below. */
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Where selection IS the point: form fields, the strings the user has to copy
+   out (the AnkiConnect origin, a mined card's sentence), and the subtitle
+   itself — shift-dragging across it is how a user overrides the tokenizer's
+   idea of where a word ends (extension/word-selection.js), and a line that
+   cannot be selected cannot be corrected. The same rule is on
+   `.s-spoken-line` in content.css, for the streaming card's copy of the
+   gesture. */
+input, select, textarea,
+.minepanel__origin,
+.minerow__sentence,
+.subov__primary {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+/* And when something is selected, use the brand colour rather than the
+   browser's default blue. */
+::selection {
+  background: color-mix(in srgb, var(--primary) 60%, transparent);
+  color: var(--text);
+}
+
+/* Bookish headings, same as the site (client/src/index.css h1-h4). */
+h1, h2, h3, h4 {
+  font-family: var(--serif);
+  letter-spacing: -0.01em;
+}
+
+/* Match the site's dark scrollbars rather than Chrome's default light ones. */
+* { scrollbar-color: var(--ui-n600) var(--ui-bg-secondary); }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: var(--ui-bg-secondary); }
+::-webkit-scrollbar-thumb { background: var(--ui-n600); border-radius: 4px; }
+::-webkit-scrollbar-thumb:hover { background: var(--ui-n500); }
+
+/* ---------- The splash wears the site's Monochrome scheme ----------
+   The splash is a page of the site's own chrome — sidebar brand block,
+   dashboard heading, drop zone, "Continue watching" card — so it takes the
+   site's palette: `.color-scheme-mono` in client/src/index.css, the scheme the
+   site paints with, mapped onto the token names above. The warm block above is
+   the retired Dark scheme and stays only for the player view, where it is
+   shared with popup.css and desktop/src/renderer/tokens.css.
+
+   Scoped with :has() on the root rather than on `.splashpage`, so the body's
+   background and the page scrollbar follow too, and so the mining panel
+   (mounted in #player-root while the splash is up) opens on the same inks as
+   the page under it. renderPlayer() wipes the splash, and the player view is
+   back on the shared block.
+
+   Only Monochrome's six inks below — no fifth grey. KEEP IN STEP WITH
+   client/src/index.css, as desktop/src/renderer/site-schemes.css does. */
+:root:has(.splashpage) {
+  --bg: var(--ui-bg-primary);                          /* --background                    */
+  --bg-2: var(--ui-surface);                        /* --card / --popover              */
+  --card: var(--ui-surface);                        /* --card                          */
+  --card-hover: var(--ui-surface-hover);                  /* --muted / --secondary           */
+  --border: var(--ui-border);                      /* --border / --input              */
+  --border-strong: var(--ui-border-strong);               /* --slate-200                     */
+  --border-soft: var(--ui-border);
+  --text: var(--ui-text-primary);                        /* --foreground                    */
+  --muted: var(--ui-text-secondary);                       /* --muted-foreground              */
+  --faint: var(--ui-text-muted);
+  --primary: var(--ui-button-primary);                     /* --primary / --ring              */
+  --primary-strong: var(--ui-button-primary-hover);
+  --primary-text: var(--ui-button-primary-text);                /* --primary-foreground            */
+  --primary-soft: var(--ui-surface-hover);
+  --primary-veil: transparent;
+  --danger: var(--ui-text-primary);                      /* --destructive                   */
+  --amber: var(--ui-text-secondary);                       /* --amber-500                     */
+  --sidebar: var(--ui-bg-secondary);                     /* --sidebar-background            */
+  /* The dashboard's book block runs from-primary to --book-edge. */
+  --book-edge: var(--ui-n600);                   /* --book-edge                     */
+  --book-ink: var(--ui-n100);
+}
+:root:has(.splashpage) * { scrollbar-color: var(--ui-n600) var(--ui-bg-primary); }
+:root:has(.splashpage) ::-webkit-scrollbar-track { background: var(--ui-bg-primary); }
+:root:has(.splashpage) ::-webkit-scrollbar-thumb { background: var(--ui-n600); }
+:root:has(.splashpage) ::-webkit-scrollbar-thumb:hover { background: var(--ui-n500); }
+
+#player-root { min-height: 100vh; display: flex; flex-direction: column; }
+
+/* App bar + splash together, so a drop anywhere on the page is caught. */
+.splashpage { flex: 1; display: flex; flex-direction: column; }
+
+/* ---------- App bar ----------
+   The web app's chrome is a sidebar whose top block is the brand: a
+   gradient tile with the cream mark, then "Kazura" in Literata
+   (components/layout/header.tsx). A full-width page can't carry a sidebar, so
+   the splash wears the same block as a bar, on Monochrome's #1A1A1A sidebar
+   ground a step below the #252525 page, so it reads as chrome over it. */
+
+.appbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 20px;
+  background: var(--sidebar);
+  border-bottom: 1px solid var(--border);
+}
+/* header.tsx: the bare cream mark, `h-9 w-9 object-contain`, with no tile
+   behind it — the sidebar dropped its gradient tile and this bar follows. The
+   site draws the source PNG, which carries ~10% transparent padding that
+   icons/logo-cream.png has cropped away, so 32px here lands the ink at the same
+   optical size as the site's 36px box. */
+.brandmark {
+  display: block;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  object-fit: contain;
+}
+
+.appbar__name {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 18px;   /* text-lg, matching the sidebar wordmark */
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: #fff;
+}
+/* ---------- Splash ---------- */
+
+.splash {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  padding: 40px 24px 64px;
+}
+
+/* The dashboard opens with a serif h1 and one muted line under it
+   (pages/dashboard-simple.tsx). Same here, so the page has a head instead of a
+   floating logo. */
+.splash__head {
+  width: min(620px, 100%);
+  margin-bottom: 2px;
+}
+.splash__head h1 {
+  margin: 0;
+  font-size: 30px;      /* text-3xl */
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.splash__head p {
+  margin: 6px 0 0;
+  font-size: 15px;
+  color: var(--muted);
+}
+
+/* The drop zone doubles as the "add files" card. The site's file drop targets
+   are `border-2 border-dashed rounded-lg p-6 text-center` (pages/vocabulary.tsx,
+   components/pre-learn-upload-dialog.tsx). Their hover highlight is deliberately
+   not copied: those zones are themselves clickable, this one delegates to the
+   buttons inside it. */
+.dropzone {
+  width: min(620px, 100%);
+  background: var(--card);
+  border: 2px dashed var(--border-strong);
+  border-radius: var(--radius);
+  padding: 36px 32px;
+  text-align: center;
+  transition: border-color .15s, background .15s;
+}
+.dropzone.-dragging {
+  border-color: var(--primary);
+  background: var(--card-hover);
+}
+
+/* The site puts feature and action icons in a tinted rounded square rather than
+   loose on the surface: h-11 w-11 rounded-xl bg-primary/10 text-primary. */
+.dropzone__icon {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  margin: 0 auto 14px;
+  border-radius: var(--radius-card);
+  background: var(--primary-soft);
+  color: var(--primary-strong);
+}
+.dropzone__title {
+  font-family: var(--serif);
+  font-size: 19px;
+  font-weight: 600;
+  margin: 0 0 5px;
+}
+.dropzone__hint { font-size: 13.5px; color: var(--muted); margin: 0 0 20px; }
+
+.dropzone__actions {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+/* components/ui/button.tsx: rounded-md h-10 px-4 text-sm font-medium, primary
+   hovering to `bg-primary/90` (which darkens against the page, rather than the
+   brightness bump this used to do). */
+button {
+  font-family: inherit;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-strong);
+  font-size: 14px;
+  font-weight: 500;
+  padding: 9px 16px;
+  cursor: pointer;
+  background: transparent;
+  color: var(--text);
+  transition: background .15s, border-color .15s, color .15s;
+}
+button:hover { background: var(--card-hover); }
+button.-primary {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--primary-text);
+  font-weight: 600;
+}
+button.-primary:hover {
+  background: color-mix(in srgb, var(--primary) 90%, var(--bg));
+  border-color: color-mix(in srgb, var(--primary) 90%, var(--bg));
+}
+/* The site's `secondary` variant: a filled neutral chip, hovering to 80%. */
+button.-secondary {
+  background: var(--card-hover);
+  border-color: var(--card-hover);
+}
+button.-secondary:hover { background: color-mix(in srgb, var(--card-hover) 80%, var(--bg)); }
+
+/* One focus treatment for every control, matching the site's
+   `focus-visible:ring-2 ring-ring ring-offset-2 ring-offset-background`. The
+   player had no focus styling at all, so keyboard users had nothing to follow. */
+button:focus-visible,
+select:focus-visible,
+input:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid var(--primary-strong);
+  outline-offset: 2px;
+}
+
+.dropzone__formats {
+  margin-top: 18px;
+  font-size: 12px;
+  color: var(--faint);
+  line-height: 1.5;
+}
+.dropzone__formats code {
+  color: var(--muted);
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 11px;
+}
+
+/* Sign-in state and the mined-cards backlog sit on one row under the drop zone
+   rather than stacking as two more centred blocks. */
+.splash__meta {
+  width: min(620px, 100%);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+/* ---------- Player view ---------- */
+
+.player {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  position: relative;
+}
+
+/* ---------- Collapsing toolbar ----------
+   The bar overlays the stage and opens only from its chevron. */
+
+/* The bar and everything in it are the streaming card's top bar
+   (`.s-topbar` and friends in content.css), token for token. Both sit on top of
+   moving video rather than on the site's flat page, so they take their colours
+   from that overlay's palette and NOT from the player's page tokens above: the
+   page tokens are opaque card/border values tuned for a dark page, and a bar
+   built from them reads as a panel dropped on the film instead of glass laid
+   over it. Keep this block in sync with the `#kazura-video-overlay` block at
+   the top of content.css — the two bars must not drift again.
+
+   Declared on `.player__peek-controls` as well: the collapsed chevron is
+   absolutely positioned outside the bar, but it is the same control on the
+   same film and reads from the same palette. */
+.player__bar,
+.player__peek-controls {
+  --s-bar-fill: color-mix(in srgb, var(--ui-n950) 72%, transparent);
+  --s-bar-blur: 14px;
+  --s-bar-border: color-mix(in srgb, var(--ui-n100) 18%, transparent);
+  --s-bar-text: var(--ui-n100);
+  --s-bar-muted: color-mix(in srgb, var(--ui-n100) 58%, transparent);
+  --s-bar-primary: hsl(0, 0%, 80%);
+  /* The flag menu is the one popover that opens out of the bar without being
+     part of its row of controls, so it takes content.css's flat `--s-panel`
+     rather than the bar's glass — same split as the streaming card. */
+  --s-bar-panel: color-mix(in srgb, var(--ui-n800) 90%, transparent);
+}
+
+.player__bar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 12px;
+  color: var(--s-bar-text);
+  background: var(--s-bar-fill);
+  backdrop-filter: blur(var(--s-bar-blur));
+  -webkit-backdrop-filter: blur(var(--s-bar-blur));
+  border-bottom: 1px solid var(--s-bar-border);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.34);
+  transform: translateY(-100%);
+  opacity: 0;
+  transition: transform .18s ease, opacity .18s ease;
+}
+.player.-barpinned .player__bar {
+  transform: none;
+  opacity: 1;
+}
+
+/* The card's `.s-btn`, in both states. Collapsed
+   (`.player__peek-controls`) the chevron carries no pill and no background,
+   which is what the streaming card's `.s-topbar--collapsed` shows — but the
+   card renders those two buttons as plain `.s-btn`s, so the INK is
+   full-strength bar text and hovering still raises a hairline border and a
+   faint wash. This used to be a dimmed 50% white with no hover pill, which the
+   card never had; the open bar then re-stated the card's values on top of it,
+   so the same chevron changed colour when the bar opened. One rule now, and no
+   in-bar override. */
+.player__peek {
+  min-width: 28px;
+  height: 28px;
+  display: inline-grid;
+  place-items: center;
+  padding: 0 6px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--s-bar-text);
+  transition: color .15s ease, border-color .15s ease, background-color .15s ease, transform .18s ease;
+}
+.player__peek:hover {
+  border-color: var(--s-bar-border);
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--s-bar-text);
+}
+.player__peek svg { width: 15px; height: 15px; display: block; }
+.player__peek.-pinned { transform: rotate(180deg); }
+/* Same offset as the card's `.s-topbar--collapsed` (top 8px, left 8px), so the
+   chevron does not move by two pixels between the two surfaces. */
+.player__peek-controls {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 21;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.player.-barpinned .player__peek-controls { display: none; }
+/* The card has no equivalent (there is nowhere to go back to on a web page),
+   so it is drawn as a wider `.s-btn`: same hairline-on-hover treatment, sized
+   for a text label. */
+.player__back {
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--s-bar-text);
+  font-size: 12px;
+}
+.player__back:hover {
+  border-color: var(--s-bar-border);
+  background: rgba(255, 255, 255, 0.08);
+}
+/* Occupies the slot the card fills with `.s-topbar-status`, and is drawn the
+   same way: muted, small, ellipsised — the bar's controls are what the eye
+   should land on, not the filename. */
+.player__title {
+  /* Filenames are frequently CJK — use the fallback-rich stack. */
+  font-family: var(--sans-cjk);
+  font-weight: 500;
+  font-size: 12px;
+  color: var(--s-bar-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex: 1;
+}
+.player__subtitle-error {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 auto;
+  padding: 0;
+  color: var(--ui-button-primary-text);
+  background: var(--ui-button-primary);
+  border: 1px solid rgba(255,255,255,.34);
+  border-radius: 6px;
+  cursor: pointer;
+}
+.player__subtitle-error:hover, .player__subtitle-error:focus-visible { background: var(--ui-button-primary-hover); border-color: #fff; }
+.player__subtitle-error:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.player__subtitle-error.-copied { background: var(--ui-button-secondary); color: var(--ui-text-primary); }
+
+/* Processing controls (piece 4): language picker + overlay toggles. */
+.player__tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.player__dd { position: relative; min-width: 0; }
+.player__dd-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 190px;
+  height: 30px;
+  padding: 0 9px;
+  color: var(--s-bar-text);
+  background: rgba(0, 0, 0, 0.25);
+  border: 1px solid var(--s-bar-border);
+  border-radius: 7px;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.player__dd-btn:hover {
+  background: rgba(0, 0, 0, 0.25);
+  border-color: color-mix(in srgb, var(--s-bar-primary) 45%, var(--s-bar-border));
+}
+/* A track the picker committed to but hasn't finished loading yet — see
+   fillEmbeddedTrackInBackground. */
+.player__dd-btn:disabled {
+  opacity: 0.42;
+  cursor: default;
+}
+.player__dd-btn:disabled:hover { border-color: var(--s-bar-border); }
+.player__dd-label { flex: 0 0 auto; color: var(--s-bar-muted); white-space: nowrap; }
+.player__dd-value { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+.player__dd-caret { display: inline-flex; flex: 0 0 auto; color: var(--s-bar-muted); }
+.player__dd-caret svg { width: 12px; height: 12px; display: block; }
+/* Mirrors the bar's own glass rather than a flat panel, so a menu opening out
+   of the bar reads as the bar continuing — the reasoning behind the streaming
+   card's `.s-dd-menu`, which this matches. */
+.player__dd-menu {
+  position: absolute;
+  top: calc(100% + 5px);
+  left: 0;
+  z-index: 30;
+  display: grid;
+  gap: 1px;
+  min-width: 220px;
+  max-width: 340px;
+  max-height: 320px;
+  overflow-y: auto;
+  padding: 4px;
+  color: var(--s-bar-text);
+  background: var(--s-bar-fill);
+  backdrop-filter: blur(var(--s-bar-blur));
+  -webkit-backdrop-filter: blur(var(--s-bar-blur));
+  border: 1px solid var(--s-bar-border);
+  border-radius: 8px;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
+}
+.player__dd-menu.hidden { display: none; }
+.player__dd-item { display: flex; align-items: center; gap: 6px; padding: 7px 9px; color: var(--s-bar-text); background: transparent; border: 0; border-radius: 5px; font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
+.player__dd-item:hover { background: rgba(255,255,255,.08); }
+/* Green marks the selected track only — not the Generate action items. */
+.player__dd-item.-active { color: var(--s-bar-primary); font-weight: 600; }
+.player__dd-item:disabled { opacity: 0.42; cursor: default; }
+.player__dd-item:disabled:hover { background: transparent; }
+.player__dd-divider { height: 1px; margin: 4px 2px; background: var(--s-bar-border); }
+/* The brighter on-video green, like every other accent in this bar — the page
+   `--primary` is tuned to sit on the flat splash and goes muddy over film. */
+.player__signin { height: 28px; padding: 0 12px; font-size: 12px; }
+.player__bar .player__signin {
+  background: var(--s-bar-primary);
+  border-color: var(--s-bar-primary);
+  color: var(--ui-button-primary-text);
+}
+.player__bar .player__signin:hover {
+  background: color-mix(in srgb, var(--s-bar-primary) 88%, #000);
+  border-color: color-mix(in srgb, var(--s-bar-primary) 88%, #000);
+}
+
+.player__stage {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #000;
+  min-height: 0;
+  position: relative;
+}
+.player__stage video {
+  max-width: 100%;
+  max-height: 100%;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #000;
+}
+/* Clicking the film focuses the <video> without a ring (mouse modality); the
+   first arrow press flips Chrome to keyboard modality and paints its 1px UA
+   focus ring around the whole picture. The cue-step hotkeys are bound on the
+   document (see installCueHotkeys in player.js) and work whatever has focus, so
+   the ring marks nothing the user can act on — it just outlines the film. */
+.player__stage video:focus,
+.player__stage video:focus-visible {
+  outline: none;
+}
+
+/* ---------- Drop-to-attach overlay ----------
+   Shown while files are dragged over the player, so subtitles can be attached
+   mid-film without going back to the splash. `pointer-events: none` is load
+   bearing: the drop listener is on .player, and an interactive overlay under the
+   cursor would fire its own dragenter/dragleave and break the depth counter. */
+.dropover {
+  position: absolute;
+  inset: 0;
+  z-index: 9;
+  display: none;
+  place-items: center;
+  pointer-events: none;
+  padding: 24px;
+  background: color-mix(in srgb, var(--bg) 72%, transparent);
+  backdrop-filter: blur(2px);
+}
+.player.-dropping .dropover { display: grid; }
+
+.dropover__box {
+  border: 2px dashed var(--primary-on-video);
+  border-radius: var(--radius-card);
+  background: color-mix(in srgb, var(--card) 92%, transparent);
+  padding: 28px 36px;
+  text-align: center;
+  max-width: 460px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.55);
+}
+.dropover__icon { color: var(--primary-on-video); margin-bottom: 6px; }
+.dropover__title { font-size: 17px; font-weight: 600; }
+.dropover__hint { font-size: 12px; color: var(--muted); margin-top: 6px; line-height: 1.5; }
+
+/* The overlay's own frame: a full-stage box that exists only to be the query
+   container the subtitle type is sized against (`cqw` below), so one slider
+   setting reads the same in a window and in fullscreen. It is NOT the stage
+   itself, and that is the point — a container is the containing block for its
+   `position: fixed` descendants, and the word pop-up inside the stage is fixed.
+   The card puts this on `#kazura-video-overlay` directly because its pop-up
+   mounts on <body>; here it needs its own element. */
+.subov-frame {
+  position: absolute;
+  inset: 0;
+  /* The frame inherits the stacking slot the overlay used to hold itself:
+     above the film, below the drop target (9) and the word pop-up (10).
+     Container-type applies layout containment, which makes this a stacking
+     context, so `.subov`'s own z-index no longer counts outside it. */
+  z-index: 5;
+  pointer-events: none;
+  container-type: size;
+  container-name: kazura-video;
+}
+
+/* ---------- Subtitle overlay (pieces 3, 4, 6, 7) ----------
+   Defaults to bottom-centre. Once the user drags it (piece 6) the box gets
+   `-placed` and switches to explicit left/top percentages set by player.js, so
+   its position holds through window resizes and fullscreen. */
+.subov {
+  /* Driven by the display-options sliders. --sub-scale is the primary line,
+     --sub-scale-2 the secondary; --sub-bg is shared by both plates. */
+  --sub-bg: 0.8;
+  --sub-scale: 1.1;
+  --sub-scale-2: 0.9;
+  position: absolute;
+  /* 72% down by default — where captions live, and the streaming card's
+     `--s-sub-top`. It used to rest at 50%, dead centre over the picture, which
+     is the one place a subtitle never sits. The user drags it from there.
+     Horizontally centred ALWAYS — the drag is vertical-only, so `left` and the
+     X half of the transform are never overridden. */
+  left: 50%;
+  top: 72%;
+  transform: translate(-50%, -50%);
+  width: max-content;
+  /* The measure cap is the card's: past ~980px a subtitle stops being a line
+     you take in at a glance. */
+  max-width: min(90%, 980px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  /* Click-through by default so the box never steals the video controls; the
+     text lines opt back in below, which is what makes words hoverable and the
+     box draggable. */
+  pointer-events: none;
+  text-align: center;
+  z-index: 5;
+}
+/* Dragged: `top` becomes an explicit offset to the box's TOP edge, so only the
+   vertical half of the centring transform is dropped. */
+.subov.-placed {
+  transform: translateX(-50%);
+}
+.subov.-dragging { cursor: grabbing; }
+.subov.-dragging .subov__line { cursor: grabbing; }
+
+.subov__line {
+  font-family: var(--sans-cjk);
+  max-width: 100%;
+  /* A URL, a hashtag or an unbroken CJK run has no break opportunity, and
+     without this one long cue pushes the plate past the stage. */
+  overflow-wrap: anywhere;
+  color: #fff;
+  background: rgba(0, 0, 0, var(--sub-bg));
+  border-radius: 6px;
+  padding: 2px 12px;
+  line-height: 1.35;
+  text-shadow: 0 2px 3px rgba(0, 0, 0, 0.92), 0 0 2px rgba(0, 0, 0, 0.86);
+  /* Grab anywhere on a line that isn't a word to reposition the box. */
+  pointer-events: auto;
+  cursor: grab;
+}
+.subov__primary { font-size: calc(clamp(20px, 3.2cqw, 34px) * var(--sub-scale)); font-weight: 600; }
+.subov__secondary { font-size: calc(clamp(15px, 2.2cqw, 24px) * var(--sub-scale-2)); font-weight: 400; color: #e7e7e7; }
+.subov__primary[lang="zh-Hans"] {
+  font-family: "Noto Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;
+}
+.subov__primary[lang="ja"] {
+  font-family: "Noto Sans JP", "Yu Gothic UI", Meiryo, sans-serif;
+}
+.subov__primary[lang="ko"] {
+  font-family: "Noto Sans KR", "Malgun Gothic", sans-serif;
+}
+
+/* Blurred translation: unreadable until you deliberately hover it,
+   so the target language gets attempted first. The text is still selectable and
+   present in the DOM — this hides it from a glance, not from a determined look,
+   which is exactly the intent. */
+.subov__secondary.-blur {
+  filter: blur(6px);
+}
+/* The transition is on the HOVER rule alone, never on `.-blur` itself. On the
+   blur rule it also runs when the class is ADDED, so every line that resolved
+   to "blur" spent 120ms legible on its way there — a free glimpse of exactly
+   the translation the mode exists to withhold. Concealing is instant; only the
+   deliberate reveal fades. Mirrored in content.css `.s-translation.-blur`. */
+.subov__secondary.-blur:hover {
+  filter: none;
+  transition: filter .12s ease;
+}
+
+/* The "working on it" line: a shimmering placeholder sitting where the line
+   being made will land, shown while captions are transcribed from audio or
+   translated. The fill and the animation are `.sntc-skel` in word-popup.css,
+   shared with the mine-card editor's loading skeleton; only the size is set
+   here, and it tracks the subtitle scale sliders so the placeholder matches
+   the line it stands in for. */
+.subov__pending { cursor: default; }
+.subov__pending-bar {
+  display: block;
+  width: min(48vw, 380px);
+  max-width: 100%;
+  height: calc(clamp(15px, 2.2cqw, 24px) * var(--sub-scale-2));
+  border-radius: 4px;
+}
+.subov__pending.-primary .subov__pending-bar {
+  width: min(62vw, 520px);
+  height: calc(clamp(20px, 3.2cqw, 34px) * var(--sub-scale));
+}
+
+/* ---------- Word-level styling (piece 4) ----------
+   The overlay itself stays click-through so it never steals the video
+   controls; only the primary text box takes the pointer, so words can be
+   hovered for a lookup. Underline rules are shared with the website reader
+   and the YouTube card (see content.css .s-word):
+     unknown -> solid, pre-learned -> dashed, learned -> dashed @ 50%,
+     known / blocked -> no underline. */
+.subov__primary { pointer-events: auto; }
+
+.subov__w {
+  /* Overrides the line's grab cursor: words are clickable, not draggable. */
+  cursor: pointer;
+  padding: 0 1px;
+  border-radius: 3px;
+  transition: background-color 120ms ease;
+}
+.subov__w.-underline {
+  text-decoration: underline solid;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 7px;
+}
+.subov__w.-pre {
+  text-decoration: underline dashed;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 7px;
+}
+.subov__w.-learning {
+  text-decoration: underline dashed;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 7px;
+  text-decoration-color: color-mix(in srgb, currentColor 55%, transparent);
+}
+/* "Hide Text Underline" — the account setting, not a player option. The same
+   `user_preferences.hide_underline` the website's Settings dialog and the
+   YouTube card's cog write; player.js stamps it on <html> (see stampPrefs).
+   Words keep their colours and stay clickable, they just lose the rules. */
+html[data-hide-underlines="true"] .subov__w.-underline,
+html[data-hide-underlines="true"] .subov__w.-pre,
+html[data-hide-underlines="true"] .subov__w.-learning { text-decoration: none; }
+
+/* Known and blocked words carry no underline — they're not what you're here to
+   read. They are NOT dimmed, though: these used to be mixed toward --muted and
+   the result was a subtitle with grey holes punched in it, which reads as
+   "greyed out / disabled" rather than "already known". The underline (or its
+   absence) carries the status; legibility is never traded for it. */
+.subov__w.-known,
+.subov__w.-blocked { color: #fff; }
+/* Hover and "its pop-up is open" are the same wash, exactly like the reader,
+   where clicking a word does not darken it further. The percentage is higher
+   than the site's 12% because this sits on top of a moving picture. */
+.subov__w:hover,
+.subov__w.-open { background: color-mix(in srgb, var(--primary-on-video) 34%, transparent); }
+/* Shift held: the line is text to be selected, not a row of buttons.
+   `KazuraWordSelection.watchShift` puts this class on <html> while the key
+   is down (and for the length of a drag it started). Same rule, same reasoning
+   and same pair of declarations as `#kazura-video-overlay.sntc-shift` in
+   content.css — one gesture on two surfaces, so change the two together. */
+html.sntc-shift .subov__primary,
+html.sntc-shift .subov__primary .subov__w { cursor: text; }
+html.sntc-shift .subov__w:hover:not(.-open) { background: transparent; }
+
+/* ---------- Word popup + mining (piece 8) ----------
+   The panel itself is the shared component in word-popup.css — the same one the
+   YouTube card and the website's reader draw. Only the two things that are
+   specific to sitting inside the video stage live here: the stacking order
+   against the overlay, and the mined-card status colours, which want the
+   on-video tone rather than the panel's own muted primary. */
+.player__stage .swp {
+  z-index: 10;
+  /* The stage is not the viewport — a short window or a letterboxed video
+     leaves less room than the panel's default 100vh/100vw caps assume. */
+  max-height: calc(100% - 16px);
+  max-width: calc(100% - 16px);
+}
+
+/* Same `sm` button size as the splash sign-in link next to it. */
+.splash__cards { padding: 6px 12px; font-size: 13px; }
+
+/* ---------- Display options popover (piece 6) ---------- */
+/* The card's `.s-btn` / `.s-cog-btn`: a bare muted glyph that only grows a
+   hairline on hover. It used to be a filled `--card` chip, which was the one
+   opaque page-coloured object sitting in the middle of the glass bar. */
+.player__gear {
+  display: grid;
+  place-items: center;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 6px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  color: var(--s-bar-muted);
+  background: transparent;
+}
+.player__gear:hover {
+  border-color: var(--s-bar-border);
+  background: rgba(255, 255, 255, 0.08);
+}
+.player__gear svg { width: 15px; height: 15px; }
+.player__bar-left { display: flex; align-items: center; gap: 3px; flex: 0 0 auto; }
+.player__gear svg { display: block; }
+/* The manual-parse robot, immediately left of the cog and sharing its shape.
+   `-busy` pulses it exactly as the website reader's re-parse control does
+   (`animate-pulse` on <Bot>), and the streaming card's `.s-parse-btn` does the
+   same — one control, three surfaces. */
+.player__parse:disabled { opacity: 0.4; cursor: default; }
+.player__parse:disabled:hover { border-color: transparent; background: transparent; }
+.player__parse.-busy { opacity: 1; animation: player-parse-pulse 1.4s ease-in-out infinite; }
+@keyframes player-parse-pulse { 50% { opacity: 0.45; } }
+@media (prefers-reduced-motion: reduce) {
+  .player__parse.-busy { animation: none; }
+}
+/* The cog's panel is the shared component in video-settings.css — the same one
+   the streaming card opens. It carries its own tokens and its own backdrop, so
+   nothing about it is styled here. */
+
+/* ---------- Mined-cards panel (piece 8c) ---------- */
+.minepanel {
+  position: fixed;
+  inset: 0;
+  background: color-mix(in srgb, #000 72%, transparent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 28px 20px;
+  z-index: 40;
+}
+.minepanel__card {
+  width: min(680px, 100%);
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: var(--card);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-card);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
+  overflow: hidden;
+}
+.minepanel__head {
+  display: flex;
+  align-items: center;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--border);
+}
+.minepanel__head h2 { margin: 0; font-size: 16px; flex: 1; }
+.minepanel__x { border: none; background: transparent; color: var(--muted); padding: 4px 8px; }
+.minepanel__x:hover { background: transparent; color: var(--text); }
+.minepanel__body { padding: 16px 18px; overflow-y: auto; }
+
+.minepanel__conn-row {
+  background: var(--bg-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+}
+.minepanel__conn-line { display: flex; align-items: center; gap: 9px; font-size: 12px; }
+.minepanel__conn { flex: 1; color: var(--muted); }
+/* Connected is a checkmark and not-connected an X — see mined.css .conn__icon
+   for why a coloured dot no longer carries this. Both glyphs take the pane's
+   text ink and differ only in shape; empty while the probe is in flight. */
+.minepanel__icon {
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  color: var(--text);
+}
+.minepanel__icon svg { display: block; }
+.minepanel__recheck { padding: 4px 10px; font-size: 11px; border-radius: 999px; }
+.minepanel__help { margin-top: 9px; font-size: 12px; color: var(--muted); line-height: 1.5; }
+.minepanel__help p { margin: 0 0 6px; }
+.minepanel__origin {
+  display: block;
+  margin: 0 0 6px;
+  padding: 7px 9px;
+  background: var(--bg);
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 11px;
+  color: var(--primary);
+  user-select: all;
+  word-break: break-all;
+}
+
+.minepanel__settings {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-end;
+  margin-bottom: 14px;
+}
+.minepanel__settings label { display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: var(--muted); }
+.minepanel__settings label.minepanel__inline { flex-direction: row; align-items: center; gap: 7px; padding-bottom: 8px; }
+.minepanel__input {
+  font-family: inherit;
+  font-size: 13px;
+  color: var(--text);
+  background: var(--bg-2);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  padding: 7px 9px;
+}
+.minepanel__check { accent-color: var(--primary); width: 15px; height: 15px; }
+
+.minepanel__empty, .minepanel__hint {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.5;
+  margin: 10px 0 0;
+}
+
+.minelist {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.minerow {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  background: var(--bg-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+.minerow__main { flex: 1; min-width: 0; }
+.minerow__word {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--sans-cjk);
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--primary);
+}
+/* Default state is "queued", i.e. still owed to Anki — amber (the site's
+   --amber-500) reads as pending against the grey of one that's landed. */
+.minerow__badge {
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--amber) 45%, var(--border));
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--amber);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.minerow__badge.-sent {
+  color: var(--primary-strong);
+  border-color: color-mix(in srgb, var(--primary) 55%, var(--border));
+}
+.minerow__badge.-dupe { color: var(--muted); border-color: var(--border-strong); }
+.minerow__sentence {
+  font-family: var(--sans-cjk);
+  font-size: 13px;
+  color: var(--text);
+  margin-top: 3px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.minerow__meta { font-size: 11px; color: var(--faint); margin-top: 3px; }
+.minerow__err { font-size: 11px; color: var(--danger); margin-top: 3px; }
+.minerow__x { border: none; background: transparent; color: var(--faint); padding: 4px 6px; font-size: 11px; }
+.minerow__x:hover { background: transparent; color: var(--danger); }
+
+.minepanel__actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.minepanel__actions button { font-size: 13px; padding: 9px 14px; }
+.minepanel__actions button:disabled { opacity: 0.45; cursor: default; }
+.minepanel__actions button:disabled:hover { background: transparent; }
+.minepanel__status { padding: 0 18px 16px; font-size: 12px; color: var(--muted); }
+.minepanel__status.-ok { color: var(--primary-strong); }
+.minepanel__status.-error { color: var(--danger); }
+
+/* Resume toast (piece 2) */
+.resume-toast {
+  position: absolute;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: color-mix(in srgb, var(--bg-2) 92%, transparent);
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  padding: 8px 10px 8px 18px;
+  font-size: 13px;
+  z-index: 8;
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.5);
+  transition: opacity .5s;
+}
+.resume-toast.-fade { opacity: 0; }
+/* Also used for one-off notices (a subtitle file attached, or one that couldn't
+   be read) — same pill, so the player only has one kind of transient message. */
+.resume-toast.-error { border-color: color-mix(in srgb, var(--danger) 60%, var(--border-strong)); }
+.resume-toast__msg { max-width: min(52ch, 70vw); line-height: 1.4; }
+.resume-toast__btn {
+  padding: 5px 12px;
+  font-size: 12px;
+  border-radius: 999px;
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--primary-text);
+}
+.resume-toast__x {
+  padding: 4px 8px;
+  font-size: 11px;
+  border-radius: 999px;
+  color: var(--muted);
+}
+
+/* One-time analyzer download (Japanese and Korean only).
+
+   The .resume-toast pill, squared off and given a bar: this one carries two
+   lines of state rather than one line and a button, and it stays for tens of
+   seconds rather than four, so a 999px pill would stretch oddly wide. Same
+   glass, same corner of the stage, same z-index — it is the player's one kind
+   of transient message, not a second one. */
+
+.analyzer-toast {
+  position: absolute;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  min-width: 260px;
+  max-width: min(46ch, 76vw);
+  background: color-mix(in srgb, var(--bg-2) 92%, transparent);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  padding: 10px 14px;
+  font-size: 13px;
+  line-height: 1.4;
+  z-index: 8;
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.5);
+}
+.analyzer-toast.-error {
+  border-color: color-mix(in srgb, var(--danger) 60%, var(--border-strong));
+}
+.analyzer-toast__bar {
+  margin-top: 8px;
+  height: 3px;
+  border-radius: 999px;
+  background: var(--border);
+  overflow: hidden;
+}
+.analyzer-toast__bar > span {
+  display: block;
+  height: 100%;
+  width: 0;
+  border-radius: 999px;
+  background: var(--primary);
+  transition: width 0.2s linear;
+}
+
+/* ---------- "Continue watching" card (piece 2) ----------
+   The dashboard's "Pick up where you left off" card, straight across: a
+   rounded-xl card washed with `bg-gradient-to-br from-card to-primary/5`, a
+   gradient media block on the left, an uppercase label over a serif title, and
+   the resume action on the right (pages/dashboard-simple.tsx). The book spine
+   there becomes a landscape frame here, since this one is a film. */
+.lastplayed {
+  width: min(620px, 100%);
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  background: linear-gradient(to bottom right, var(--card), color-mix(in srgb, var(--primary) 6%, var(--card)));
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-sm);
+  padding: 16px;
+  cursor: pointer;
+  transition: border-color .15s, box-shadow .15s, transform .15s;
+}
+.lastplayed:hover {
+  border-color: color-mix(in srgb, var(--primary) 40%, transparent);
+  box-shadow: var(--shadow-md);
+  transform: translateY(-2px);
+}
+.lastplayed__thumb {
+  display: grid;
+  place-items: center;
+  width: 62px;
+  height: 42px;
+  flex-shrink: 0;
+  border-radius: var(--radius-md);
+  background: linear-gradient(to bottom right, var(--primary), var(--book-edge));
+  color: var(--book-ink);
+  box-shadow: 0 4px 10px -4px rgba(0, 0, 0, 0.3);
+}
+.lastplayed__text { flex: 1; min-width: 0; }
+.lastplayed__name {
+  font-family: var(--serif);
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  margin-top: 1px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lastplayed__meta { font-size: 12px; color: var(--muted); margin-top: 3px; }
+
+/* ---------- Language selector ----------
+   Same compact flag-first control as the extension popup, reused on the splash
+   appbar and in the player's hovered toolbar. */
+.playerlang {
+  position: relative;
+  flex-shrink: 0;
+}
+.playerlang--appbar { margin-left: auto; }
+.playerlang__btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-width: 34px;
+  height: 30px;
+  padding: 0 8px;
+  color: var(--text);
+  background: var(--card-hover);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-md);
+}
+.playerlang__btn:hover {
+  border-color: color-mix(in srgb, var(--primary) 45%, transparent);
+  background: var(--card-hover);
+}
+.playerlang__flag {
+  /* Muted, not greyed: the flags keep their own colours — they are national
+     marks rather than UI accent, and the only place colour reaches a
+     monochrome surface — at half saturation and dimmed a step so they read
+     as a quiet mark instead of a bold sticker. Only on the container, not
+     the svg, so the opacity is not applied twice. */
+  filter: saturate(0.5);
+  opacity: 0.8;
+}
+.playerlang__flag,
+.playerlang__flag svg {
+  display: block;
+  width: 22px;
+  height: 15px;
+  border-radius: 2px;
+  overflow: hidden;
+}
+.playerlang--toolbar .playerlang__name {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+.playerlang__name {
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.playerlang__menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 31;
+  width: 188px;
+  max-height: 260px;
+  overflow-y: auto;
+  padding: 5px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-lg);
+}
+.playerlang__option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 8px;
+  color: var(--text);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-md);
+  font: inherit;
+  font-size: 12.5px;
+  text-align: left;
+}
+.playerlang__option:hover { background: var(--card-hover); }
+.playerlang__option.-active { color: var(--primary-strong); }
+
+/* In the toolbar the control is the card's `.s-flag-btn` / `.s-flag-menu`: a
+   bare flag over the video, and a flat panel below it. On the splash's app bar
+   it stays the site-coloured chip above, because that bar IS site chrome. */
+.player__bar .playerlang__btn {
+  min-width: 28px;
+  height: 28px;
+  padding: 0 5px;
+  color: var(--s-bar-text);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
+}
+.player__bar .playerlang__btn:hover {
+  border-color: var(--s-bar-border);
+  background: rgba(255, 255, 255, 0.08);
+}
+.player__bar .playerlang__flag,
+.player__bar .playerlang__flag svg { width: 18px; height: 13px; }
+.player__bar .playerlang__menu {
+  width: 188px;
+  max-height: 320px;
+  padding: 4px;
+  color: var(--s-bar-text);
+  /* Flat, and deliberately NOT the bar's glass — see `--s-bar-panel` above and
+     the card's `.s-flag-menu`, which is the same flat panel with no blur. The
+     blur that used to be here made this the one popover whose transparency
+     differed between the two surfaces. */
+  background: var(--s-bar-panel);
+  border: 1px solid var(--s-bar-border);
+  border-radius: 8px;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
+}
+.player__bar .playerlang__option { border-radius: 5px; font-size: 12px; }
+.player__bar .playerlang__option:hover { background: rgba(255, 255, 255, 0.08); }
+.player__bar .playerlang__option.-active { color: var(--s-bar-primary); font-weight: 600; }
+
+/* The consequence of not being signed in, spelled out under the drop zone. */
+.splash__hint {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+/* Playback error card (unsupported container, etc.) */
+.player__error {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  text-align: center;
+  padding: 24px;
+  background: color-mix(in srgb, var(--bg) 94%, transparent);
+}
+.player__error h2 { margin: 0; font-size: 18px; }
+.player__error p { margin: 0; color: var(--muted); max-width: 460px; font-size: 13px; line-height: 1.5; }
+.player__error code { color: var(--primary-strong); font-family: ui-monospace, Menlo, monospace; font-size: 12px; }
+.player__error-actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+.player__error-actions button:disabled { opacity: 0.5; cursor: default; }
+.player__error-status { font-size: 12px; color: var(--muted); min-height: 1em; }
+.player__error-status.-error { color: var(--danger); }
+.player__error-note { font-size: 11px !important; color: var(--faint) !important; max-width: 420px; }
+
+.hidden { display: none !important; }

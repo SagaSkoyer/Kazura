@@ -1,0 +1,8 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Kazura background</title>
+<!-- Chrome runs background.js as a service worker and has no page for it.
+     This is the page — desktop/src/main/extension-host.js serves the same
+     two lines as `_desktop/background.html`. chrome.js is injected ahead of
+     the module by ExtensionAssets.kt. -->
+<script type="module" src="../background.js"></script>

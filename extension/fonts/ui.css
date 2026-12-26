@@ -1,0 +1,82 @@
+/* Kazura extension — CHROME type (the UI, not the reading text).
+ *
+ * The main site's UI is set in Inter with Literata for headings
+ * (tailwind.config.ts `fontFamily.sans` / `fontFamily.serif`, plus the h1-h4
+ * rule in client/src/index.css). The extension surfaces have to load the same
+ * two faces or they read as a different product no matter how well the palette
+ * matches — that is what made the popup and the player splash look "off".
+ *
+ * Loaded by popup.html and player.html. The reading text is a separate
+ * concern: fonts.css holds Noto Sans + the CJK siblings for subtitles and word
+ * popups, and only player.html needs that.
+ *
+ * Inter is the VARIABLE font, so one file per subset covers 400/500/600 with
+ * real weights instead of the browser faking a bold. Downloaded from Google
+ * Fonts (Inter v20, the same source client/index.html links) — self-hosted
+ * because an extension page must render without the CDN.
+ *
+ * Literata is re-declared here from the same woff2 files fonts.css uses, so the
+ * popup can load one small stylesheet instead of fonts.css's ~357 subset rules.
+ * Identical @font-face declarations in both files are harmless. fonts.css is
+ * generated from Fontsource and is not hand-edited, hence the duplication.
+ */
+
+/* ======================================================================
+   Inter — UI sans (variable weight axis, 100-900)
+   ====================================================================== */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url(files/inter-latin-ext-wght-normal.woff2) format('woff2');
+  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url(files/inter-latin-wght-normal.woff2) format('woff2');
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+
+/* ======================================================================
+   Literata — headings (400 + 600, same files as fonts.css)
+   ====================================================================== */
+@font-face {
+  font-family: 'Literata';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url(files/literata-latin-ext-400-normal.woff2) format('woff2');
+  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+
+@font-face {
+  font-family: 'Literata';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url(files/literata-latin-400-normal.woff2) format('woff2');
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+
+@font-face {
+  font-family: 'Literata';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 600;
+  src: url(files/literata-latin-ext-600-normal.woff2) format('woff2');
+  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+
+@font-face {
+  font-family: 'Literata';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 600;
+  src: url(files/literata-latin-600-normal.woff2) format('woff2');
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}

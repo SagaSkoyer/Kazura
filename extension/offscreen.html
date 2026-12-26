@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Kazura offscreen services</title>
+</head>
+<body>
+  <!-- Never rendered. This document hosts the dictionary worker and short-lived
+       tab-audio capture used by YouTube mining.
+       An offscreen document is the only extension context that is both in the
+       extension's own origin (so OPFS is ours, not the visited page's) and
+       long-lived enough to hold the SAH pool's exclusive file handles — a
+       service worker gets torn down on idle, and content scripts share the
+       page's storage origin. -->
+  <!-- The lemma table store. Classic script, and first: it defines
+       window.KazuraLemmaIndex, which offscreen.js claims as the store on its
+       first line. This document is the only context that builds a table in
+       full — every content script primes a track-sized subset off it instead,
+       because the Spanish table costs ~25s and 2.3 GB to materialize and that
+       belongs once per browser session, not once per page. -->
+  <script src="lemma-index.js"></script>
+  <script type="module" src="offscreen.js"></script>
+</body>
+</html>

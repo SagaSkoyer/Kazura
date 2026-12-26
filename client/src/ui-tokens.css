@@ -1,0 +1,120 @@
+/* Kazura UI spec — the ONE source of colour, type, radius and spacing.
+ *
+ * Every surface reads this file: the website (client/src/ui-tokens.css), the
+ * extension popup, local player, mined page, streaming card and word pop-up,
+ * the desktop companion's own windows (desktop/src/renderer/ui-tokens.css), and
+ * the Android app's Watch tab (which ships extension/ as is). The copies are
+ * byte-identical and written by `python tools/sync_ui_tokens.py`; edit THIS
+ * file and re-run it — `--check` fails when a copy has drifted. Full reasoning
+ * and usage rules: docs/design-system.md.
+ *
+ * Everything is prefixed `--ui-` because the streaming card injects this onto
+ * youtube.com / netflix.com / bilibili.com's own :root, and a bare `--border`
+ * would collide with the host page and with the site's shadcn names.
+ *
+ * Rules, in short:
+ *   - Components read SEMANTIC tokens (--ui-bg-*, --ui-surface*, --ui-text-*,
+ *     --ui-border*, --ui-button-*, --ui-focus-ring). The eight neutrals are
+ *     primitives: reach for one directly only inside a token block.
+ *   - No hue. There is no accent colour. Selection and "on" states are shown by
+ *     inversion (button-primary fill, button-primary-text type), status by
+ *     weight. The three recorded exceptions in CLAUDE.md (flag SVGs, the
+ *     aligner's match bands, comic pages) are not tokens and stay where they are.
+ *   - Do not add a token, a neutral or a type step without a concrete need; when
+ *     one is needed it lands here first and in docs/design-system.md.
+ */
+
+:root {
+  /* ---- Base neutrals (primitives) ---- */
+  --ui-n950: #101010;   /* app background                     */
+  --ui-n900: #181818;   /* secondary background, sidebar      */
+  --ui-n800: #222222;   /* cards, panels, popovers            */
+  --ui-n700: #303030;   /* hover, secondary button            */
+  --ui-n600: #484848;   /* dividers, disabled                 */
+  --ui-n500: #8A8A8A;   /* muted text, input edge (AA on 800) */
+  --ui-n300: #BBBBBB;   /* secondary text                     */
+  --ui-n100: #F0F0F0;   /* primary text, primary button       */
+  /* eReader - Contrast only: e-ink wants true paper white. */
+  --ui-white: #FFFFFF;
+
+  /* ---- Semantic tokens (dark, the default) ---- */
+  --ui-bg-primary: var(--ui-n950);
+  --ui-bg-secondary: var(--ui-n900);
+  --ui-surface: var(--ui-n800);
+  --ui-surface-elevated: var(--ui-n800);   /* + --ui-shadow-elevated */
+  --ui-surface-hover: var(--ui-n700);
+  --ui-border: var(--ui-n600);             /* decorative dividers only */
+  --ui-border-strong: var(--ui-n500);      /* inputs, switches: 3:1 */
+  --ui-text-primary: var(--ui-n100);
+  --ui-text-secondary: var(--ui-n300);
+  --ui-text-muted: var(--ui-n500);
+  --ui-text-disabled: var(--ui-n600);
+  --ui-button-primary: var(--ui-n100);
+  --ui-button-primary-hover: var(--ui-n300);
+  --ui-button-primary-text: var(--ui-n950);
+  --ui-button-secondary: var(--ui-n700);
+  --ui-button-secondary-hover: var(--ui-n600);
+  --ui-focus-ring: var(--ui-n100);
+  --ui-shadow-elevated: 0 8px 24px rgba(0, 0, 0, 0.45), inset 0 0 0 1px var(--ui-n700);
+
+  /* ---- Type ---- */
+  --ui-font-ui: "Inter", "Noto Sans JP", "Noto Sans KR", "Noto Sans SC", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --ui-font-head: "Literata", Georgia, "Times New Roman", serif;
+  --ui-font-read: "Noto Sans", "Noto Sans JP", "Noto Sans KR", "Noto Sans SC", "Noto Sans Devanagari", "Inter", system-ui, sans-serif;
+  --ui-font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+  /* Seven steps on a 4px baseline. Use with `font:`. Weights are 400/500/600
+     only; bold is retired. Reading text (subtitles, the reader, a pop-up
+     headword) is content, not chrome, and sizes itself outside this scale. */
+  --ui-type-title:     600 28px/36px var(--ui-font-head);  /* page title        */
+  --ui-type-section:   600 20px/28px var(--ui-font-head);  /* section heading   */
+  --ui-type-component: 600 16px/24px var(--ui-font-ui);    /* card/dialog title */
+  --ui-type-body:      400 14px/22px var(--ui-font-ui);    /* body, controls    */
+  --ui-type-support:   400 13px/18px var(--ui-font-ui);    /* supporting text   */
+  --ui-type-label:     500 12px/16px var(--ui-font-ui);    /* metadata, labels  */
+  --ui-type-eyebrow:   600 11px/16px var(--ui-font-ui);    /* + uppercase, 0.08em */
+  --ui-eyebrow-tracking: 0.08em;
+
+  /* ---- Geometry ---- */
+  --ui-radius-sm: 6px;    /* buttons, inputs, chips, nav rows */
+  --ui-radius-md: 10px;   /* cards, grouped rows             */
+  --ui-radius-lg: 14px;   /* dialogs, popovers, pop-ups      */
+  --ui-space-1: 4px;
+  --ui-space-2: 8px;
+  --ui-space-3: 12px;
+  --ui-space-4: 16px;
+  --ui-space-6: 24px;
+  --ui-space-8: 32px;
+  --ui-space-12: 48px;
+  --ui-target: 36px;      /* minimum control height; 44px on coarse pointers */
+}
+
+@media (pointer: coarse) {
+  :root { --ui-target: 44px; }
+}
+
+/* eReader - Contrast, the light e-ink scheme: the same semantic names over
+   paper white. Applied by `.color-scheme-contrast` on the site and
+   `[data-scheme='contrast']` in the desktop corner controls. */
+.color-scheme-contrast,
+.ui-scheme-contrast,
+:root[data-scheme='contrast'] {
+  --ui-bg-primary: var(--ui-white);
+  --ui-bg-secondary: var(--ui-white);
+  --ui-surface: var(--ui-white);
+  --ui-surface-elevated: var(--ui-white);
+  --ui-surface-hover: var(--ui-n100);
+  --ui-border: var(--ui-n300);
+  --ui-border-strong: var(--ui-n600);
+  --ui-text-primary: var(--ui-n950);
+  --ui-text-secondary: var(--ui-n700);
+  --ui-text-muted: var(--ui-n600);
+  --ui-text-disabled: var(--ui-n500);
+  --ui-button-primary: var(--ui-n950);
+  --ui-button-primary-hover: var(--ui-n700);
+  --ui-button-primary-text: var(--ui-white);
+  --ui-button-secondary: var(--ui-n100);
+  --ui-button-secondary-hover: var(--ui-n300);
+  --ui-focus-ring: var(--ui-n950);
+  --ui-shadow-elevated: inset 0 0 0 1px var(--ui-n600);
+}

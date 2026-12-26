@@ -1,0 +1,90 @@
+/* The site's two colour schemes, for the companion's views that read as the site.
+ *
+ * Two views load this, and for the same reason: they are the app's own chrome
+ * rather than a strip of utility, so they take the site's palette instead of
+ * the retired warm Dark block in tokens.css.
+ *
+ *   controls.html  lies ON the site's own page, so it takes whichever scheme
+ *                  that page is showing. The site preload reports it
+ *                  (`kazura:scheme`) and controls.js sets `data-scheme` on
+ *                  its <html>.
+ *   aligner.html   is a page of app chrome of our own — app bar, serif
+ *                  heading, grouped settings rows — exactly like the local
+ *                  player's splash, which overrides the same shared block with
+ *                  the same inks (`:root:has(.splashpage)` in
+ *                  extension/player.css). It has no site page to ask, so it
+ *                  takes Monochrome, the scheme the site paints with, and does
+ *                  not set `data-scheme`.
+ *
+ * Only those schemes' inks appear below — `.color-scheme-mono` and
+ * `.color-scheme-contrast` in client/src/index.css — mapped onto the token
+ * names tokens.css already defines.
+ *
+ * KEEP IN STEP WITH client/src/index.css, as extension/player.css's splash
+ * block does. A new ink here is a new ink there first — see "The colour scheme
+ * is a deliberate constraint" in CLAUDE.md.
+ */
+
+:root {
+  /* Monochrome: six inks and #1A1A1A for the sidebar ground. */
+  --bg: var(--ui-bg-primary);            /* --background                     */
+  --card: var(--ui-surface);          /* --card                           */
+  --muted-bg: var(--ui-surface-hover);      /* --muted / --secondary / --input  */
+  --border: var(--ui-border);        /* --border                         */
+  --border-soft: var(--ui-border);
+  --text: var(--ui-text-primary);          /* --foreground                     */
+  --muted: var(--ui-text-secondary);         /* --muted-foreground               */
+  --faint: var(--ui-text-muted);
+  --primary: var(--ui-button-primary);       /* --primary / --ring               */
+  --primary-strong: var(--ui-button-primary-hover);
+  --primary-text: var(--ui-button-primary-text);  /* --primary-foreground             */
+  --primary-soft: var(--ui-surface-hover);
+  --danger: var(--ui-text-primary);        /* --destructive                    */
+  /* Neither scheme has an amber, so the warning pair flattens to the same
+     grey the player's splash gives `--amber`. A surface that used hue to mark
+     a status has to mark it by weight or inversion instead — the aligner's row
+     states are drawn that way. Its match percentage is NOT: that is the
+     product's second colour exception and declares its own two inks locally,
+     deliberately outside this file so no scheme can see them. Reasoning in
+     aligner.css and in the colour section of CLAUDE.md. */
+  --warning: var(--ui-text-secondary);
+  --warning-soft: var(--ui-surface-hover);
+  --sidebar: var(--ui-bg-secondary);       /* --sidebar-background             */
+  --scroll-thumb: var(--ui-n600);
+  --scroll-thumb-hover: var(--ui-n500);
+  /* Both schemes are flat — the site paints no sheen and no inner rim, and the
+     player's splash dropped its gradient for the same reason. The tokens stay
+     declared so a rule in tokens.css or a view's own stylesheet can keep
+     naming them. */
+  --sheen: transparent;
+  --rim: transparent;
+}
+
+/* eReader - Contrast: white, black and #7D7D7D as the one grey. Reached only
+   by the corner controls, which are told which scheme the page under them is
+   showing; the aligner never sets `data-scheme`. */
+:root[data-scheme='contrast'] {
+  color-scheme: light;
+  --bg: var(--ui-bg-primary);
+  --card: var(--ui-surface);
+  --muted-bg: var(--ui-surface-hover);
+  --border: var(--ui-border);
+  --border-soft: var(--ui-border);
+  --text: var(--ui-text-primary);
+  --muted: var(--ui-text-secondary);
+  --faint: var(--ui-text-muted);
+  --primary: var(--ui-button-primary);
+  --primary-strong: var(--ui-button-primary-hover);
+  --primary-text: var(--ui-button-primary-text);
+  --primary-soft: var(--ui-surface-hover);
+  --danger: var(--ui-text-primary);
+  --warning: var(--ui-text-secondary);
+  --warning-soft: var(--ui-surface-hover);
+  --sidebar: var(--ui-bg-secondary);
+  --scroll-thumb: var(--ui-n600);
+  --scroll-thumb-hover: var(--ui-n500);
+}
+
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--scroll-thumb); }
+::-webkit-scrollbar-thumb:hover { background: var(--scroll-thumb-hover); }

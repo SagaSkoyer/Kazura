@@ -1,0 +1,14 @@
+node_modules
+dist
+.DS_Store
+vite.config.ts.*
+*.tar.gz
+*.pyc
+.env
+
+# Staged by tools/fetch_analyzer_assets.py — ~59 MB of dictionary and model
+# files that belong in S3, never in the repo.
+analyzer-assets/
+
+# Output of tools/build_zip.py; CI publishes it as a release asset.
+Extension_zip/

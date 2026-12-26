@@ -1,0 +1,314 @@
+# Builds the Desktop Companion .exe from desktop/ and publishes it as the
+# rolling `desktop-latest-prerelease` release, so the newest installer is
+# always one stable URL away:
+#
+#   https://github.com/SagaSkoyer/Kazura/releases/download/desktop-latest-prerelease/Kazura-Desktop-Setup.exe
+#
+# and the same for the `beta` branch, at `desktop-latest-prerelease-beta`.
+#
+# Two jobs, and the order matters. The tests run on Linux, where they are
+# cheap; the .exe is built on Windows, because electron-builder's NSIS target
+# needs a Windows toolchain and cross-building an installer that nobody can run
+# is worse than not building one. A failing test therefore costs no Windows
+# minutes.
+#
+# This deliberately does NOT commit anything back. The same rule as the
+# extension zip: a ~90 MB installer re-committed on every push would bloat the
+# history for a file the release asset already serves fresher. The only
+# generated files under desktop/ that are in git are the icons, which are a few
+# kilobytes and are what the build consumes.
+name: Desktop companion
+
+on:
+  push:
+    paths:
+      - "desktop/**"
+      # The installer carries extension/ for the hosted video player.
+      - "extension/**"
+      # The site's UI is built into the app (`npm run build:app`).
+      - "client/**"
+      - "package-lock.json"
+      - "vite.config.ts"
+      - "tailwind.config.ts"
+      - "tools/build_icons.py"
+      - "tools/set_channel.py"
+      - ".github/workflows/desktop-app.yml"
+  pull_request:
+    paths:
+      - "desktop/**"
+      # The installer carries extension/ for the hosted video player.
+      - "extension/**"
+      # The site's UI is built into the app (`npm run build:app`).
+      - "client/**"
+      - "package-lock.json"
+      - "vite.config.ts"
+      - "tailwind.config.ts"
+      - "tools/build_icons.py"
+      - "tools/set_channel.py"
+      - ".github/workflows/desktop-app.yml"
+  workflow_dispatch:
+    inputs:
+      release:
+        description: "Offer this build to everyone who has the app (the update pop-up)"
+        type: boolean
+        default: false
+
+# A release is in a group of its own, so a push landing while it uploads cannot
+# cancel it halfway.
+concurrency:
+  group: desktop-app-${{ github.ref }}-${{ inputs.release && 'release' || 'build' }}
+  cancel-in-progress: true
+
+# `beta` and `main` publish separately. A beta build talks to beta.kazura.io
+# (tools/set_channel.py) and goes to its own release; any other branch only
+# builds, so a work in progress never replaces either download.
+env:
+  CHANNEL: ${{ (github.ref == 'refs/heads/beta' || github.base_ref == 'beta') && 'beta' || 'main' }}
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    # The integration test drives a real windowing system through Xvfb, and a
+    # renderer that never answers has nothing to observe it but a clock. The
+    # harness has its own watchdog; this is the backstop for the case where the
+    # harness is what is stuck. Without it GitHub's default is six hours.
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            desktop/package-lock.json
+
+      # The UI the app carries. Its own step so that a type or bundling error in
+      # client/ reads as one.
+      - name: Build the site's UI
+        run: |
+          npm ci
+          npm run build:app
+
+      # Mirrors extension-zip.yml. Without it `python` may not exist on the
+      # runner at all (only `python3`), and pip against the system interpreter
+      # is refused outright on Ubuntu 24.04 (PEP 668).
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install
+        working-directory: desktop
+        run: npm ci
+
+      # `npm test` is bare `node --test` on purpose — see the note in
+      # desktop/package.json. Node 20 cannot glob and Node 22 cannot take a
+      # directory, so anything more specific breaks on one of them.
+      - name: Unit tests
+        working-directory: desktop
+        run: npm test
+
+      # The three joins that carry a capture — desktopCapturer, the overlay's
+      # drag, and the preload bridge into the page — need a running Electron
+      # with a display. See test-electron/smoke.js for why they are worth the
+      # Xvfb.
+      - name: Install Xvfb
+        # Present on the current runner images, but this job is the only thing
+        # standing between a broken capture pipeline and a release, so it does
+        # not rest on that staying true.
+        run: |
+          if ! command -v xvfb-run >/dev/null; then
+            sudo apt-get update && sudo apt-get install -y xvfb
+          fi
+
+      - name: Integration test
+        working-directory: desktop
+        run: xvfb-run -a --server-args="-screen 0 1600x900x24" npm run test:electron
+
+      # The bundled UI against a stand-in server: that saves still carry the
+      # Origin the server insists on, that a dictionary still downloads, and
+      # that the update pop-up draws. See test-electron/site-bundle.js.
+      - name: Bundled site test
+        working-directory: desktop
+        run: xvfb-run -a npm run test:site
+
+      - name: Check the committed icons are in sync
+        # build_icons.py generates desktop/src/assets/app{,-light,-dark}.ico
+        # from the source art. If re-running it changes anything, the
+        # committed copies are stale — worth saying out loud, not worth failing
+        # a build over.
+        run: |
+          python -m pip install --quiet Pillow
+          python tools/build_icons.py
+          if ! git diff --quiet -- desktop/src/assets; then
+            echo "::warning::desktop icons are stale in git; run python tools/build_icons.py and commit the result"
+            git diff --stat -- desktop/src/assets
+          fi
+
+  build:
+    needs: test
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            desktop/package-lock.json
+
+      - name: Install
+        working-directory: desktop
+        run: npm ci
+
+      # The UI the app carries. Its own step so that a type or bundling error in
+      # client/ reads as one.
+      - name: Build the site's UI
+        run: |
+          npm ci
+          npm run build:app
+
+      - name: Switch to the beta address and IDs
+        if: env.CHANNEL == 'beta'
+        run: python tools/set_channel.py beta
+
+      - name: Build the installer and the portable build
+        working-directory: desktop
+        env:
+          # electron-builder reads this to decide whether to publish for us. It
+          # must not: the release below is managed by hand so the tag can be
+          # moved to the commit that actually produced the asset.
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        # The version is what the updater compares, so every build needs its own:
+        # 0.1.<run number + 1000>. The one in package.json is a placeholder. The
+        # offset is because the count restarted when the clients moved to this
+        # repository, and an app never installs a version lower than its own.
+        shell: bash
+        run: npm run dist -- -c.extraMetadata.version=0.1.$((1000 + GITHUB_RUN_NUMBER))
+
+      - name: Report what was built
+        id: meta
+        shell: bash
+        run: |
+          version=0.1.$((1000 + GITHUB_RUN_NUMBER))
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "desktop version $version" >> "$GITHUB_STEP_SUMMARY"
+          ls -l desktop/dist/*.exe >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the build as a workflow artifact
+        # Pull requests only. A branch push publishes the release below, which
+        # serves the same two files from storage that is not metered — doing
+        # both charges the artifact quota ~180 MB for a build already available
+        # elsewhere. A PR build publishes nothing, so this is the only way to
+        # get at one.
+        if: github.event_name == 'pull_request'
+        # And it must never take the release with it. This step has already
+        # failed once on an account-wide artifact storage quota, and because a
+        # failed step skips the rest of the job, it skipped the publish and
+        # left a build that nobody could download even though it compiled
+        # cleanly. The artifact is a convenience; the release is the product.
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: kazura-desktop-${{ steps.meta.outputs.version }}-${{ github.sha }}
+          path: desktop/dist/*.exe
+          retention-days: 7
+          compression-level: 0
+
+      - name: Publish the rolling desktop-latest-prerelease build
+        # Only from a branch push in this repository: a pull_request run has no
+        # write token on a fork, and a PR build must not overwrite the shared
+        # prerelease asset anyway.
+        if: github.event_name != 'pull_request' && !github.event.repository.fork && (github.ref_name == 'main' || github.ref_name == 'beta')
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=desktop-latest-prerelease
+          label="Main"
+          if [ "$CHANNEL" = beta ]; then tag="$tag-beta"; label="Beta"; fi
+          notes=$(printf '%s\n' \
+            "Automatic build of \`desktop/\` — version ${{ steps.meta.outputs.version }}." \
+            "" \
+            "- branch: \`${{ github.ref_name }}\`" \
+            "- commit: ${{ github.sha }}" \
+            "- built: $(date -u '+%Y-%m-%d %H:%M UTC')" \
+            "" \
+            "**Setup** installs to your user profile and adds a Start-menu entry." \
+            "**Portable** is a single .exe that keeps its settings in %APPDATA%." \
+            "" \
+            "The build is unsigned, so SmartScreen will warn on first run:" \
+            "More info -> Run anyway." \
+            "" \
+            "This tag always points at the newest build of this branch; it is not a stable release.")
+          # Move the tag first — gh release edit does not retarget an existing
+          # release's commit, and a release still pinned to an old commit is a
+          # lie about what the asset contains.
+          git tag -f "$tag" "${{ github.sha }}"
+          git push -f origin "refs/tags/$tag"
+          # One stable name each: the versioned names are the updater's, and
+          # uploading those here would add a pair of 90 MB files per build.
+          mkdir rolling
+          cp "desktop/dist/Kazura-Desktop-${{ steps.meta.outputs.version }}-Setup.exe" rolling/Kazura-Desktop-Setup.exe
+          cp "desktop/dist/Kazura-Desktop-${{ steps.meta.outputs.version }}-Portable.exe" rolling/Kazura-Desktop-Portable.exe
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release edit "$tag" \
+              --prerelease \
+              --title "${label}: Windows" \
+              --notes "$notes" \
+              --target "${{ github.sha }}"
+            gh release upload "$tag" rolling/*.exe --clobber
+          else
+            gh release create "$tag" rolling/*.exe \
+              --prerelease \
+              --title "${label}: Windows" \
+              --notes "$notes" \
+              --target "${{ github.sha }}"
+          fi
+          echo "published $tag" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Release to users
+        # Never from a push: every merge would otherwise be a pop-up and a large
+        # download for every user. Actions -> this workflow -> Run workflow ->
+        # tick the box.
+        if: github.event_name == 'workflow_dispatch' && inputs.release
+        shell: bash
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: us-east-2
+          VERSION: ${{ steps.meta.outputs.version }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          set -euo pipefail
+          if [ "$GITHUB_REF_NAME" != "$DEFAULT_BRANCH" ]; then
+            echo "::error::A release is built from $DEFAULT_BRANCH, not $GITHUB_REF_NAME."
+            exit 1
+          fi
+          if [ -z "$AWS_ACCESS_KEY_ID" ] || [ -z "$AWS_SECRET_ACCESS_KEY" ]; then
+            echo "::error::AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY are not set. See docs/app-releases.md."
+            exit 1
+          fi
+          dest=s3://sentencio-public-asset/app-releases/desktop
+          for file in \
+            "Kazura-Desktop-$VERSION-Setup.exe" \
+            "Kazura-Desktop-$VERSION-Setup.exe.blockmap" \
+            "Kazura-Desktop-$VERSION-Portable.exe"; do
+            aws s3 cp "desktop/dist/$file" "$dest/$file" --no-progress \
+              --cache-control "public, max-age=31536000, immutable"
+          done
+          # Last, because this is the moment installed apps start offering it.
+          aws s3 cp desktop/dist/latest.yml "$dest/latest.yml" --no-progress \
+            --cache-control "no-cache" --content-type "text/yaml"
+          public=https://sentencio-public-asset.s3.us-east-2.amazonaws.com/app-releases/desktop
+          curl -fsS "$public/latest.yml" | grep -F "version: $VERSION"
+          curl -fsSI "$public/Kazura-Desktop-$VERSION-Setup.exe" >/dev/null
+          echo "released desktop $VERSION to users" >> "$GITHUB_STEP_SUMMARY"

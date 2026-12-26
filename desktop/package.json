@@ -1,0 +1,69 @@
+{
+  "name": "kazura-desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Kazura Desktop Companion — grab text off the screen with Google Lens and read it in the Quick Reader.",
+  "license": "UNLICENSED",
+  "author": "Kazura",
+  "main": "src/main/main.js",
+  "_comment": "CommonJS on purpose: the repository root declares \"type\": \"module\" for the Vite app, and this is a separate package root, so leaving \"type\" unset keeps the main process on require(). The icon is under src/assets rather than a build/ directory so electron-builder packages it into the asar — the tray reads the same file at runtime. test:electron needs a display; on a headless box run it under xvfb-run -a. Anything electron-builder does not recognise inside \"build\" fails validation, so notes stay here. `test` takes NO arguments on purpose: Node 20 searches a directory argument but cannot glob, Node 22 globs but rejects a directory, and bare discovery is the one form both agree on — which is also why the Electron harness lives in test-electron/ rather than test/, since discovery sweeps everything under a directory named test. The extension folder is copied in whole as an extra resource because the video player is extension/player.html itself, hosted by src/main/extension-host.js; it is outside this package root, so it cannot go in `files`. python/ is an extra resource for a different reason: it IS inside this package root, but `files` would put it in the asar, and align_subs.py is read by an external python.exe, which cannot see inside an asar. Keep it out of `files` or it ships twice. ../dist/app is the site's own UI, built by `npm run build:app` at the repository root and served by src/main/site-bundle.js; `dist` refuses to run without it. `publish` only says where electron-updater LOOKS for updates (it is what makes the build write app-update.yml and latest.yml); every script passes --publish never, because uploading is the workflow's job. `updateFeed` repeats that URL because electron-builder strips `build` from the packaged copy of this file. `version` is a placeholder: CI stamps 0.1.<run number>.",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test",
+    "test:electron": "electron --no-sandbox test-electron/smoke.js",
+    "test:aligner": "electron --no-sandbox test-electron/aligner.js",
+    "test:site": "electron --no-sandbox test-electron/site-bundle.js",
+    "predist": "node scripts/check-site-bundle.js",
+    "predist:dir": "node scripts/check-site-bundle.js",
+    "dist": "electron-builder --win --publish never",
+    "dist:dir": "electron-builder --win --dir --publish never"
+  },
+  "dependencies": {
+    "electron-updater": "^6.3.9"
+  },
+  "updateFeed": {
+    "url": "https://sentencio-public-asset.s3.us-east-2.amazonaws.com/app-releases/desktop"
+  },
+  "devDependencies": {
+    "electron": "^31.7.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "io.kazura.desktop",
+    "productName": "Kazura Desktop",
+    "copyright": "Kazura",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      { "from": "../extension", "to": "extension", "filter": ["**/*", "!README.md"] },
+      { "from": "../dist/app", "to": "site" },
+      { "from": "python", "to": "python", "filter": ["**/*", "!__pycache__/**", "!test_*.py"] }
+    ],
+    "publish": {
+      "provider": "generic",
+      "url": "https://sentencio-public-asset.s3.us-east-2.amazonaws.com/app-releases/desktop"
+    },
+    "win": {
+      "icon": "src/assets/app.ico",
+      "target": [
+        { "target": "nsis", "arch": ["x64"] },
+        { "target": "portable", "arch": ["x64"] }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "Kazura-Desktop-${version}-Setup.${ext}",
+      "shortcutName": "Kazura Desktop"
+    },
+    "portable": {
+      "artifactName": "Kazura-Desktop-${version}-Portable.${ext}"
+    }
+  }
+}

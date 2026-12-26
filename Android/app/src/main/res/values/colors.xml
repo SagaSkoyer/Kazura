@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The site's Monochrome inks (`.color-scheme-mono` in client/src/index.css,
+     mapped in desktop/src/renderer/site-schemes.css) and the brand cream that
+     the launcher icon sits on (tools/build_icons.py CREAM). Nothing else: see
+     "The colour scheme is a deliberate constraint" in CLAUDE.md. -->
+<resources>
+    <color name="mono_background">#252525</color>
+    <color name="mono_sidebar">#1A1A1A</color>
+    <color name="mono_border">#545454</color>
+    <color name="mono_foreground">#CFCFCF</color>
+    <color name="mono_strong">#FFFFFF</color>
+    <color name="mono_faint">#7D7D7D</color>
+    <color name="ic_launcher_background">#F7F4EE</color>
+</resources>

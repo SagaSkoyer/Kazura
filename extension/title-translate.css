@@ -1,0 +1,133 @@
+/* The hovered-title translation panel (extension/title-translate.js).
+ *
+ * The word pop-up's surface at title proportions: shorter (two lines, never
+ * scrollable) and wider (a title is a long line of text, and wrapping it into a
+ * 288px column would make the panel taller than the row it hangs off).
+ *
+ * It carries its own token block for the same reason .swp does in
+ * word-popup.css — it is mounted on <body>, outside any Kazura scope, so
+ * there is nothing to inherit from. These are the same values content.css,
+ * player.css and word-popup.css map back to `.color-scheme-dark` in
+ * client/src/index.css; all four move together.
+ *
+ * Fixed dark, like the video word pop-up, and for the same reason: this panel
+ * appears over YouTube's own chrome in either of YouTube's themes, and a
+ * surface that changed with the host would read as part of YouTube rather than
+ * as Kazura's answer.
+ */
+
+.stt {
+  --stt-bg: hsl(0, 0%, 0%);              /* shared video-modal background */
+  --stt-border: var(--ui-border);       /* --border     */
+  --stt-text: var(--ui-text-primary);         /* --foreground */
+  --stt-muted: var(--ui-text-secondary);        /* --muted-foreground */
+  --stt-primary: var(--ui-button-primary);        /* --primary, flattened to grey */
+  --stt-warning: var(--ui-text-secondary);      /* --amber-500  */
+  --stt-shadow: 0 20px 32px -8px rgba(0, 0, 0, 0.55), 0 8px 12px -8px rgba(0, 0, 0, 0.5);
+  --stt-sheen: rgba(255, 255, 255, 0.07);
+  --stt-rim: rgba(255, 255, 255, 0.10);
+
+  /* The card's own stacks — see the note in word-popup.css. fonts/fonts.css is
+     injected on every YouTube page by content.js, so Noto Sans is present here
+     whether or not a card is mounted. */
+  --stt-reader: "Noto Sans", "Noto Sans JP", "Noto Sans KR", "Noto Sans SC",
+    "Noto Sans Devanagari", "Inter", system-ui, sans-serif;
+
+  position: fixed;
+  left: -9999px;
+  top: 0;
+  /* Just under the word pop-up, which is the only Kazura surface that may
+     ever cover this one. Both still outrank YouTube's own layers — see the
+     z-index note at the top of content.css. */
+  z-index: 2147482999;
+  box-sizing: border-box;
+  /* Wide and capped: long titles wrap to a second line per language rather
+     than stretching the panel across the viewport. */
+  width: max-content;
+  max-width: min(460px, calc(100vw - 16px));
+  padding: 8px 10px;
+  border-radius: 10px;                   /* rounded-lg, not the pop-up's 2xl:
+                                            a panel this short reads as a chip */
+  border: 1px solid color-mix(in srgb, var(--stt-border) 70%, transparent);
+  background-color: color-mix(in srgb, var(--stt-bg) 90%, transparent);
+  background-image: linear-gradient(180deg, var(--stt-sheen), transparent 60%);
+  box-shadow: var(--stt-shadow), inset 0 1px 0 var(--stt-rim);
+  color: var(--stt-text);
+  font-family: var(--stt-reader);
+  font-size: 12px;
+  line-height: 1.45;
+  letter-spacing: normal;
+  text-align: left;
+  text-shadow: none;
+  /* Purely informational: the pointer is on the title, and the panel must
+     never take a hover or a click away from it. */
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 90ms ease-out;
+}
+
+.stt.-open { opacity: 1; }
+
+.stt__source {
+  color: var(--stt-text);
+  font-weight: 600;
+  /* Two lines of a 100-character title at this width; anything past that is
+     padding the model can still read but the reader does not need. */
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.stt__target {
+  margin-top: 3px;
+  color: var(--stt-muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.stt__target.-error {
+  color: var(--stt-warning);
+}
+
+/* ---------- the wipe ----------
+ *
+ * The loading state is a bar the width of a translation-to-be with a highlight
+ * sweeping left to right across it. It occupies exactly one line, so the panel
+ * is the same height before and after the answer lands and does not jump out
+ * from under the pointer when it does. */
+.stt__target.-loading {
+  /* Reserve the line even though the bar is an inline child. */
+  min-height: 1.45em;
+}
+
+.stt__wipe {
+  display: block;
+  width: 62%;
+  height: 0.8em;
+  margin-top: 0.28em;
+  border-radius: 999px;
+  background-color: color-mix(in srgb, var(--stt-muted) 22%, transparent);
+  background-image: linear-gradient(
+    90deg,
+    transparent 0%,
+    color-mix(in srgb, var(--stt-primary) 55%, transparent) 45%,
+    color-mix(in srgb, var(--stt-primary) 55%, transparent) 55%,
+    transparent 100%
+  );
+  background-size: 55% 100%;
+  background-repeat: no-repeat;
+  animation: stt-wipe 1.15s ease-in-out infinite;
+}
+
+@keyframes stt-wipe {
+  from { background-position: -60% 0; }
+  to   { background-position: 160% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stt { transition: none; }
+  .stt__wipe { animation: none; background-image: none; }
+}

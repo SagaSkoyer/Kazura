@@ -1,0 +1,33 @@
+# Align Subtitles — the one-time dependency install.
+#
+# This list is the ONLY thing `src/main/python-env.js` installs, and it is
+# deliberately much shorter than `subs_retimer_fixed/code/requirements.txt`,
+# which the aligner's pipeline is ported from. That list carries the whole
+# SubPlz transcription stack — torch, stable-ts, stanza, openai-whisper — and
+# SubPlz is disabled there. Nothing here needs torch: faster-whisper runs on
+# CTranslate2, which ships its own CPU and CUDA kernels. Keeping torch out is
+# what turns a ~2.5 GB first run into a ~400 MB one.
+#
+# The venv's bin/ directory is also where the two console-script engines are
+# found (`_venv_tool` in align_subs.py), so ffsubsync and autosubsync must be
+# installed INTO the venv rather than relied on from PATH.
+#
+# Pins mirror the retimer's where the retimer has one, so a run here and a run
+# of `subs_retimer_fixed\run.bat` use the same engine versions.
+
+faster-whisper==1.2.0
+ffsubsync~=0.5.0
+autosubsync~=1.0.1
+rapidfuzz~=3.12
+natsort~=8.4
+ffmpeg-python~=0.2.0
+
+# faster-whisper 1.2.0 does `import requests` in utils.py but declares no
+# dependency on it: it used to arrive with huggingface-hub, and hub 2.0 moved
+# to httpx and dropped it. An unpinned resolve therefore installs cleanly and
+# then fails on the first import. Both lines below are that fix, and removing
+# either one brings the failure back — the cap keeps hub on the API
+# faster-whisper was written against, and `requests` covers the import whatever
+# hub does next.
+huggingface-hub<2
+requests~=2.32

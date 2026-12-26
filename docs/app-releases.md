@@ -1,0 +1,146 @@
+# The apps carry the site, and update themselves
+
+The desktop companion (`desktop/`) and the Android app (`Android/`) contain the
+site's UI. Every screen is read off the device; only data (`/api`) and the asset
+bucket (dictionaries, analyzer models) come over the network. They still need a
+connection to sign in and to load a library, a vocabulary or a gloss: this is a
+local UI, not an offline mode.
+
+**A website deploy therefore no longer reaches the apps.** A new version of the
+app does, and the app says so itself ("New version available").
+
+## Beta and main
+
+Every push that touches them rebuilds the extension and both apps, from either
+branch, into a GitHub release of that branch's own:
+
+| | `main` | `beta` |
+|---|---|---|
+| Extension | `latest-prerelease` | `latest-prerelease-beta` |
+| Desktop | `desktop-latest-prerelease` | `desktop-latest-prerelease-beta` |
+| Android | `android-latest-prerelease` | `android-latest-prerelease-beta` |
+
+Those are the tags. The releases are titled `Main:` or `Beta:` followed by
+`Chrome extension`, `Windows` or `Android`; the version is in the notes.
+
+Any other branch builds and publishes nothing.
+
+A beta build talks to beta.kazura.io and is named "Beta". CI makes it one with
+`tools/set_channel.py`, just before building. **Never commit that script's
+output**: `beta` is merged into `main`, so the source of both has to stay the
+same. A new place that names kazura.io in code goes in the script's list.
+
+The desktop and Android betas have their own app IDs and install beside the real
+apps. The extension keeps its ID, which the server and the private bucket's CORS
+rule both name, so Chrome holds one of the two at a time. Beta apps never offer
+an update; install the newer build by hand.
+
+## Releasing to users
+
+Merging does not release anything. Pushes only refresh the rolling
+`desktop-latest-prerelease` / `android-latest-prerelease` GitHub releases, which
+are for testing and which installed apps never look at. Only `main` can be
+released to users.
+
+1. **Deploy the website first.** The server has to answer whatever the new UI
+   calls before the UI is on anybody's machine.
+2. Actions → **Desktop companion** → *Run workflow* → on the default branch, tick
+   **Offer this build to everyone who has the app**.
+3. The same for **Android app**.
+
+Each uploads to `s3://sentencio-public-asset/app-releases/<desktop|android>/`,
+the feed last, then checks the public URL answers:
+
+| | Feed | Beside it |
+|---|---|---|
+| Desktop | `latest.yml` (electron-updater's, sha512) | `Kazura-Desktop-0.1.N-Setup.exe`, its `.blockmap`, `…-Portable.exe` |
+| Android | `latest.json` (ours, sha256; shape in `Updates.kt`) | `Kazura-Android-0.1.N.apk` |
+
+The version is `0.1.<workflow run number + 1000>`, stamped by CI, so it only ever goes
+up. The numbers in `desktop/package.json` and a local Gradle build are
+placeholders. To withdraw a bad release, release a fixed one: an app never
+installs a lower version.
+
+## To do before the first release
+
+Put off for now: the apps are being built and installed locally. Until these are
+done, *Release to users* refuses to run and no pop-up can appear.
+
+- [ ] **AWS keys.** Add `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` as GitHub
+      repository secrets, able to upload to `app-releases/` in
+      `sentencio-public-asset`, and make that folder publicly readable.
+- [ ] **Android signing key.** Create it, add the four `ANDROID_*` secrets
+      (`Android/README.md`, "Signing"), and back the key up: lose it and installed
+      apps can never be updated. Everyone on Android then reinstalls once.
+
+Details of each are below. Delete this section when both are ticked.
+
+## Setup, once
+
+* **`AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY`** repository secrets, for a key
+  that may `s3:PutObject` on `sentencio-public-asset/app-releases/*` and nothing
+  else.
+* **The bucket must let anyone read `app-releases/`**, as it does `dictionaries/`
+  and `lemma-tables/`. If its policy names prefixes, add this one. The workflow's
+  last check fails if it is missing.
+* **The four `ANDROID_*` signing secrets** (`Android/README.md`, "Signing"). The
+  Android release refuses to run without them, because Android refuses an update
+  signed with a different key. Anyone on a build signed with a throwaway key has
+  to uninstall it and install a signed one, once.
+* Anyone on a build from before this existed has no updater, so they install the
+  first one by hand.
+
+## Old versions stay out there
+
+"Later" is a choice, so the server will be called by UIs older than itself for as
+long as somebody puts an update off. **Treat `/api` as public:** add fields and
+routes, and do not remove or repurpose one the last few app releases call. The
+apps mark their requests with `KazuraDesktop/<version>` and
+`KazuraAndroid/<version>` in the user agent, which is how to see from the logs
+who is left.
+
+## How the UI is served
+
+`npm run build:app` builds the same `client/` into `dist/app`. It differs from the
+website's build in `index.html` alone (`appShell` in `vite.config.ts`): the Google
+Fonts link becomes the extension's self-hosted copies of the same faces.
+Nothing in `client/src` may branch on it.
+
+The window still navigates to `https://kazura.io/…`, and the app answers that
+address from its own files. **Do not move it to a private scheme or `file://`.**
+The origin is what the session cookie, `localStorage` and the OPFS dictionaries
+belong to, so keeping it is why people updating from a version that loaded the
+live site stay signed in with their dictionaries, and why every relative `/api`
+call and the server's CORS list needed no change.
+
+| | Desktop | Android |
+|---|---|---|
+| Which requests are the app's | `src/shared/site-paths.js` (pure, tested) | `SiteAssets.kt`, its twin |
+| How they are answered | `src/main/site-bundle.js`, `protocol.handle('https')` on the site's session | `shouldInterceptRequest` on the Read tab |
+| Everything else | replayed by `forward()` | never touched; the WebView's own stack |
+| Files | `resources/site`, `resources/extension/fonts` | `assets/site`, `assets/extension/fonts` |
+
+**The desktop's replay has to put `Origin` back.** Electron can intercept a scheme
+but not a host, so `/api` calls pass through our handler too, and a request
+replayed from there has no `Origin`. Without it `_check_origin`
+(`python-server/session_auth.py`) refuses every cookie-authenticated write and the
+asset bucket sends no CORS headers: the page paints, reads work, and nothing
+saves. `test-electron/site-bundle.js` is the test for exactly that.
+
+## The pop-up
+
+The site draws it (`client/src/components/app-update-prompt.tsx`) and the app does
+the work, like everything else the two apps add. Three messages, on both bridges:
+`update-check` and `update-install` out, `update-state` back. The first two carry
+nothing but their type, so no script on the page can choose what gets installed.
+
+* **Desktop**: `src/main/updates.js` over electron-updater. Update downloads,
+  Restart installs silently and reopens; putting the restart off installs it on
+  the next quit. The portable .exe cannot replace itself, so its button opens the
+  download.
+* **Android**: `Updates.kt`. Downloads, checks the sha256 and the signing key, and
+  opens the system installer, which always asks the user.
+
+The apps look at launch and every six hours (Android: when it comes back to the
+front). The desktop build is not code-signed, so what an update rests on is https
+and the feed's hash.

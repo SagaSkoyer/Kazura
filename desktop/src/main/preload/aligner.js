@@ -1,0 +1,40 @@
+'use strict';
+
+/* Preload for the Align Subtitles window.
+ *
+ * Local content, so it gets a real API — but a named one, the same rule the
+ * corner controls follow (`preload/shell.js`). The page can ask for the
+ * handful of things the window does and nothing else: it cannot read a
+ * directory, spawn anything, or name a path the user did not choose in the OS
+ * picker, because `pickFolder` is the only thing that mints a path and every
+ * job is checked against the filesystem on the Python side before a byte is
+ * written.
+ */
+
+const { contextBridge, ipcRenderer } = require('electron');
+
+function subscribe(channel, handler) {
+  const listener = (_event, payload) => handler(payload);
+  ipcRenderer.on(channel, listener);
+  return () => ipcRenderer.removeListener(channel, listener);
+}
+
+contextBridge.exposeInMainWorld('aligner', {
+  /* Setup */
+  status: () => ipcRenderer.invoke('aligner:status'),
+  install: () => ipcRenderer.invoke('aligner:install'),
+  onInstallProgress: (handler) => subscribe('aligner:install-progress', handler),
+
+  /* Choosing */
+  pickFolder: (options) => ipcRenderer.invoke('aligner:pick-folder', options),
+  probe: (job) => ipcRenderer.invoke('aligner:probe', job),
+
+  /* Running. Every event the Python worker emits arrives on one channel; the
+     renderer switches on `event`. */
+  start: (job) => ipcRenderer.invoke('aligner:start', job),
+  cancel: () => ipcRenderer.invoke('aligner:cancel'),
+  onEvent: (handler) => subscribe('aligner:event', handler),
+
+  /* After */
+  reveal: (folder) => ipcRenderer.invoke('aligner:reveal', folder),
+});

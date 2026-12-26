@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self' data:;"
+    />
+    <title>Select a region</title>
+    <link rel="stylesheet" href="ui-tokens.css" />
+    <link rel="stylesheet" href="overlay.css" />
+  </head>
+  <body>
+    <!-- Two copies of the same frozen frame. The lower one is dimmed by the
+         scrim; the upper one is clipped to the selection, so the chosen
+         region shows through at full brightness with no compositing tricks
+         and no canvas. -->
+    <img class="shot shot--dim" id="shot" alt="" />
+    <img class="shot shot--clear" id="clear" alt="" hidden />
+    <div class="scrim" id="scrim"></div>
+
+    <div class="crosshair crosshair--h" id="cross-h"></div>
+    <div class="crosshair crosshair--v" id="cross-v"></div>
+
+    <div class="marquee" id="marquee" hidden></div>
+    <div class="readout" id="readout" hidden></div>
+
+    <!-- A 4x loupe on the pixels under the pointer. Subtitle text is often
+         small and low contrast, and the difference between catching a
+         character and clipping it is a couple of pixels. -->
+    <div class="loupe" id="loupe" hidden>
+      <div class="loupe__img" id="loupe-img"></div>
+      <div class="loupe__cross" aria-hidden="true"></div>
+    </div>
+
+    <div class="hint" id="hint">
+      <strong>Drag</strong> to select text &nbsp;·&nbsp; <strong>Esc</strong> or right-click to cancel
+    </div>
+  </body>
+  <script src="overlay.js"></script>
+</html>

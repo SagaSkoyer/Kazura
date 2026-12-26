@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Kazura Player</title>
+    <!-- Without this the player tab shows Chrome's blank-page icon, which is a
+         poor look for a page the user keeps open for a whole film. -->
+    <link rel="icon" type="image/png" sizes="32x32" href="icons/icon32.png" />
+    <link rel="icon" type="image/png" sizes="128x128" href="icons/icon128.png" />
+    <!-- Noto Sans (+ JP/KR/SC) for the whole player: UI, subtitle overlay and
+         word popups all resolve through --sans / --sans-cjk in player.css.
+         SELF-HOSTED — the player is for watching local files, so it must not
+         need the Google Fonts CDN to draw a subtitle. See fonts/fonts.css. -->
+    <link rel="stylesheet" href="fonts/fonts.css" />
+    <!-- Chrome type: Inter + Literata, the site's UI and heading faces. Also
+         self-hosted, and shared with the popup. -->
+    <link rel="stylesheet" href="ui-tokens.css" />
+    <link rel="stylesheet" href="fonts/ui.css" />
+    <link rel="stylesheet" href="player.css" />
+    <!-- The word pop-up and the cog's settings panel are both components
+         shared with the streaming card, so their styles live beside them
+         rather than in player.css. -->
+    <link rel="stylesheet" href="word-popup.css" />
+    <link rel="stylesheet" href="video-settings.css" />
+  </head>
+  <body class="kazura-local-player">
+    <div id="player-root"></div>
+    <!-- Plain scripts sharing one global scope. Order matters: player.js reads
+         constants these define (e.g. ANKI_MODEL_VERSION and the note-type table
+         beside it) while evaluating its own top-level defaults. -->
+    <script src="tokenize-local.js"></script>
+    <script src="lemma-index.js"></script>
+    <script src="analyzer.js"></script>
+    <script src="analyzer-status.js"></script>
+    <script src="word-states.js"></script>
+    <script src="word-popup.js"></script>
+    <script src="word-selection.js"></script>
+    <script src="video-settings.js"></script>
+    <script src="watch-time.js"></script>
+    <script src="mining.js"></script>
+    <script src="mine-anki.js"></script>
+    <script src="ffmpeg-client.js"></script>
+    <script src="player.js"></script>
+  </body>
+</html>

@@ -1,0 +1,289 @@
+# Builds the Android app from Android/ and publishes it as the rolling
+# `android-latest-prerelease` release, so the newest APK is always one stable
+# URL away:
+#
+#   https://github.com/SagaSkoyer/Kazura/releases/download/android-latest-prerelease/Kazura-Android.apk
+#
+# Two jobs, as desktop-app.yml has. The adapter test runs first and is cheap:
+# it drives the Watch tab's chrome.* host (Android/app/src/main/assets/
+# kazura-host/) against the real extension in headless Chromium. A broken
+# adapter is a player that paints and then never answers a click, which no
+# Gradle build would notice.
+#
+# The APK carries extension/ (the Watch tab IS extension/player.html), so a
+# change there rebuilds it. It also carries one file from desktop/: the OCR
+# Reader's region selector, which is shared with the desktop app and synced in
+# by `syncOcrSelect` — so that path is a trigger too, or a gesture fixed on one
+# platform would ship to the other and not to this one.
+#
+# Signing. With the four ANDROID_* secrets set, the APK is signed with that
+# key and every build installs over the last. Without them it is signed with
+# the runner's throwaway debug key — installable, but each build has a
+# different key, so updating means uninstalling first (and losing the app's
+# sign-in and downloaded dictionaries). Android/README.md has the keytool
+# command and the secret names.
+#
+# This deliberately does NOT commit anything back, for the same reason the
+# extension zip and the desktop installer are not committed: the release asset
+# already serves a fresher copy.
+name: Android app
+
+on:
+  push:
+    paths:
+      - "Android/**"
+      - "extension/**"
+      # The site's UI is built into the app (`npm run build:app`).
+      - "client/**"
+      - "package-lock.json"
+      - "vite.config.ts"
+      - "tailwind.config.ts"
+      - "tools/build_icons.py"
+      - "tools/set_channel.py"
+      - "desktop/src/shared/ocr-select.js"
+      - ".github/workflows/android-app.yml"
+  pull_request:
+    paths:
+      - "Android/**"
+      - "extension/**"
+      # The site's UI is built into the app (`npm run build:app`).
+      - "client/**"
+      - "package-lock.json"
+      - "vite.config.ts"
+      - "tailwind.config.ts"
+      - "tools/build_icons.py"
+      - "tools/set_channel.py"
+      - "desktop/src/shared/ocr-select.js"
+      - ".github/workflows/android-app.yml"
+  workflow_dispatch:
+    inputs:
+      release:
+        description: "Offer this build to everyone who has the app (the update pop-up)"
+        type: boolean
+        default: false
+
+# A release is in a group of its own, so a push landing while it uploads cannot
+# cancel it halfway.
+concurrency:
+  group: android-app-${{ github.ref }}-${{ inputs.release && 'release' || 'build' }}
+  cancel-in-progress: true
+
+# `beta` and `main` publish separately. A beta build talks to beta.kazura.io
+# (tools/set_channel.py) and goes to its own release; any other branch only
+# builds, so a work in progress never replaces either download.
+env:
+  CHANNEL: ${{ (github.ref == 'refs/heads/beta' || github.base_ref == 'beta') && 'beta' || 'main' }}
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install Playwright
+        # --no-save: the test has no package.json of its own and needs nothing
+        # but Playwright. Pinned, so a Playwright release cannot change the
+        # browser under a passing test.
+        run: |
+          npm install --no-save --prefix Android/test playwright@1.49.1
+          npx --prefix Android/test playwright install --with-deps chromium
+
+      - name: Watch tab adapter smoke test
+        run: node Android/test/host-smoke.mjs
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Check the committed launcher icons are in sync
+        # Same rule as the desktop icons: stale is worth saying, not failing.
+        run: |
+          python -m pip install --quiet Pillow
+          python tools/build_icons.py
+          if ! git diff --quiet -- Android/app/src/main/res; then
+            echo "::warning::Android launcher icons are stale in git; run python tools/build_icons.py and commit the result"
+            git diff --stat -- Android/app/src/main/res
+          fi
+
+  build:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+
+      # The UI the app carries. Its own step so that a type or bundling error in
+      # client/ reads as one.
+      - name: Build the site's UI
+        run: |
+          npm ci
+          npm run build:app
+
+      # The runner image ships the Android SDK with ANDROID_HOME set and its
+      # licences accepted; AGP fetches any platform it is missing.
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Restore the signing key
+        id: signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/kazura-release.jks"
+            echo "file=$RUNNER_TEMP/kazura-release.jks" >> "$GITHUB_OUTPUT"
+            echo "signed with the release key" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::warning::ANDROID_KEYSTORE_BASE64 is not set; this APK is signed with a throwaway debug key and will not install over a previous build. See Android/README.md."
+          fi
+
+      - name: Switch to the beta address and IDs
+        if: env.CHANNEL == 'beta'
+        run: python3 tools/set_channel.py beta
+
+      - name: Build the APK
+        working-directory: Android
+        env:
+          KAZURA_KEYSTORE_FILE: ${{ steps.signing.outputs.file }}
+          KAZURA_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KAZURA_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KAZURA_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleRelease
+          mkdir -p dist
+          cp app/build/outputs/apk/release/app-release.apk dist/Kazura-Android.apk
+
+      - name: Report what was built
+        id: meta
+        run: |
+          # +1000: the count restarted when the clients moved to this repository,
+          # and an app never installs a version lower than its own.
+          code=$((1000 + GITHUB_RUN_NUMBER)) # the same sum as versionCode in app/build.gradle.kts
+          version=0.1.$code
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "android version $version (versionCode $code)" >> "$GITHUB_STEP_SUMMARY"
+          ls -l Android/dist/*.apk >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the build as a workflow artifact
+        # Pull requests only, and never allowed to take the release with it —
+        # the same two rules desktop-app.yml learned the hard way.
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: kazura-android-${{ steps.meta.outputs.version }}-${{ github.sha }}
+          path: Android/dist/*.apk
+          retention-days: 7
+          compression-level: 0
+
+      - name: Publish the rolling android-latest-prerelease build
+        if: github.event_name != 'pull_request' && !github.event.repository.fork && (github.ref_name == 'main' || github.ref_name == 'beta')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SIGNED: ${{ steps.signing.outputs.file != '' }}
+        run: |
+          set -euo pipefail
+          tag=android-latest-prerelease
+          label="Main"
+          if [ "$CHANNEL" = beta ]; then tag="$tag-beta"; label="Beta"; fi
+          if [ "$SIGNED" = "true" ]; then
+            signing="Signed with the release key: installs over the previous build."
+          else
+            signing="Signed with a throwaway debug key: uninstall the previous build first."
+          fi
+          notes=$(printf '%s\n' \
+            "Automatic build of \`Android/\` — version ${{ steps.meta.outputs.version }} (versionCode ${{ steps.meta.outputs.code }})." \
+            "" \
+            "- branch: \`${{ github.ref_name }}\`" \
+            "- commit: ${{ github.sha }}" \
+            "- built: $(date -u '+%Y-%m-%d %H:%M UTC')" \
+            "" \
+            "Download **Kazura-Android.apk** on the phone and open it; Android asks once" \
+            "to allow installs from the browser or file manager you opened it with." \
+            "" \
+            "$signing" \
+            "" \
+            "This tag always points at the newest build of this branch; it is not a stable release.")
+          # Move the tag first — gh release edit does not retarget an existing
+          # release's commit.
+          git tag -f "$tag" "${{ github.sha }}"
+          git push -f origin "refs/tags/$tag"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release edit "$tag" \
+              --prerelease \
+              --title "${label}: Android" \
+              --notes "$notes" \
+              --target "${{ github.sha }}"
+            gh release upload "$tag" Android/dist/Kazura-Android.apk --clobber
+          else
+            gh release create "$tag" Android/dist/Kazura-Android.apk \
+              --prerelease \
+              --title "${label}: Android" \
+              --notes "$notes" \
+              --target "${{ github.sha }}"
+          fi
+          echo "published $tag" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Release to users
+        # Never from a push: every merge would otherwise be a pop-up and a large
+        # download for every user. Actions -> this workflow -> Run workflow ->
+        # tick the box.
+        if: github.event_name == 'workflow_dispatch' && inputs.release
+        shell: bash
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: us-east-2
+          VERSION: ${{ steps.meta.outputs.version }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          SIGNED: ${{ steps.signing.outputs.file != '' }}
+        run: |
+          set -euo pipefail
+          if [ "$GITHUB_REF_NAME" != "$DEFAULT_BRANCH" ]; then
+            echo "::error::A release is built from $DEFAULT_BRANCH, not $GITHUB_REF_NAME."
+            exit 1
+          fi
+          if [ -z "$AWS_ACCESS_KEY_ID" ] || [ -z "$AWS_SECRET_ACCESS_KEY" ]; then
+            echo "::error::AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY are not set. See docs/app-releases.md."
+            exit 1
+          fi
+          if [ "$SIGNED" != "true" ]; then
+            echo "::error::No signing key, so Android would refuse this as an update. See Android/README.md, Signing."
+            exit 1
+          fi
+          dest=s3://sentencio-public-asset/app-releases/android
+          file="Kazura-Android-$VERSION.apk"
+          aws s3 cp Android/dist/Kazura-Android.apk "$dest/$file" --no-progress \
+            --cache-control "public, max-age=31536000, immutable" \
+            --content-type "application/vnd.android.package-archive"
+          # Read by Updates.kt.
+          jq -n --argjson code "${{ steps.meta.outputs.code }}" --arg name "$VERSION" --arg file "$file" \
+            --arg sha256 "$(sha256sum Android/dist/Kazura-Android.apk | cut -d' ' -f1)" \
+            --argjson size "$(stat -c %s Android/dist/Kazura-Android.apk)" \
+            '{versionCode: $code, versionName: $name, file: $file, sha256: $sha256, size: $size}' > latest.json
+          # Last, because this is the moment installed apps start offering it.
+          aws s3 cp latest.json "$dest/latest.json" --no-progress \
+            --cache-control "no-cache" --content-type "application/json"
+          public=https://sentencio-public-asset.s3.us-east-2.amazonaws.com/app-releases/android
+          curl -fsS "$public/latest.json" | jq -e --argjson code "${{ steps.meta.outputs.code }}" '.versionCode == $code'
+          curl -fsSI "$public/$file" >/dev/null
+          echo "released android $VERSION to users" >> "$GITHUB_STEP_SUMMARY"

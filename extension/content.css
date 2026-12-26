@@ -1,0 +1,489 @@
+/* Kazura's shared streaming surface: YouTube, Bilibili and Netflix. */
+#kazura-video-overlay {
+  --s-bg: var(--ui-n950);
+  --s-panel: color-mix(in srgb, var(--ui-n800) 90%, transparent);
+  /* .s-topbar's own glass, shared with the Primary/Secondary Subtitle
+     dropdowns so a menu opening out of the bar reads as the bar continuing
+     rather than a visually different kind of surface. */
+  --s-bar-fill: color-mix(in srgb, var(--ui-n950) 72%, transparent);
+  --s-bar-blur: 14px;
+  --s-border: color-mix(in srgb, var(--ui-n100) 18%, transparent);
+  --s-text: var(--ui-n100);
+  --s-muted: color-mix(in srgb, var(--ui-n100) 58%, transparent);
+  --s-primary: hsl(0, 0%, 80%);
+  --s-primary-text: var(--ui-n950);
+  --s-primary-scale: 1.1;
+  --s-secondary-scale: 0.9;
+  --s-bg-opacity: 0.8;
+  --s-sub-top: 72%;
+  position: absolute;
+  inset: 0;
+  /* Above every layer YouTube paints inside #movie_player, because .s-topbar
+     shares the top strip with all of them. From www-player.css:
+       .ytp-chrome-top                     58   (title / share / watch-later row)
+       .ytp-overlays-container             59   inset: 8px 12px 72px
+       .ytp-chrome-bottom                  59
+       .ytp-progress-bar-container         60   (delhi-modern)
+       .ytp-cards-teaser                   61
+       .ytp-chrome-top .ytp-cards-button   62
+     The overlays container is the one that bites: it starts 8px below the
+     player's top edge, spans the full width, and its .ytp-overlay-top-left /
+     -top-right children (chapter-title pill, cards button, playlist button)
+     set pointer-events: auto. At the old z-index 35 those sat on top of the
+     toolbar and swallowed its clicks everywhere except the topmost 8px — and
+     since YouTube shows and hides them with .ytp-autohide, whether a click
+     landed depended on whether the mouse had moved recently.
+     Kept below .ytp-settings-menu (70), .ytp-tooltip (1003) and
+     .ytp-contextmenu (2300) so YouTube's own menus still open over us. */
+  z-index: 65;
+  overflow: hidden;
+  /* The subtitle type below is sized in `cqw` — a percentage of THIS box, which
+     is the video, not of the viewport. `vw` would read the whole browser
+     window, and a 854px YouTube video inside a 1920px window would be given
+     fullscreen-sized captions. Safe to make a container here because nothing
+     inside the overlay is `position: fixed`: the cog's panel mounts in here but
+     draws its backdrop absolutely, and the word pop-up mounts on <body>. Adding
+     a fixed-position child later means moving this line to a wrapper — a
+     container is the containing block for its fixed descendants too. */
+  container-type: size;
+  container-name: kazura-video;
+  pointer-events: none;
+  color: var(--s-text);
+  font-family: "Noto Sans", "Noto Sans JP", "Noto Sans KR", "Noto Sans SC", ui-sans-serif, system-ui, sans-serif;
+  font-size: 14px;
+  line-height: 1.4;
+  letter-spacing: 0;
+  text-align: left;
+  text-shadow: none;
+}
+
+#kazura-video-overlay[data-site="bilibili"] { z-index: 999; }
+#kazura-video-overlay[data-site="netflix"] { z-index: 2147483000; }
+
+/* Netflix mining screenshots the visible tab (see captureNetflixTabMedia), so
+   Kazura's own UI is hidden for the length of the recording — Migaku's
+   `-mgk-is-recording` does the same to its UI. */
+body.kazura-is-recording #kazura-video-overlay,
+body.kazura-is-recording .swp { visibility: hidden !important; }
+
+#kazura-video-overlay *,
+#kazura-video-overlay *::before,
+#kazura-video-overlay *::after { box-sizing: border-box; }
+
+/* The site's own captions are hidden only while Kazura is actually painting
+   a primary line — `kazura-captions-active` on <body>, set in render(). With
+   Primary Subtitle on "None" (where every video now starts) we paint nothing,
+   so the site's captions have to be the viewer's again; hiding them off the
+   mere presence of the overlay would leave a video with no subtitles at all. */
+body.kazura-captions-active #movie_player.kazura-overlay-active .ytp-caption-window-container,
+.kazura-captions-active.kazura-bilibili-active .bpx-player-subtitle-wrap,
+.kazura-captions-active.kazura-netflix-active .player-timedtext { display: none !important; }
+
+#kazura-video-overlay .s-overlay-shell {
+  position: absolute;
+  top: var(--s-sub-top);
+  left: 50%;
+  width: max-content;
+  max-width: min(90%, 980px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+#kazura-video-overlay .s-subtitle-line {
+  max-width: 100%;
+  padding: 2px 12px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, var(--s-bg-opacity));
+  color: #fff;
+  line-height: 1.35;
+  text-align: center;
+  text-shadow: 0 2px 3px rgba(0,0,0,0.92), 0 0 2px rgba(0,0,0,0.86);
+  pointer-events: auto;
+  cursor: grab;
+  overflow-wrap: anywhere;
+}
+/* No cue is playing right now — the gap between two lines. `display: none`
+   rather than `visibility: hidden` so the box stops taking hover and clicks
+   too: an invisible plate still over the video would keep swallowing them,
+   and "Pause on subtitle hover" would fire on a line that isn't there.
+   content.js toggles this; see _applyLineVisibility(). */
+#kazura-video-overlay .s-subtitle-line.s-line-hidden { display: none; }
+/* Fluid against the video box, so one setting reads the same on a small
+   in-page player and on a fullscreened one. At YouTube's default 854px width
+   3.2cqw lands on 27px, which is where the flat 28px this replaced was pitched
+   — the size did not change, it just stopped being frozen there while the
+   picture grew. Mirrored in player.css `.subov__primary`. */
+#kazura-video-overlay .s-spoken-line {
+  font-size: calc(clamp(20px, 3.2cqw, 34px) * var(--s-primary-scale));
+  font-weight: 600;
+}
+/* CJK characters share Unicode code points across languages. Select the
+   regional face from the primary caption's `lang`, rather than whichever CJK
+   family happens to occur first in the overlay-wide fallback stack. */
+#kazura-video-overlay .s-spoken-line[lang="zh-Hans"] {
+  font-family: "Noto Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;
+}
+#kazura-video-overlay .s-spoken-line[lang="ja"] {
+  font-family: "Noto Sans JP", "Yu Gothic UI", Meiryo, sans-serif;
+}
+#kazura-video-overlay .s-spoken-line[lang="ko"] {
+  font-family: "Noto Sans KR", "Malgun Gothic", sans-serif;
+}
+#kazura-video-overlay .s-overlay-shell--dragging,
+#kazura-video-overlay .s-overlay-shell--dragging .s-subtitle-line { cursor: grabbing; }
+#kazura-video-overlay .s-spoken-line .s-word { cursor: pointer; }
+/* Shift-dragging across the line is how a user overrides the tokenizer's idea
+   of where a word ends (extension/word-selection.js), so the line has to be
+   selectable — YouTube sets `user-select: none` on plenty of its own chrome and
+   the overlay should not inherit an accident. The same rule is on
+   `.subov__primary` in player.css, for the local player's copy of the gesture. */
+#kazura-video-overlay .s-spoken-line {
+  user-select: text;
+  -webkit-user-select: text;
+}
+/* And when something is selected there, the brand green rather than the
+   browser's blue — the same treatment player.css gives its own selection. */
+#kazura-video-overlay .s-spoken-line ::selection,
+#kazura-video-overlay .s-spoken-line::selection {
+  background: color-mix(in srgb, var(--s-primary) 45%, transparent);
+  color: #fff;
+}
+
+#kazura-video-overlay .s-translation {
+  color: #e7e7e7;
+  font-size: calc(clamp(15px, 2.2cqw, 24px) * var(--s-secondary-scale));
+  font-weight: 400;
+}
+/* "Translated subtitle: Blur" — the same control the local player has always had
+   (player.css `.subov__secondary.-blur`). Unreadable until you deliberately
+   hover it, so the target language gets attempted first. The text is still
+   present and selectable: this hides it from a glance, not from a determined
+   look, which is the intent. */
+#kazura-video-overlay .s-translation.-blur {
+  filter: blur(6px);
+}
+/* The transition is on the HOVER rule alone, never on `.-blur` itself. On the
+   blur rule it also runs when the class is ADDED, so every line that resolved
+   to "blur" spent 120ms legible on its way there — a free glimpse of exactly
+   the translation the mode exists to withhold. Concealing is instant; only the
+   deliberate reveal fades. Mirrored in player.css `.subov__secondary.-blur`. */
+#kazura-video-overlay .s-translation.-blur:hover {
+  filter: none;
+  transition: filter 120ms ease;
+}
+
+#kazura-video-overlay .s-word {
+  padding: 0 1px;
+  border-radius: 3px;
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+#kazura-video-overlay .s-word.s-underline {
+  text-decoration: underline solid;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 7px;
+}
+#kazura-video-overlay .s-word.s-pre-learned {
+  text-decoration: underline dashed;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 7px;
+}
+#kazura-video-overlay .s-word.s-learning {
+  text-decoration: underline dashed;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 7px;
+  text-decoration-color: color-mix(in srgb, currentColor 55%, transparent);
+}
+#kazura-video-overlay .s-word.s-known,
+#kazura-video-overlay .s-word.s-blocked { color: #fff; }
+#kazura-video-overlay[data-hide-underlines="true"] .s-word { text-decoration: none; }
+#kazura-video-overlay .s-word:hover,
+#kazura-video-overlay .s-word.s-word-open { background: color-mix(in srgb, var(--s-primary) 34%, transparent); }
+/* Shift held: the line is text to be selected, not a row of buttons.
+   `KazuraWordSelection.watchShift` puts this class on the overlay while the
+   key is down (and for the length of a drag it started), which is the only
+   thing that makes the shift-drag override discoverable — a plate that offers
+   a grab cursor and lights a word up under the pointer reads as a control
+   being mishandled, not as text. The per-word wash goes with it, because in
+   this mode those boundaries are precisely what the user is overriding; a word
+   whose pop-up is open keeps its wash, since that one marks state rather than
+   the pointer. Mirrored on `html.sntc-shift` in player.css. */
+#kazura-video-overlay.sntc-shift .s-spoken-line,
+#kazura-video-overlay.sntc-shift .s-spoken-line .s-word { cursor: text; }
+#kazura-video-overlay.sntc-shift .s-word:hover:not(.s-word-open) { background: transparent; }
+
+/* Expanded: a full-width bar across the top of the video, same idea as the
+   local player's collapsing .player__bar. Collapsed: overridden below to just
+   the bare chevron, no pill/box around it. */
+#kazura-video-overlay .s-topbar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 12px;
+  border-bottom: 1px solid var(--s-border);
+  background: var(--s-bar-fill);
+  backdrop-filter: blur(var(--s-bar-blur));
+  -webkit-backdrop-filter: blur(var(--s-bar-blur));
+  box-shadow: 0 8px 24px rgba(0,0,0,0.34);
+  opacity: 1;
+  pointer-events: auto;
+}
+#kazura-video-overlay .s-toolbar-left { display: flex; align-items: center; gap: 3px; flex: 0 0 auto; }
+/* Everything left-aligned in one row, in the same left-to-right order as
+   before (collapse/replay, then the subtitle dropdowns, then cog/flag) —
+   just no longer pushed to the bar's right edge. */
+#kazura-video-overlay .s-toolbar-right { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; min-width: 0; }
+#kazura-video-overlay .s-topbar-status {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--s-muted);
+  font-size: 12px;
+}
+
+/* Collapsed: no pill, no background — just the bare chevron (+ replay, so a
+   cue can still be replayed without reopening the bar) sitting where the
+   bar's left edge was, matching the local player's unpinned peek button. */
+#kazura-video-overlay .s-topbar--collapsed {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  right: auto;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow: none;
+  opacity: 1;
+}
+
+#kazura-video-overlay button.s-btn {
+  min-width: 28px;
+  height: 28px;
+  display: inline-grid;
+  place-items: center;
+  padding: 0 6px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--s-text);
+  font: inherit;
+  cursor: pointer;
+}
+#kazura-video-overlay button.s-btn:hover { border-color: var(--s-border); background: rgba(255,255,255,0.08); }
+#kazura-video-overlay button.s-btn:disabled { opacity: 0.4; cursor: default; }
+#kazura-video-overlay button.s-btn svg { width: 15px; height: 15px; display: block; }
+#kazura-video-overlay .s-cog-btn { color: var(--s-muted); }
+/* The manual-parse robot, immediately left of the cog. Muted like the cog
+   because neither is a primary action — the line is already readable, this only
+   adds the model's annotations. `-busy` pulses it exactly as the website
+   reader's re-parse control does (`animate-pulse` on <Bot>), so the two say the
+   same thing the same way. */
+#kazura-video-overlay .s-parse-btn { color: var(--s-muted); }
+#kazura-video-overlay .s-parse-btn.-busy { opacity: 1; animation: s-parse-pulse 1.4s ease-in-out infinite; }
+@keyframes s-parse-pulse { 50% { opacity: 0.45; } }
+@media (prefers-reduced-motion: reduce) {
+  #kazura-video-overlay .s-parse-btn.-busy { animation: none; }
+}
+#kazura-video-overlay .s-subtitle-error { color: var(--ui-button-primary-text); background: var(--ui-button-primary); border-color: rgba(255,255,255,.34); }
+#kazura-video-overlay .s-subtitle-error:hover,
+#kazura-video-overlay .s-subtitle-error:focus-visible { background: var(--ui-button-primary-hover); border-color: #fff; }
+#kazura-video-overlay .s-subtitle-error:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+#kazura-video-overlay .s-subtitle-error--copied { background: var(--ui-button-secondary); color: var(--ui-text-primary); }
+#kazura-video-overlay .s-collapse-btn svg { transition: transform 140ms ease; }
+/* Points down (expand) at rest; rotated to point up (collapse) while the bar
+   is open, so the glyph always shows what clicking it will do. */
+#kazura-video-overlay .s-collapse-btn--open svg { transform: rotate(180deg); }
+
+/* ---------- Toolbar dropdowns (Primary/Secondary Subtitle) ---------- */
+#kazura-video-overlay .s-dd { position: relative; min-width: 0; }
+#kazura-video-overlay .s-dd-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 260px;
+  height: 30px;
+  padding: 0 9px;
+  border: 1px solid var(--s-border);
+  border-radius: 7px;
+  background: rgba(0,0,0,0.25);
+  color: var(--s-text);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+#kazura-video-overlay .s-dd-btn:hover { border-color: color-mix(in srgb, var(--s-primary) 45%, var(--s-border)); }
+#kazura-video-overlay .s-dd-btn:disabled { opacity: 0.42; cursor: default; }
+/* The :hover rule above is the same specificity and comes first, so without
+   this a disabled dropdown still lit its border under the pointer. Matches the
+   local player's .player__dd-btn:disabled:hover. */
+#kazura-video-overlay .s-dd-btn:disabled:hover { border-color: var(--s-border); }
+#kazura-video-overlay .s-dd-label { flex: 0 0 auto; color: var(--s-muted); white-space: nowrap; }
+#kazura-video-overlay .s-dd-value { display: inline-flex; align-items: center; gap: 3px; flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+#kazura-video-overlay .s-loading-spinner { display: inline-flex; flex: 0 0 auto; }
+#kazura-video-overlay .s-loading-spinner svg { width: 13px; height: 13px; animation: kazura-loading-spin 700ms linear infinite; }
+@keyframes kazura-loading-spin { to { transform: rotate(360deg); } }
+#kazura-video-overlay .s-dd-caret { display: inline-flex; flex: 0 0 auto; color: var(--s-muted); }
+#kazura-video-overlay .s-dd-caret svg { width: 12px; height: 12px; display: block; }
+#kazura-video-overlay .s-dd-menu {
+  position: absolute;
+  top: calc(100% + 5px);
+  left: 0;
+  min-width: 220px;
+  max-width: 340px;
+  max-height: 320px;
+  overflow-y: auto;
+  display: grid;
+  gap: 1px;
+  padding: 4px;
+  border: 1px solid var(--s-border);
+  border-radius: 8px;
+  /* Mirrors .s-topbar's own glass rather than the flat --s-panel every other
+     popover on this surface uses (cog modal, sign-in panel, flag menu) — this
+     is the one dropdown that's part of the bar's own row of controls, so
+     opening it should read as the bar itself continuing, not a different kind
+     of surface appearing on top of it. */
+  background: var(--s-bar-fill);
+  backdrop-filter: blur(var(--s-bar-blur));
+  -webkit-backdrop-filter: blur(var(--s-bar-blur));
+  box-shadow: 0 16px 40px rgba(0,0,0,0.5);
+  z-index: 4;
+}
+#kazura-video-overlay .s-dd-menu.hidden { display: none; }
+#kazura-video-overlay .s-dd-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 9px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--s-text);
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+#kazura-video-overlay .s-dd-item:hover { background: rgba(255,255,255,0.08); }
+#kazura-video-overlay .s-dd-item.-active { color: var(--s-primary); font-weight: 600; }
+/* Green marks the selected track only. Action items (Generate, Translate,
+   Regenerate) carry their sparkle instead, and go green only when the track
+   they produced is the one selected. */
+#kazura-video-overlay .s-dd-item--disabled,
+#kazura-video-overlay .s-dd-item:disabled { opacity: 0.42; cursor: default; }
+#kazura-video-overlay .s-dd-item--disabled:hover,
+#kazura-video-overlay .s-dd-item:disabled:hover { background: transparent; }
+#kazura-video-overlay .s-dd-divider { height: 1px; margin: 4px 2px; background: var(--s-border); }
+
+/* ---------- Toolbar flag/language control (top right, like the local player) ---------- */
+#kazura-video-overlay .s-flag { position: relative; flex: 0 0 auto; }
+/* Pins the flag to the bar's right edge regardless of which of the other
+   right-hand controls (dropdowns/cog, status word) are present — it renders
+   through both "Loading…" states, unlike everything else in the bar. */
+#kazura-video-overlay .s-flag--pinned { margin-left: auto; }
+#kazura-video-overlay .s-flag-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  cursor: pointer;
+}
+#kazura-video-overlay .s-flag-btn:hover { border-color: var(--s-border); background: rgba(255,255,255,0.08); }
+#kazura-video-overlay .s-flag-icon {
+  /* Muted, not greyed: the flags keep their own colours — they are national
+     marks rather than UI accent, and the only place colour reaches a
+     monochrome surface — at half saturation and dimmed a step so they read
+     as a quiet mark instead of a bold sticker. Only on the container, not
+     the svg, so the opacity is not applied twice. */
+  filter: saturate(0.5);
+  opacity: 0.8;
+}
+#kazura-video-overlay .s-flag-icon { display: block; width: 18px; height: 13px; border-radius: 2px; overflow: hidden; }
+#kazura-video-overlay .s-flag-icon svg { display: block; width: 100%; height: 100%; }
+#kazura-video-overlay .s-dd-item .s-flag-icon { width: 15px; height: 11px; flex: 0 0 auto; }
+#kazura-video-overlay .s-flag-menu {
+  position: absolute;
+  top: calc(100% + 5px);
+  right: 0;
+  left: auto;
+  min-width: 170px;
+  max-height: 320px;
+  overflow-y: auto;
+  display: grid;
+  gap: 1px;
+  padding: 4px;
+  border: 1px solid var(--s-border);
+  border-radius: 8px;
+  background: var(--s-panel);
+  box-shadow: 0 16px 40px rgba(0,0,0,0.5);
+  z-index: 4;
+}
+#kazura-video-overlay .s-flag-menu.hidden { display: none; }
+
+#kazura-video-overlay .s-empty {
+  max-width: min(80vw, 560px);
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: rgba(0,0,0,0.62);
+  color: rgba(255,255,255,0.74);
+  font-size: 13px;
+  text-align: center;
+  pointer-events: auto;
+}
+
+#kazura-video-overlay .s-signin-panel {
+  position: absolute;
+  right: 16px;
+  top: 16px;
+  width: min(300px, calc(100% - 32px));
+  padding: 13px;
+  border: 1px solid var(--s-border);
+  border-radius: 8px;
+  background: var(--s-panel);
+  box-shadow: 0 12px 34px rgba(0,0,0,0.42);
+  pointer-events: auto;
+}
+#kazura-video-overlay .s-signin-title { font-size: 14px; font-weight: 700; }
+#kazura-video-overlay .s-signin-sub { margin: 3px 0 0; color: var(--s-muted); font-size: 11px; }
+
+/* The cog's own panel is the shared component in video-settings.css, which
+   carries its own tokens and its own backdrop. Nothing about it is styled
+   here. */
+#kazura-video-overlay .s-sparkle-icon svg { width: 14px; height: 14px; display: block; }
+
+#kazura-video-overlay .swp { z-index: 5; max-height: calc(100% - 16px); max-width: calc(100% - 16px); }
+
+@media (max-width: 640px) {
+  #kazura-video-overlay .s-overlay-shell { max-width: 96%; }
+  #kazura-video-overlay .s-subtitle-line { padding: 2px 9px; }
+  /* No font-size step-down here any more: the clamp's 20px/15px floors are the
+     same numbers this rule used to set, and they now apply to a narrow VIDEO
+     rather than to a narrow window. */
+  #kazura-video-overlay .s-topbar { gap: 6px; padding: 6px 8px; }
+  #kazura-video-overlay .s-toolbar-right { gap: 4px; }
+  #kazura-video-overlay .s-dd-label { display: none; }
+  #kazura-video-overlay .s-dd-btn { max-width: 120px; }
+}
+
+@media (max-width: 980px) {
+  #kazura-video-overlay .s-dd-label { display: none; }
+  #kazura-video-overlay .s-dd-btn { max-width: 150px; }
+  #kazura-video-overlay .s-toolbar-right { gap: 4px; }
+}

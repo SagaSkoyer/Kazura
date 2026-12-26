@@ -1,0 +1,143 @@
+# Kazura design system
+
+One spec for every surface: the website, the extension (popup, local player,
+mined page, streaming card, word pop-up, cog panel, title-translate panel), the
+desktop companion's own windows, and the Android app (which ships `extension/`
+as is). Minimalist, monochromatic, Material 3 for interaction and usability
+rather than for looks.
+
+## Where it lives
+
+`extension/ui-tokens.css` is the **single source**. The extension is the most
+constrained package (everything it loads has to be inside `extension/`), so the
+canonical file is there and two byte-identical copies are written from it:
+
+| Copy | Loaded by |
+|---|---|
+| `extension/ui-tokens.css` (canonical) | `popup.html`, `player.html`, `mined.html`, and the manifest's content-script CSS (first in the list) |
+| `client/src/ui-tokens.css` | `@import` at the top of `client/src/index.css` |
+| `desktop/src/renderer/ui-tokens.css` | `aligner.html`, `controls.html`, `overlay.html`, ahead of `tokens.css` |
+
+Edit the canonical file, then run:
+
+```bash
+python tools/sync_ui_tokens.py          # write the copies
+python tools/sync_ui_tokens.py --check  # fail if a copy drifted
+```
+
+Every name is prefixed `--ui-` because the streaming card injects the file onto
+YouTube's, Netflix's and Bilibili's own `:root`.
+
+## Colour
+
+Eight neutrals are the primitives. Components never use them directly; they
+read the semantic tokens.
+
+| Neutral | Hex | Role |
+|---|---|---|
+| `--ui-n950` | `#101010` | app background |
+| `--ui-n900` | `#181818` | secondary background, sidebar |
+| `--ui-n800` | `#222222` | cards, panels, popovers |
+| `--ui-n700` | `#303030` | hover, secondary button |
+| `--ui-n600` | `#484848` | dividers, disabled |
+| `--ui-n500` | `#8A8A8A` | muted text, input edge |
+| `--ui-n300` | `#BBBBBB` | secondary text |
+| `--ui-n100` | `#F0F0F0` | primary text, primary button |
+
+`--ui-white` (`#FFFFFF`) exists for eReader - Contrast's paper only.
+
+Neutral 500 is `#8A8A8A` rather than the `#777777` of the original brief: at
+`#777` muted text is 4.2:1 on the background and 3.6:1 on a card, below AA.
+
+| Semantic token | Dark (default) | eReader - Contrast | Use |
+|---|---|---|---|
+| `--ui-bg-primary` | 950 | white | page canvas |
+| `--ui-bg-secondary` | 900 | white | sidebar, stat tiles, wells |
+| `--ui-surface` | 800 | white | cards, grouped rows |
+| `--ui-surface-elevated` | 800 + `--ui-shadow-elevated` | white + hairline | popovers, menus, dialogs |
+| `--ui-surface-hover` | 700 | 100 | hover, selected nav row |
+| `--ui-border` | 600 | 300 | decorative dividers only |
+| `--ui-border-strong` | 500 | 600 | inputs, switches, checkboxes (3:1) |
+| `--ui-text-primary` | 100 | 950 | body, headings |
+| `--ui-text-secondary` | 300 | 700 | descriptions, readings, nav |
+| `--ui-text-muted` | 500 | 600 | metadata, placeholders |
+| `--ui-text-disabled` | 600 | 500 | disabled controls only |
+| `--ui-button-primary` / `-hover` / `-text` | 100 / 300 / 950 | 950 / 700 / white | the one main action |
+| `--ui-button-secondary` / `-hover` | 700 / 600 | 100 / 300 | supporting actions |
+| `--ui-focus-ring` | 100 | 950 | 2px outline, 2px offset |
+
+That is fourteen tokens from the brief plus `--ui-border-strong` (WCAG wants
+input boundaries at 3:1, and `#484848` on a card is 1.7:1),
+`--ui-surface-elevated` and `--ui-button-primary-hover`.
+
+**On the website** the shadcn names (`--background`, `--card`,
+`--muted-foreground` …) are mapped onto these once, in
+`client/src/index.css`, for both schemes, and Tailwind exposes the semantic set
+as `ui-*` (`bg-ui-surface`, `text-ui-muted`, `border-ui-border-strong`). Note
+that `text-muted-foreground` is **secondary** text (`#BBBBBB`), not muted:
+almost every use of it is a description that has to stay comfortably readable.
+
+**In the extension and the desktop app** each stylesheet keeps its local names
+(`--bg`, `--card`, `--text`, `--muted`, `--swp-*`, `--svs-*`, `--s-*` …) and
+declares them as `var(--ui-…)`. A local token is an alias, never a value.
+
+### No hue
+
+There is no accent colour. Selection and "on" are shown by inversion (a
+`button-primary` fill with `button-primary-text` type), status by weight and
+fill, destructive actions by a confirm step rather than red. The old
+`--danger`, `--warning` and `--amber` aliases now resolve to text inks.
+
+Images, video and canvas are shown as drawn: the `#mono-quantize` /
+`#contrast-quantize` filters are gone. The chrome carries no hue of its own,
+so there is nothing for an image to clash with.
+
+What keeps a hue, as recorded in `CLAUDE.md`: the flag SVGs at
+`saturate(0.5)`, and the desktop aligner's two match-percentage bands. Content
+over video — subtitle type, the subtitle plate, `--primary-on-video` — is sized
+and coloured for legibility over moving pictures and keeps its own white-based
+values.
+
+## Type
+
+Seven steps on a 4px baseline. Use the `font` shorthand tokens in CSS, or the
+Tailwind sizes on the website.
+
+| Role | Token | Size / line | Weight | Face | Tailwind |
+|---|---|---|---|---|---|
+| Page title | `--ui-type-title` | 28 / 36 | 600 | Literata | `text-2xl` (`3xl` aliases it) |
+| Section heading | `--ui-type-section` | 20 / 28 | 600 | Literata | `text-xl` |
+| Component heading | `--ui-type-component` | 16 / 24 | 600 | Inter | `text-base` (`lg` aliases it) |
+| Body | `--ui-type-body` | 14 / 22 | 400 | Inter | `text-sm` |
+| Supporting | `--ui-type-support` | 13 / 18 | 400 | Inter | `text-support` |
+| Label / meta | `--ui-type-label` | 12 / 16 | 500 | Inter | `text-xs` |
+| Eyebrow | `--ui-type-eyebrow` + uppercase + `--ui-eyebrow-tracking` | 11 / 16 | 600 | Inter | `text-2xs` |
+
+- Weights are 400, 500 and 600. Bold is retired (`font-bold` is not used).
+- No `text-[Npx]` arbitrary sizes. `text-4xl` / `text-5xl` are display sizes
+  for the signed-out hero and nothing else.
+- Reading text (subtitles, the reader, the word pop-up's headword) is content,
+  not chrome. It keeps `--ui-font-read` and its own container-relative sizing.
+
+## Geometry
+
+- Radius: `--ui-radius-sm` 6px (buttons, inputs, chips, nav rows),
+  `--ui-radius-md` 10px (cards), `--ui-radius-lg` 14px (dialogs, pop-ups). No
+  pill-shaped buttons.
+- Spacing: 4, 8, 12, 16, 24, 32, 48 (`--ui-space-*`).
+- Touch target: `--ui-target`, 36px, rising to 44px under `pointer: coarse`.
+
+## Rules
+
+1. Read a semantic token. Never write a hex, `hsl()` or Tailwind palette class
+   in a component.
+2. Separate by tone before reaching for a border. Borders are for inputs,
+   dividers between unrelated regions, and focus. The dashboard's boxes carry
+   none in Monochrome (nor do the popup's tiles); eReader - Contrast keeps theirs, because its surface and
+   page are both white and tone cannot separate them.
+3. Shadows only on elevated surfaces (`--ui-shadow-elevated`).
+4. One primary button per view.
+5. Hover is a tonal step (`surface-hover`, `button-*-hover`), never a new colour.
+6. A new token, neutral or type step lands in `extension/ui-tokens.css` and in
+   this file first, and only for a concrete need. A new **hue** is a question
+   for the project owner (see `CLAUDE.md`).

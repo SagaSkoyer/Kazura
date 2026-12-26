@@ -1,0 +1,109 @@
+/* Kazura Desktop Companion — the shared token block.
+ *
+ * Same job as the block at the top of `extension/popup.css` and
+ * `extension/player.css`, and the same values: every colour, radius, shadow and
+ * font traces back to something concrete in the web app, so the companion
+ * reads as the same product rather than as a utility that happens to share a
+ * logo.
+ *
+ *   palette   -> ui-tokens.css, the synced copy of extension/ui-tokens.css
+ *                (the UI spec, docs/design-system.md). Every colour below
+ *                is an alias of it, never a value.
+ *   geometry  -> shadcn radii (--radius 0.625rem) as used by components/ui/*
+ *   type      -> Inter for UI, Literata for headings (tailwind.config.ts)
+ *
+ * KEEP THIS IN SYNC WITH popup.css AND player.css. Those two already carry the
+ * rule in their own headers; this is the third copy and moves with them.
+ *
+ * Fonts. No face is loaded for the corner strip, so the stack below is
+ * Segoe-first: Segoe UI Variable is what Windows draws its own chrome in, and
+ * a strip of four words and three icons lands somewhere native rather than
+ * somewhere wrong. aligner.html is the one view that does load the real faces
+ * — it links the extension's own `fonts/ui.css` (Inter + Literata, ~210 KB
+ * over six woff2 subsets) out of the copy electron-builder already ships as an
+ * extraResource, and redeclares --sans / --serif Inter-first alongside it.
+ * Nothing is duplicated into desktop/ and nothing is fetched at runtime. The
+ * ~7 MB of woff2 that would be the wrong thing to ship is fonts.css, the
+ * reading set of ~357 Noto subsets, and no companion view wants it.
+ */
+
+:root {
+  color-scheme: dark;
+
+  /* ---- Palette: aliases of ui-tokens.css (docs/design-system.md) ---- */
+  --bg: var(--ui-bg-primary);              /* --background              */
+  --card: var(--ui-surface);            /* --card / --popover        */
+  --muted-bg: var(--ui-surface-hover);        /* --muted / --secondary     */
+  --border: var(--ui-border);          /* --border / --input        */
+  --border-soft: var(--ui-border);
+  --text: var(--ui-text-primary);            /* --foreground              */
+  --muted: var(--ui-text-secondary);           /* --muted-foreground        */
+  --faint: var(--ui-text-muted);
+  --primary: var(--ui-button-primary);           /* --primary / --accent, flattened */
+  --primary-strong: var(--ui-button-primary-hover);    /* --chart-1, hover/emphasis */
+  --primary-text: var(--ui-button-primary-text);    /* --primary-foreground      */
+  --primary-soft: var(--ui-surface-hover);
+  --danger: var(--ui-text-primary);           /* --destructive             */
+  --warning: var(--ui-text-secondary);
+  --warning-soft: var(--ui-surface-hover);
+  --sidebar: var(--ui-bg-secondary);         /* --sidebar-background      */
+
+  /* The light catching the top edge and the hairline just inside the border —
+     the same two ingredients the reader's popover uses, ported in
+     extension/word-popup.css. */
+  --sheen: transparent;
+  --rim: transparent;
+
+  /* ---- Geometry: Tailwind radii against --radius: 0.625rem ---- */
+  --radius-md: var(--ui-radius-sm);   /* rounded-md  — buttons, selects             */
+  --radius: var(--ui-radius-md);     /* rounded-lg  — cards, grouped setting boxes  */
+  --radius-xl: var(--ui-radius-lg);  /* rounded-xl  — tiles, icon chips             */
+
+  --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.30);
+  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.36), 0 2px 4px -2px rgba(0, 0, 0, 0.36);
+  --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.42), 0 4px 6px -4px rgba(0, 0, 0, 0.42);
+
+  /* ---- Type ---- */
+  --sans: "Segoe UI Variable Text", "Segoe UI", Inter, ui-sans-serif, system-ui, sans-serif;
+  --serif: var(--ui-font-head);
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 13px;
+  line-height: 1.45;
+  /* A desktop chrome is not a document: dragging the bar must move the window,
+     not select the label written on it. */
+  user-select: none;
+  cursor: default;
+  overflow: hidden;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+/* Focus is drawn the way the site draws it (`--ring`, offset), because a
+   frameless window has no system focus ring to fall back on and keyboard
+   users would otherwise have nothing at all. */
+:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: var(--card); }
+::-webkit-scrollbar-thumb { background: var(--ui-n600); border-radius: 5px; }
+::-webkit-scrollbar-thumb:hover { background: var(--ui-n500); }

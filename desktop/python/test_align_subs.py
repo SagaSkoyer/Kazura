@@ -1,0 +1,459 @@
+#!/usr/bin/env python
+r"""Tests for the subtitle matching in align_subs.py.
+
+    cd desktop\python && python -m unittest discover -p "test_*.py"
+
+Deliberately not part of `npm test`, which is bare `node --test` and cannot run
+Python. What is covered is the half of align_subs.py that is a decision rather
+than a subprocess call: normalization, the bigram score, the acceptance rule and
+the greedy assignment. The retiming half is ffmpeg and three external engines, and
+testing it would be testing them.
+
+That split is where the risk is. If `embed_video` breaks it breaks loudly —
+ffmpeg returns non-zero and the run says so. If the matching breaks it is
+silent: the batch finishes, every video has a subtitle, and the subtitles
+belong to the wrong episodes. The thresholds here (`NGRAM`,
+`MIN_CUE_CHARS`, `MIN_SCORE`, `MIN_MARGIN`, `MIN_SCORE_RATIO`) are tuned numbers
+with no feedback loop, so the tests pin the behaviour they are tuned for:
+a real transcript of episode N must beat episode N's neighbours, and must lose
+to nothing at all.
+
+Importing this module runs align_subs's top level, which only redirects stdout
+and sets two environment variables. `emit` is patched out so a test run does
+not print the event protocol.
+"""
+
+import io
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import align_subs as A  # noqa: E402
+
+
+def srt(cues) -> str:
+    """Build an .srt from [(start_seconds, text), ...]."""
+    def stamp(t):
+        ms = int(round(t * 1000))
+        h, ms = divmod(ms, 3600000)
+        m, ms = divmod(ms, 60000)
+        s, ms = divmod(ms, 1000)
+        return f"{h:02d}:{m:02d}:{s:02d},{ms:03d}"
+
+    blocks = []
+    for i, (start, text) in enumerate(cues, 1):
+        blocks.append(f"{i}\n{stamp(start)} --> {stamp(start + 2)}\n{text}\n")
+    return "\n".join(blocks)
+
+
+class Normalization(unittest.TestCase):
+    def test_drops_notation_but_keeps_speech(self):
+        """A caption and a transcript spell the same line differently."""
+        caption = A.normalize_for_match("「ねえ、 聞いてる?」")
+        heard = A.normalize_for_match("ねえ聞いてる")
+        self.assertEqual(caption, heard)
+
+    def test_drops_markup_and_ass_overrides(self):
+        self.assertEqual(A.normalize_for_match("<i>そうだ</i>"), "そうだ")
+        self.assertEqual(A.normalize_for_match("{\\an8}そうだ"), "そうだ")
+
+    def test_drops_speaker_labels_and_screen_text(self):
+        """A bracketed label is the caption file describing the audio, not speech."""
+        self.assertEqual(A.normalize_for_match("(リスタルテ)はい"), "はい")
+        self.assertEqual(A.normalize_for_match("[Seiya] わかった"), "わかった")
+
+    def test_every_width_of_punctuation_goes(self):
+        """A character class kept U+301C and dropped U+FF5E; a category test cannot."""
+        for noise in ("♪～", "♪〜", "―…‥", "－｜／"):
+            self.assertEqual(A.normalize_for_match(noise), "", repr(noise))
+
+    def test_digits_and_combining_marks_survive(self):
+        """NFKC folds the width; the characters themselves are speech."""
+        self.assertEqual(A.normalize_for_match("３人"), "3人")
+        self.assertEqual(A.normalize_for_match("हिन्दी"), "हिन्दी")
+
+
+class Ngrams(unittest.TestCase):
+    """Character runs of `NGRAM` length, and why it is 6.
+
+    Swept from 2 to 30 over two shows. Short runs are defeated by formulaic
+    speech — on bigrams, where Team Rocket's motto recurs verbatim, wrong
+    candidates reached 69% and a correct answer was once 1.8 points clear of a
+    wrong one. Long runs are defeated by ASR error: twenty correct characters in
+    a row is rare, so by n=20 correct pairings score under 5% and by n=25 the
+    RANKING fails on 8 of 22 videos. Six is mid-band.
+    """
+
+    def test_takes_runs_of_n_characters(self):
+        self.assertEqual(A.ngrams("あいうえお", 3), {"あいう", "いうえ", "うえお"})
+
+    def test_the_default_is_the_configured_size(self):
+        self.assertEqual(A.ngrams("あいうえお"), A.ngrams("あいうえお", A.NGRAM))
+
+    def test_a_short_string_yields_itself(self):
+        """Not an empty set, or a short cue would divide by zero.
+
+        A cue between MIN_CUE_CHARS and NGRAM therefore becomes an exact
+        substring test, which is the strictest form of the same question.
+        """
+        self.assertEqual(A.ngrams("あい", 4), {"あい"})
+        self.assertEqual(A.ngrams("あいうえ"), {"あいうえ"})
+
+    def test_an_empty_string_yields_nothing(self):
+        self.assertEqual(A.ngrams("", 4), set())
+
+    def test_longer_runs_are_rarer(self):
+        """The whole reason n>2: coincidental overlap collapses with length."""
+        a = "きょうはいいてんきですね"
+        b = "きょうもいいてんきでした"
+        shared2 = len(A.ngrams(a, 2) & A.ngrams(b, 2)) / len(A.ngrams(a, 2))
+        shared4 = len(A.ngrams(a, 4) & A.ngrams(b, 4)) / len(A.ngrams(a, 4))
+        self.assertGreater(shared2, shared4)
+
+
+class Scoring(unittest.TestCase):
+    def setUp(self):
+        self.transcript = A.normalize_for_match(
+            "こんにちは勇者様 今日もよろしくお願いします "
+            "この街の人たちはみんな元気ですね "
+            "でも油断は禁物だと思います"
+        )
+        self.grams = A.ngrams(self.transcript)
+
+    def _score(self, cues):
+        return A.score_subtitle(self.grams, A.subtitle_grams(cues))
+
+    def test_the_right_lines_match(self):
+        """`considered` counts distinct character RUNS, not cues."""
+        result = self._score([
+            (10.0, "こんにちは勇者様"),
+            (20.0, "今日もよろしくお願いします"),
+            (30.0, "この街の人たちはみんな元気ですね"),
+        ])
+        self.assertGreater(result["considered"], 3, "runs, not lines")
+        self.assertEqual(result["matched"], result["considered"])
+        self.assertEqual(result["percent"], 100.0)
+
+    def test_unrelated_lines_do_not(self):
+        result = self._score([
+            (10.0, "魔王城への地図を手に入れた"),
+            (20.0, "竜王の娘が待ち構えている"),
+            (30.0, "死神から逃げ切るしかない"),
+        ])
+        self.assertGreater(result["considered"], 0)
+        self.assertEqual(result["matched"], 0)
+        self.assertEqual(result["percent"], 0.0)
+
+    def test_a_repeated_phrase_is_counted_once(self):
+        """The runs are a SET, so formulaic repetition is not rewarded.
+
+        This is what makes a show that recites the same motto every episode
+        scoreable at all — the motto contributes its runs once, however many
+        cues carry it.
+        """
+        once = self._score([(10.0, "こんにちは勇者様")])
+        thrice = self._score([(10.0, "こんにちは勇者様"),
+                              (20.0, "こんにちは勇者様"),
+                              (30.0, "こんにちは勇者様")])
+        self.assertEqual(once["considered"], thrice["considered"])
+        self.assertEqual(once["matched"], thrice["matched"])
+
+    def test_short_cues_are_ignored_entirely(self):
+        """"はい" is in every episode; counting it would reward every candidate."""
+        result = self._score([(10.0, "はい"), (12.0, "うん"), (14.0, "ああ")])
+        self.assertEqual(result["considered"], 0)
+        self.assertEqual(result["percent"], 0.0)
+
+    def test_timing_is_ignored_entirely(self):
+        """The whole point: the file is mistimed, so its times mean nothing.
+
+        The same lines at wildly different, and wildly wrong, timestamps must
+        produce exactly the same score — including a cue timed past the end of
+        any real episode.
+        """
+        lines = ["こんにちは勇者様", "今日もよろしくお願いします", "この街の人たちはみんな元気ですね"]
+        timed = self._score(list(zip([10.0, 20.0, 30.0], lines)))
+        mistimed = self._score(list(zip([-5.0, 3600.0, 99999.0], lines)))
+        self.assertEqual(timed, mistimed)
+        self.assertEqual(timed["percent"], 100.0)
+
+    def test_every_cue_in_the_file_is_counted(self):
+        """No window: the denominator is the whole file, minus only short lines.
+
+        Two of these three lines are in the transcript, so the score lands
+        between zero and 100 — scored by run, not by line, so it is not exactly
+        two thirds.
+        """
+        heard = self._score([(0.0, "こんにちは勇者様"), (900.0, "今日もよろしくお願いします")])
+        result = self._score([
+            (0.0, "こんにちは勇者様"),
+            (900.0, "今日もよろしくお願いします"),
+            (1400.0, "魔王城への地図を手に入れた"),
+        ])
+        self.assertGreater(result["considered"], heard["considered"])
+        self.assertEqual(result["matched"], heard["matched"])
+        self.assertLess(result["percent"], 100.0)
+        self.assertGreater(result["percent"], 0.0)
+
+    def test_an_empty_transcript_scores_nothing(self):
+        """A failed transcription must not look like a confident non-match."""
+        result = A.score_subtitle(set(), A.subtitle_grams([(10.0, "こんにちは勇者様")]))
+        self.assertEqual(result["matched"], 0)
+        self.assertEqual(result["percent"], 0.0)
+
+
+class Acceptance(unittest.TestCase):
+    """`accept` — whether the best candidate is the answer or the folder has none.
+
+    MEASURED over two shows at once: 18 Pokemon episodes against 117 candidate
+    subtitles and 3 Cautious Hero episodes against 12, with every video also
+    scored against a folder its own subtitle had been removed from. 22
+    positives, 23 negatives, at the shipped NGRAM and scoring metric.
+
+                           score          gap over runner-up    ratio
+      correct present   23.7 - 56.8%        22.1 - 55.6 pts   10.3 - 48x
+      correct ABSENT     0.3 -  3.4%         0.0 -  0.6 pts   1.00 - 1.54x
+
+    EVERY AXIS SEPARATES ON ITS OWN — 7.0x on score, 37x on gap, 6.7x on ratio
+    — so all three thresholds sit between the regimes and all three must pass.
+    The redundancy is deliberate: an earlier metric separated by only 2.9x on
+    its weakest axis, and a rule resting on one feature is one unusual show
+    away from failing. These tests pin each axis separately for that reason.
+
+    Both regimes are pinned because the failure is silent: a wrong subtitle
+    muxed in as the default track looks exactly like a right one until someone
+    watches it.
+    """
+
+    #: The weakest real pairing measured: score 23.7, gap 22.1, ratio 10.3.
+    WORST_CORRECT = (23.7, 1.6)
+    #: The strongest wrong answer measured: score 3.4, gap 0.6, ratio 1.54.
+    BEST_WRONG = (3.4, 2.8)
+
+    def test_the_worst_measured_correct_pairing_is_accepted(self):
+        self.assertTrue(A.accept(*self.WORST_CORRECT))
+
+    def test_the_strongest_measured_wrong_answer_is_refused(self):
+        self.assertFalse(A.accept(*self.BEST_WRONG))
+
+    def test_a_comfortable_pairing_is_accepted(self):
+        self.assertTrue(A.accept(56.8, 1.2))
+
+    # -- each threshold sits between the two measured regimes ---------------
+    def test_the_floor_sits_between_the_regimes(self):
+        self.assertLess(3.4, A.MIN_SCORE)
+        self.assertLess(A.MIN_SCORE, 23.7)
+
+    def test_the_margin_sits_between_the_regimes(self):
+        self.assertLess(0.6, A.MIN_MARGIN)
+        self.assertLess(A.MIN_MARGIN, 22.1)
+
+    def test_the_ratio_sits_between_the_regimes(self):
+        self.assertLess(1.54, A.MIN_SCORE_RATIO)
+        self.assertLess(A.MIN_SCORE_RATIO, 10.3)
+
+    # -- no single axis is sufficient on its own ----------------------------
+    def test_score_alone_is_not_enough(self):
+        """A high score with a close runner-up is two episodes of one show."""
+        self.assertGreater(40.0, A.MIN_SCORE)
+        self.assertFalse(A.accept(40.0, 38.0))
+
+    def test_gap_alone_is_not_enough(self):
+        """Two high, close-ish scores clear the gap but not the ratio."""
+        self.assertGreaterEqual(40.0 - 30.0, A.MIN_MARGIN)
+        self.assertLess(40.0 / 30.0, A.MIN_SCORE_RATIO)
+        self.assertFalse(A.accept(40.0, 30.0))
+
+    def test_ratio_alone_is_not_enough(self):
+        """Near the floor a ratio is cheap: 9 vs 2 is 4.5x on 7 points."""
+        self.assertGreaterEqual(9.0 / 2.0, A.MIN_SCORE_RATIO)
+        self.assertLess(9.0 - 2.0, A.MIN_MARGIN)
+        self.assertFalse(A.accept(9.0, 2.0))
+
+    def test_a_lone_candidate_that_was_heard_is_accepted(self):
+        """One subtitle for one video, and it matched: nothing to compare to."""
+        self.assertTrue(A.accept(30.0, 0.0))
+
+    def test_a_tiny_score_is_refused_however_clear(self):
+        """A failed or near-empty transcription makes every gap meaningless."""
+        self.assertFalse(A.accept(5.0, 0.0))
+
+    def test_nothing_matched_is_refused(self):
+        self.assertFalse(A.accept(0.0, 0.0))
+
+    def test_the_note_threshold_is_above_the_accept_threshold(self):
+        """There has to be a band that is taken AND flagged, or the note is dead."""
+        self.assertGreater(A.TIE_NOTE_MARGIN, A.MIN_MARGIN)
+
+
+class Duplicates(unittest.TestCase):
+    """`dedupe_candidates` — two copies of one subtitle are one answer.
+
+    `accept` demands the winner stand clear of the runner-up, and a duplicate
+    stands clear of nothing: the gap is 0.0 and the CORRECT subtitle is
+    refused. Measured before this existed: an exact duplicate, a copy with 10%
+    of its cues dropped, and a 15% subset all landed within 0.5 points of the
+    original and all three were rejected. A folder holding two releases of one
+    episode is an ordinary thing to have.
+
+    The threshold is safe by measurement, not by guess: over 2000 pairs of a
+    117-file corpus, two DIFFERENT episodes overlapped by at most 0.125
+    (median 0.036), while every same-episode variant scored 1.000.
+    """
+
+    def setUp(self):
+        self.a = A.subtitle_grams([(0.0, "魔物の群れが近づいているぞ気をつけろ"),
+                                   (5.0, "慎重に行こうと思いますのでお待ちを")])
+        self.b = A.subtitle_grams([(0.0, "新米女神には荷が重すぎるでしょうね"),
+                                   (5.0, "もう一度やってみましょうかそうしよう")])
+
+    def test_overlap_is_one_when_either_contains_the_other(self):
+        half = A.subtitle_grams([(0.0, "魔物の群れが近づいているぞ気をつけろ")])
+        self.assertEqual(A.overlap_coefficient(self.a, self.a), 1.0)
+        self.assertEqual(A.overlap_coefficient(self.a, half), 1.0)
+
+    def test_different_episodes_barely_overlap(self):
+        self.assertLess(A.overlap_coefficient(self.a, self.b), A.DUPLICATE_OVERLAP)
+
+    def test_an_empty_file_overlaps_nothing(self):
+        """No division by zero, and an unreadable file is not everyone's twin."""
+        self.assertEqual(A.overlap_coefficient(self.a, set()), 0.0)
+
+    def test_identical_files_collapse_to_one_candidate(self):
+        one, two = Path("one.srt"), Path("two.srt")
+        groups = A.dedupe_candidates({one: self.a, two: set(self.a)})
+        self.assertEqual(len(groups), 1)
+        self.assertEqual(len(groups[0][1]), 1, "the copy should be an alias")
+
+    def test_a_subset_file_collapses_into_the_fuller_one(self):
+        full, part = Path("full.srt"), Path("part.srt")
+        half = A.subtitle_grams([(0.0, "魔物の群れが近づいているぞ気をつけろ")])
+        groups = A.dedupe_candidates({full: self.a, part: half})
+        self.assertEqual(len(groups), 1)
+        self.assertEqual(groups[0][0], full, "the FULLER file must be the one kept")
+
+    def test_different_episodes_stay_separate(self):
+        groups = A.dedupe_candidates({Path("a.srt"): self.a, Path("b.srt"): self.b})
+        self.assertEqual(len(groups), 2)
+        self.assertEqual([len(aliases) for _, aliases in groups], [0, 0])
+
+    def test_three_copies_collapse_to_one(self):
+        g = {Path(f"{i}.srt"): set(self.a) for i in range(3)}
+        groups = A.dedupe_candidates(g)
+        self.assertEqual(len(groups), 1)
+        self.assertEqual(len(groups[0][1]), 2)
+
+
+class RunnerUp(unittest.TestCase):
+    def setUp(self):
+        self.rows = [
+            {"path": "a.srt", "percent": 70.0},
+            {"path": "b.srt", "percent": 20.0},
+            {"path": "c.srt", "percent": 5.0},
+        ]
+
+    def test_the_top_row_is_compared_against_the_second(self):
+        self.assertEqual(A.runner_up_for(self.rows, "a.srt"), 20.0)
+
+    def test_any_other_row_is_compared_against_the_top(self):
+        """Greedy may reach a lower row once the top subtitle is taken."""
+        self.assertEqual(A.runner_up_for(self.rows, "b.srt"), 70.0)
+
+    def test_a_lone_candidate_has_no_runner_up(self):
+        self.assertEqual(A.runner_up_for([{"path": "a.srt", "percent": 70.0}], "a.srt"), 0.0)
+
+
+class Assignment(unittest.TestCase):
+    """`match_subtitles`, with the transcription stubbed out.
+
+    The thing under test is the greedy pass: per-video argmax would hand one
+    subtitle to two videos as soon as one episode's transcript scored highest
+    against a neighbour's file, which silently retimes one video against the
+    wrong script and leaves another with nothing.
+    """
+
+    def setUp(self):
+        self._emit = A.emit
+        A.emit = lambda *args, **kwargs: None
+        self.tmp = Path(__file__).resolve().parent / ".test-tmp"
+        self.tmp.mkdir(exist_ok=True)
+
+    def tearDown(self):
+        A.emit = self._emit
+        import shutil
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    #: Any value. Nothing in the matcher reads a cue's timestamp.
+    CUE_START = 200.0
+
+    def _fixture(self, lines_by_episode):
+        subs = []
+        for name, lines in lines_by_episode.items():
+            path = self.tmp / f"{name}.srt"
+            cues = [(self.CUE_START + 5 * i, t) for i, t in enumerate(lines)]
+            path.write_text(srt(cues), encoding="utf-8")
+            subs.append(path)
+        return subs
+
+    def _run(self, videos, subs, transcripts):
+        class Stub:
+            """Never called — `listen` is stubbed above it."""
+
+            def transcribe(_self, wav):  # pragma: no cover
+                raise AssertionError("the transcriber should not be reached")
+
+        plan = {v: {"duration": 600.0, "audio_index": 1} for v in videos}
+        # No ffmpeg and no model in a unit test. `listen` is the seam: it is the
+        # only thing between the matcher and both of them, so stubbing it keeps
+        # the assignment logic under test and nothing else.
+        original = A.listen
+        A.listen = lambda video, entry, transcriber, work_root, label="": (
+            A.normalize_for_match(transcripts[video.stem])
+        )
+        try:
+            return A.match_subtitles(videos, subs, plan, Stub(), self.tmp)
+        finally:
+            A.listen = original
+
+    def test_each_video_gets_its_own_episode(self):
+        subs = self._fixture({
+            "ep01": ["魔物の群れが近づいている", "慎重に行こうと思います"],
+            "ep02": ["新米女神には荷が重すぎる", "もう一度やってみましょう"],
+        })
+        videos = [self.tmp / "showA.mkv", self.tmp / "showB.mkv"]
+        assigned = self._run(videos, subs, {
+            "showA": "新米女神には荷が重すぎる もう一度やってみましょう",
+            "showB": "魔物の群れが近づいている 慎重に行こうと思います",
+        })
+        self.assertEqual(assigned[videos[0]][0].stem, "ep02")
+        self.assertEqual(assigned[videos[1]][0].stem, "ep01")
+
+    def test_one_subtitle_is_never_given_to_two_videos(self):
+        subs = self._fixture({
+            "ep01": ["魔物の群れが近づいている", "慎重に行こうと思います"],
+            "ep02": ["新米女神には荷が重すぎる", "もう一度やってみましょう"],
+        })
+        videos = [self.tmp / "v1.mkv", self.tmp / "v2.mkv"]
+        # Both transcripts are episode 1's. The stronger pairing takes ep01 and
+        # the other must fall to ep02 or to nothing — never to ep01 as well.
+        assigned = self._run(videos, subs, {
+            "v1": "魔物の群れが近づいている 慎重に行こうと思います",
+            "v2": "魔物の群れが近づいている",
+        })
+        chosen = [entry[0].stem for entry in assigned.values()]
+        self.assertEqual(len(chosen), len(set(chosen)))
+
+    def test_a_video_with_no_match_is_left_out(self):
+        """Better no subtitle than a wrong one muxed in as the default track."""
+        subs = self._fixture({"ep01": ["魔物の群れが近づいている", "慎重に行こうと思います"]})
+        videos = [self.tmp / "unrelated.mkv"]
+        assigned = self._run(videos, subs, {
+            "unrelated": "今日の天気は晴れで気温は二十度ほどになるでしょう",
+        })
+        self.assertNotIn(videos[0], assigned)
+
+
+if __name__ == "__main__":
+    unittest.main()

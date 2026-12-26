@@ -1,0 +1,361 @@
+'use strict';
+
+/* Integration test for the Align Subtitles window, run inside Electron.
+ *
+ *     npm run test:aligner        (needs a display; xvfb-run on CI)
+ *
+ * In test-electron/ rather than test/ for the same reason as smoke.js: `npm
+ * test` is bare `node --test`, whose discovery sweeps anything under a
+ * directory named `test`, and this file requires Electron.
+ *
+ * It deliberately needs NO toolchain. A fake venv marker and a fake alass
+ * binary are enough to make `installNeeded()` answer false, which is what stops
+ * the page kicking off a real ~400 MB install the moment it loads. Nothing here
+ * runs python, so the fakes are never executed.
+ *
+ * What it is for: the window is mostly static markup driven by a handful of
+ * `hidden` toggles, and that is exactly the shape of thing that breaks without
+ * failing. The bug this was written after shipped and was invisible in review —
+ * `.panel` is `display: flex` and `.field` is `display: grid`, and an author
+ * `display` outranks the UA's `[hidden] { display: none }`, so the one-time
+ * install panel, the subtitle-folder picker and the condensed-audio padding
+ * were ALL on screen at once and every `hidden` toggle in aligner.js did
+ * nothing visible. Every assertion below that reads `display` is there because
+ * of it: checking the `hidden` PROPERTY would have passed throughout.
+ *
+ * The parts that need a real venv, a model and a video — probing a file's audio
+ * tracks, a whole run — are not here. They cannot run on a CI box, and the
+ * Python side has its own tests (`python/test_align_subs.py`).
+ */
+
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+
+const { app, BrowserWindow } = require('electron');
+
+/* No GPU on a CI runner, and the software fallback fills the log with
+   initialization errors that look like failures and are not. */
+app.disableHardwareAcceleration();
+
+const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'kazura-aligner-'));
+app.setPath('userData', userData);
+
+/* Electron quits when the last window closes unless something listens. */
+app.on('window-all-closed', () => {});
+
+/** Enough on disk for `installNeeded()` to answer false. Never executed. */
+function fakeToolchain() {
+  const tools = path.join(userData, 'align-tools');
+  const scripts = path.join(tools, 'venv', process.platform === 'win32' ? 'Scripts' : 'bin');
+  const alassBin = path.join(tools, 'alass', 'alass-windows64', 'bin');
+  fs.mkdirSync(scripts, { recursive: true });
+  fs.mkdirSync(alassBin, { recursive: true });
+  fs.writeFileSync(path.join(scripts, process.platform === 'win32' ? 'python.exe' : 'python'), '');
+  fs.writeFileSync(path.join(alassBin, 'alass-cli.exe'), '');
+  /* __dirname, not `app.getAppPath()`: Electron given a .js entry makes THAT
+     file's folder the app path, so getAppPath() here is test-electron/. */
+  fs.copyFileSync(
+    path.join(__dirname, '..', 'python', 'requirements.txt'),
+    path.join(tools, '.requirements.snapshot'),
+  );
+}
+
+const results = [];
+async function check(name, fn) {
+  try {
+    await fn();
+    results.push({ name, ok: true });
+    console.log(`  ok  ${name}`);
+  } catch (error) {
+    results.push({ name, ok: false });
+    console.log(`  FAIL  ${name}\n        ${error.message.split('\n')[0]}`);
+  }
+}
+
+app.whenReady().then(async () => {
+  fakeToolchain();
+  require('../src/main/settings').load();
+  const pythonEnv = require('../src/main/python-env');
+  const aligner = require('../src/main/aligner');
+
+  await check('the fake toolchain is enough to skip the install', () => {
+    assert.equal(pythonEnv.installNeeded(), false);
+  });
+
+  aligner.register();
+  const win = aligner.open();
+  /* A blocked subresource is a console message and nothing else — the page
+     still loads and still works, it just silently wears the wrong font. See
+     the chrome assertions below. */
+  const console_ = [];
+  win.webContents.on('console-message', (_event, _level, message) => console_.push(message));
+  await new Promise((resolve, reject) => {
+    win.webContents.once('did-finish-load', resolve);
+    win.webContents.once('did-fail-load', (_e, code, desc) =>
+      reject(new Error(`the page failed to load: ${code} ${desc}`)));
+  });
+
+  const run = (code) => win.webContents.executeJavaScript(code, true);
+  /* Computed style, not the `hidden` property — see the header. */
+  const shown = (id) =>
+    run(`getComputedStyle(document.getElementById(${JSON.stringify(id)})).display !== 'none'`);
+  const fire = (id, prop, value) => run(`(() => {
+    const node = document.getElementById(${JSON.stringify(id)});
+    node.${prop} = ${JSON.stringify(value)};
+    node.dispatchEvent(new Event('change'));
+  })()`);
+
+  await check('every control the renderer addresses is in the markup', async () => {
+    const missing = await run(`(() => {
+      const ids = ['install', 'install-title', 'install-note', 'install-bar', 'install-fill',
+                   'install-retry', 'form', 'pick-video', 'pick-subs', 'pick-out', 'subs-same',
+                   'subs-row', 'path-video', 'path-subs', 'path-out', 'sub-lang', 'audio-track',
+                   'on-ALASS', 'def-ALASS', 'on-FFSUBSYNC', 'def-FFSUBSYNC', 'on-AUTOSUBSYNC',
+                   'def-AUTOSUBSYNC', 'save-subs', 'condensed', 'padding', 'padding-row', 'run',
+                   'cancel', 'open-out', 'status', 'results', 'results-panel', 'run-bar',
+                   'run-fill', 'log', 'log-wrap'];
+      return ids.filter((id) => !document.getElementById(id));
+    })()`);
+    assert.deepEqual(missing, [], `missing: ${missing.join(', ')}`);
+  });
+
+  await check('the preload exposes exactly the aligner API', async () => {
+    assert.deepEqual(await run('Object.keys(window.aligner).sort()'), [
+      'cancel', 'install', 'onEvent', 'onInstallProgress', 'pickFolder',
+      'probe', 'reveal', 'start', 'status',
+    ]);
+  });
+
+  await check('the page is a real renderer with no node globals', async () => {
+    const leaked = await run(
+      "typeof require !== 'undefined' || typeof process !== 'undefined' " +
+      "|| typeof module !== 'undefined'",
+    );
+    assert.equal(leaked, false);
+  });
+
+  await check('`hidden` actually hides — the install panel is not drawn', async () => {
+    /* ensureInstalled() runs as the page loads; give its round trip a moment. */
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    assert.equal(await shown('install'), false);
+  });
+
+  await check('`hidden` actually hides — the subtitle folder row is not drawn', async () => {
+    assert.equal(await run('document.getElementById("subs-same").checked'), true);
+    assert.equal(await shown('subs-row'), false);
+  });
+
+  await check('unticking "same folder" reveals the subtitle picker', async () => {
+    await fire('subs-same', 'checked', false);
+    assert.equal(await shown('subs-row'), true);
+    await fire('subs-same', 'checked', true);
+    assert.equal(await shown('subs-row'), false);
+  });
+
+  await check('condensed audio is off, and its padding with it', async () => {
+    assert.equal(await run('document.getElementById("condensed").checked'), false);
+    assert.equal(await shown('padding-row'), false);
+    await fire('condensed', 'checked', true);
+    assert.equal(await shown('padding-row'), true);
+    await fire('condensed', 'checked', false);
+  });
+
+  await check('Align stays disabled until the folders are chosen', async () => {
+    assert.equal(await run('document.getElementById("run").disabled'), true);
+  });
+
+  await check('ffsubsync is the primary — it opens holding the default track', async () => {
+    const state = await run(`({
+      alass: document.getElementById('def-ALASS').checked,
+      ffsubsync: document.getElementById('def-FFSUBSYNC').checked,
+      autosubsync: document.getElementById('def-AUTOSUBSYNC').checked,
+    })`);
+    assert.deepEqual(state, { alass: false, ffsubsync: true, autosubsync: false });
+  });
+
+  /* Switch off the PRIMARY, not a spare: turning off a method that never held
+     the default track proves nothing, which is what this check used to do once
+     ffsubsync took it over. */
+  await check('the primary switched off hands the default track to another', async () => {
+    const state = await run(`(() => {
+      const on = document.getElementById('on-FFSUBSYNC');
+      on.checked = false;
+      on.dispatchEvent(new Event('change'));
+      return {
+        ffsubsync: document.getElementById('def-FFSUBSYNC').checked,
+        alass: document.getElementById('def-ALASS').checked,
+        ffsubsyncDisabled: document.getElementById('def-FFSUBSYNC').disabled,
+      };
+    })()`);
+    assert.equal(state.ffsubsync, false, 'a disabled method kept the default track');
+    assert.equal(state.alass, true, 'the default track did not move on');
+    assert.equal(state.ffsubsyncDisabled, true, 'a disabled method can still be made default');
+    /* Put it back, so the checks after this one see the shipped default. */
+    await run(`(() => {
+      const on = document.getElementById('on-FFSUBSYNC');
+      on.checked = true;
+      on.dispatchEvent(new Event('change'));
+      const def = document.getElementById('def-FFSUBSYNC');
+      def.checked = true;
+      def.dispatchEvent(new Event('change'));
+    })()`);
+  });
+
+  await check('a run paints the results table from the event stream', async () => {
+    win.webContents.send('aligner:event', { event: 'started' });
+    win.webContents.send('aligner:event', {
+      event: 'match', video: 'ep01.mkv', sub: 'ep01.ja.srt',
+      percent: 74.2, matched: 77, considered: 104, runnerUp: 21.0,
+    });
+    win.webContents.send('aligner:event', {
+      event: 'video-done', video: 'ep01.mkv', sub: 'ep01.ja.srt', status: 'ok',
+      defaultTrack: 'Retimed-Alass',
+      stats: { 'Retimed-Alass': { matched: 500, medianShift: -2.5, minShift: -3, maxShift: -2, confidence: 98.4 } },
+    });
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    const row = await run(`(() => {
+      const tr = document.querySelector('#results tr');
+      return tr && {
+        video: tr.querySelector('.name').textContent,
+        sub: tr.querySelector('.sub').textContent,
+        percent: tr.querySelector('.num').textContent,
+        state: tr.querySelector('.results__state').textContent,
+        shown: getComputedStyle(document.getElementById('results-panel')).display !== 'none',
+        /* The status cell holds the word and nothing else — the default
+           track's shift goes to the log pane now. */
+        statusCell: tr.children[3].textContent,
+        logged: document.getElementById('log').textContent,
+      };
+    })()`);
+    assert.ok(row, 'no row was added');
+    assert.equal(row.video, 'ep01.mkv');
+    assert.match(row.sub, /ep01\.ja\.srt/);
+    assert.equal(row.percent, '74.2%');
+    assert.equal(row.state, 'done');
+    assert.equal(row.shown, true, 'the results panel stayed hidden');
+    assert.equal(row.statusCell, 'done', 'the alignment detail is back in the table');
+    assert.match(row.logged, /\[shift] ep01\.mkv Retimed-Alass: -2\.5s/);
+  });
+
+  const BANDS = [[5, '-poor'], [9.9, '-poor'], [10, '-fair'],
+                 [19.9, '-fair'], [20, '-good'], [74.2, '-good']];
+
+  await check('the match percentage is banded at 10 and 20', async () => {
+    for (const [percent] of BANDS) {
+      win.webContents.send('aligner:event', {
+        event: 'match', video: `b${percent}.mkv`, sub: 'x.srt', percent,
+      });
+    }
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    const seen = await run(`(() => {
+      const out = {};
+      for (const tr of document.querySelectorAll('#results tr')) {
+        const name = tr.querySelector('.name').textContent;
+        if (name.startsWith('b')) out[name] = tr.querySelector('.num').className;
+      }
+      return out;
+    })()`);
+    const want = Object.fromEntries(BANDS.map(([p, band]) => [`b${p}.mkv`, `num ${band}`]));
+    assert.deepEqual(seen, want);
+  });
+
+  await check('the two band inks are the ones the stylesheet declares', async () => {
+    const ink = await run(`(() => {
+      const table = document.querySelector('.results');
+      const read = (name) => getComputedStyle(table).getPropertyValue(name).trim();
+      const of = (video) => getComputedStyle(
+        [...document.querySelectorAll('#results tr')]
+          .find((r) => r.querySelector('.name').textContent === video)
+          .querySelector('.num'),
+      ).color;
+      return { good: read('--match-good'), fair: read('--match-fair'),
+               at20: of('b20.mkv'), at10: of('b10.mkv') };
+    })()`);
+    assert.equal(ink.good, 'hsl(110, 32%, 62%)');
+    assert.equal(ink.fair, 'hsl(36, 75%, 58%)');
+    assert.equal(ink.at20, 'rgb(137, 189, 127)', 'the 20%+ band is not the green');
+    assert.equal(ink.at10, 'rgb(228, 164, 68)', 'the 10-20% band is not the amber');
+  });
+
+  await check('a video with no match is reported rather than dropped', async () => {
+    win.webContents.send('aligner:event', {
+      event: 'match', video: 'ep02.mkv', sub: null, percent: 7.1,
+      note: 'no subtitle in the folder matched this video',
+    });
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    const row = await run(`(() => {
+      const tr = [...document.querySelectorAll('#results tr')]
+        .find((r) => r.querySelector('.name').textContent === 'ep02.mkv');
+      return tr && {
+        sub: tr.querySelector('.sub').textContent,
+        state: tr.querySelector('.results__state').textContent,
+      };
+    })()`);
+    assert.ok(row, 'the unmatched video got no row');
+    assert.match(row.sub, /no match/);
+    assert.equal(row.state, 'skipped');
+  });
+
+  await check('cancel is a no-op when nothing is running', async () => {
+    assert.equal(await run('window.aligner.cancel()'), false);
+  });
+
+  /* The window is a page of app chrome and has to read as the site. Both
+     checks below are for failures that leave a perfectly working window:
+     a face the CSP blocked just falls back to Georgia, and a scheme file that
+     did not load just leaves the warm Dark palette in place. Neither throws,
+     neither shows up in review, and both are only visible next to the site. */
+
+  await check('the site UI faces really load — nothing is blocked by the CSP', async () => {
+    const faces = await run(`(async () => {
+      await document.fonts.ready;
+      return {
+        inter: document.fonts.check('400 14px Inter'),
+        literata: document.fonts.check('600 24px Literata'),
+        h1: getComputedStyle(document.querySelector('.head h1')).fontFamily,
+        body: getComputedStyle(document.body).fontFamily,
+      };
+    })()`);
+    assert.equal(faces.inter, true, 'Inter did not load — check `font-src` in the CSP');
+    assert.equal(faces.literata, true, 'Literata did not load — check `font-src` in the CSP');
+    assert.match(faces.h1, /^Literata/);
+    assert.match(faces.body, /^Inter/);
+    const blocked = console_.filter((line) => /Content Security Policy/i.test(line));
+    assert.deepEqual(blocked, [], `CSP blocked something:\n${blocked.join('\n')}`);
+  });
+
+  await check('the brand mark loads out of the extension folder', async () => {
+    assert.equal(await run('document.querySelector(".brandmark").naturalWidth > 0'), true);
+  });
+
+  await check('the window wears the site\'s Monochrome ground, not the warm block', async () => {
+    const ink = await run(`(() => {
+      const root = getComputedStyle(document.documentElement);
+      return {
+        bg: root.getPropertyValue('--bg').trim(),
+        sidebar: root.getPropertyValue('--sidebar').trim(),
+        body: getComputedStyle(document.body).backgroundColor,
+      };
+    })()`);
+    assert.equal(ink.bg, '#252525', 'site-schemes.css did not load over tokens.css');
+    assert.equal(ink.sidebar, '#1A1A1A');
+    assert.equal(ink.body, 'rgb(37, 37, 37)');
+  });
+
+  const failed = results.filter((r) => !r.ok).length;
+  console.log(`\n${results.length - failed}/${results.length} passed`);
+  for (const open of BrowserWindow.getAllWindows()) open.destroy();
+  /* Best effort. Chromium still holds handles on its own GPU cache inside this
+     directory at exit, so on Windows the unlink raises EPERM — which, thrown
+     from here, would replace a clean pass with a stack trace and a non-zero
+     exit. It is a mkdtemp directory; the OS reclaims it. */
+  try {
+    fs.rmSync(userData, { recursive: true, force: true });
+  } catch { /* see above */ }
+  app.exit(failed ? 1 : 0);
+}).catch((error) => {
+  console.error(error);
+  app.exit(1);
+});

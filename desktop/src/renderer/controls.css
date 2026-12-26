@@ -1,0 +1,124 @@
+/* The floating corner: pin, minimise, close — and the notice.
+ *
+ * The view is a transparent strip across the top of the window, as tall as the
+ * icons and no taller (controls.js reports the height), so everything outside
+ * the icons is the site showing through. The icons are bare, with no box behind
+ * them at rest or on hover: they sit on the site's own page, and a tile there
+ * would read as part of the page rather than as the window's controls. State
+ * and hover are carried by ink strength alone.
+ *
+ * `body` IS the drag handle — the whole strip, the way a title bar is — so it
+ * fills the view and paints nothing. There is no visible affordance by design:
+ * a bar that is only a grab surface should look like the page it floats over,
+ * and the cursor is the feedback.
+ */
+
+html, body { background: transparent; overflow: hidden; }
+
+/* `body` is already the full height of the view and already `cursor: default`
+   (tokens.css), which is what a title bar should be: no `grab`, because a bar
+   that announced itself with a hand would be the grip again. The live drag is
+   the one place the pointer says anything. */
+body[data-dragging='true'] { cursor: grabbing; }
+
+.chrome {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: max-content;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.row { display: flex; align-items: center; gap: 2px; }
+
+.icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  color: var(--text);
+  opacity: 0.6;
+  transition: opacity 120ms ease;
+}
+
+.icon svg { width: 15px; height: 15px; }
+.icon:hover { opacity: 1; }
+
+/* On reads at full ink, off as faint — the same distinction at rest that hover
+   makes, so a glance tells which it is. */
+.icon[aria-pressed='true'] { opacity: 1; }
+.icon[aria-pressed='false'] { opacity: 0.38; }
+.icon[aria-pressed='false']:hover { opacity: 0.8; }
+
+/* ---- The notice ----
+ *
+ * A slim pill at the left end of the icon row: it pops in, stays as long as
+ * the message takes to read, and fades by itself. There is nothing on it to
+ * press — the corner is the window's controls, and a toast that wanted a click
+ * to go away would be one more control in it.
+ */
+
+.notice {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 320px; /* narrowed to the window by fitNotice() in controls.js */
+  min-height: 24px;
+  margin-right: 4px;
+  padding: 3px 10px 3px 9px;
+  /* No outline: the shadow alone lifts it off the page. */
+  border-radius: var(--radius-md);
+  background: var(--bg);
+  box-shadow: var(--shadow-md);
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--text);
+  pointer-events: none;
+  user-select: none;
+  opacity: 0;
+  transform: translateX(6px);
+  transition: opacity 180ms ease, transform 180ms ease;
+}
+
+.notice[hidden] { display: none; }
+.notice[data-shown='true'] { opacity: 1; transform: none; }
+/* The fade out is slower than the pop in: arriving should catch the eye,
+   leaving should not. */
+.notice[data-shown='false'] { transition-duration: 450ms; }
+
+.notice__dot {
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--muted);
+}
+
+/* No hue: the schemes have none. A failure is the solid ink and stays longer;
+   a success is faint. */
+.notice[data-kind='error'] .notice__dot,
+.notice[data-kind='warn'] .notice__dot { background: var(--primary-strong); }
+.notice[data-kind='ok'] .notice__dot { opacity: 0.5; }
+
+.notice__text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.notice[data-kind='busy'] .notice__dot { animation: pulse 1.1s ease-in-out infinite; }
+
+@keyframes pulse {
+  0%, 100% { opacity: 0.35; }
+  50% { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .notice { transform: none; transition-property: opacity; }
+  .notice[data-kind='busy'] .notice__dot { animation: none; opacity: 0.7; }
+}

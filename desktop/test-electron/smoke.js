@@ -1,0 +1,599 @@
+'use strict';
+
+/* End-to-end smoke test, run inside Electron.
+ *
+ * This lives in test-electron/ rather than test/ because `npm test` is bare
+ * `node --test`, whose file discovery sweeps everything under a directory
+ * named `test` — and this file requires Electron, so discovery would find it,
+ * run it under plain node and fail. (Bare discovery is itself deliberate:
+ * Node 20 searches a directory argument but cannot glob, Node 22 globs but
+ * rejects a directory, and no-arguments is the one form both agree on.)
+ *
+ * The unit tests under test/*.test.js cover the pure modules — the Lens
+ * parser, the line joining, the rect maths, the settings schema. They cannot
+ * cover the three joins that actually carry a capture, because each one needs
+ * a running Electron with a display:
+ *
+ *   1. desktopCapturer really returns an image for each display, and cropping
+ *      it produces a PNG of the size the rect asked for.
+ *   2. The overlay's drag really resolves to a rect in the coordinates
+ *      capture.js expects.
+ *   3. Recognised text really reaches a page through the preload bridge, via
+ *      the ready handshake — including when the page is still loading.
+ *
+ * Those three are the whole product, and all three fail silently when they
+ * break: a wrong scale factor reads the wrong pixels, a broken bridge just
+ * never fills the reader in. So they are tested against a local stub of the
+ * Kazura page rather than trusted.
+ *
+ *     npm run test:electron        (needs a display; xvfb-run on CI)
+ */
+
+const assert = require('node:assert/strict');
+const http = require('node:http');
+const os = require('node:os');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const { app, BrowserWindow } = require('electron');
+
+/* There is no GPU on a CI runner, and the software fallback fills the log with
+ * initialization errors that look like failures and are not. */
+app.disableHardwareAcceleration();
+
+/* The other half of running headless is `--no-sandbox`, and it has to be on the
+ * real command line — it is in the `test:electron` script. Chromium checks it
+ * in its main delegate, before any JavaScript runs, so appendSwitch() here is
+ * too late: the process is already gone. It is on the test script and not on
+ * the app because it is a harness concern (Ubuntu 23.10+ restricts the
+ * unprivileged user namespaces the sandbox needs, and a container often runs as
+ * root); the shipped companion keeps its sandbox. */
+
+/* A private userData directory, so a developer's real settings are neither
+   read nor written by the test. */
+const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'kazura-smoke-'));
+app.setPath('userData', userData);
+
+/* Electron quits by itself once the last window closes UNLESS something is
+   listening for this — and the overlay test closes every window it opened.
+   Without this the harness exits mid-run, reporting success for the tests that
+   had already printed. The real app registers its own handler in main.js and
+   never hits this, because the floating window is hidden during a capture
+   rather than closed. */
+app.on('window-all-closed', () => {});
+
+const { captureDisplays, cropToPng } = require('../src/main/capture');
+const { selectRegion } = require('../src/main/overlay');
+const floatingWindow = require('../src/main/floating-window');
+const extensionHost = require('../src/main/extension-host');
+
+/* Scheme privileges are read at startup, as in main.js. */
+extensionHost.registerScheme();
+const ipc = require('../src/main/ipc');
+const settings = require('../src/main/settings');
+
+const results = [];
+
+/* Every wait in here is bounded, and that is not belt-and-braces — it is the
+ * difference between a red X in ninety seconds and a job that sits on a runner
+ * until GitHub's six-hour limit. This suite drives a real windowing system
+ * through Xvfb; when something does not come back (a renderer that failed to
+ * bind its preload, an overlay that never loads) there is nothing to observe
+ * it but a clock.
+ *
+ * The timeouts are per check as well as global, so a failure says WHICH check
+ * stopped responding instead of just that the suite did. */
+const CHECK_TIMEOUT_MS = 45000;
+const SUITE_TIMEOUT_MS = 180000;
+
+function withTimeout(promise, ms, label) {
+  let timer;
+  return Promise.race([
+    promise,
+    new Promise((_resolve, reject) => {
+      timer = setTimeout(() => reject(new Error(`timed out after ${ms}ms waiting for ${label}`)), ms);
+    }),
+  ]).finally(() => clearTimeout(timer));
+}
+
+const watchdog = setTimeout(() => {
+  console.error('\nwatchdog: the suite did not finish within %ds — exiting', SUITE_TIMEOUT_MS / 1000);
+  const done = new Set(results.map((result) => result.name));
+  console.error('completed: %s', [...done].join(', ') || '(none)');
+  app.exit(1);
+}, SUITE_TIMEOUT_MS);
+
+async function check(name, run) {
+  try {
+    await withTimeout(Promise.resolve().then(run), CHECK_TIMEOUT_MS, name);
+    results.push({ name, ok: true });
+    console.log(`ok   ${name}`);
+  } catch (error) {
+    results.push({ name, ok: false, error });
+    console.error(`FAIL ${name}\n     ${error.stack || error.message}`);
+  }
+}
+
+/* The stub stands in for client/src/pages/quick-reader.tsx: it implements the
+   page half of the protocol exactly as `client/src/lib/desktop-companion.ts`
+   does, and records what arrives. If the two ever disagree this test keeps
+   passing while the real page breaks — which is why both files carry the
+   "these are one protocol" comment. */
+const STUB_PAGE = `<!doctype html><meta charset="utf-8"><title>stub</title><body>
+<script>
+  window.__received = [];
+  window.addEventListener('message', (event) => {
+    if (event.source !== window) return;
+    const data = event.data;
+    if (!data || data.source !== 'kazura-desktop' || data.direction !== 'host') return;
+    /* Captured text only: the host also sends every page its state and a
+       capture's progress (for the desktop sidebar and Settings page), and
+       those are not what these tests are about. */
+    if (data.type !== 'text' && data.type !== 'lookup') return;
+    window.__received.push(data);
+  });
+  /* The stub server answers every path with this page, so it announces
+     whichever of the two pages it is standing in for. */
+  window.postMessage(
+    {
+      source: 'kazura-desktop',
+      direction: 'page',
+      type: window.location.pathname === '/word-lookup' ? 'word-lookup-ready' : 'quick-reader-ready',
+    },
+    window.location.origin,
+  );
+</script></body>`;
+
+/* A build of the site from BEFORE the bridge existed — which is what is
+   deployed the day the companion ships. It answers no handshake, so the only
+   way in is the preload's compatibility path: fill the reader's own input and
+   press its own Parse button. Deliberately carries no data-quick-reader-*
+   hooks, so this exercises the shape matching that old builds actually need. */
+const LEGACY_PAGE = `<!doctype html><meta charset="utf-8"><title>legacy</title><body>
+<main>
+  <textarea rows="4"></textarea>
+  <button type="button">Clear</button>
+  <button type="button">Parse</button>
+</main>
+<script>
+  window.__parsed = 0;
+  document.querySelectorAll('button').forEach((button) => {
+    if (button.textContent.trim() === 'Parse') {
+      button.addEventListener('click', () => { window.__parsed += 1; });
+    }
+  });
+</script></body>`;
+
+function startSite(page, delayMs) {
+  return new Promise((resolve) => {
+    const server = http.createServer((request, response) => {
+      setTimeout(() => {
+        response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+        response.end(page);
+      }, delayMs);
+    });
+    server.listen(0, '127.0.0.1', () => resolve({ server, port: server.address().port }));
+  });
+}
+
+function startStubSite() {
+  return new Promise((resolve) => {
+    const server = http.createServer((request, response) => {
+      /* Delayed deliberately: a grab can land while the page is still
+         loading, and holding the text until the handshake is the behaviour
+         under test. */
+      setTimeout(() => {
+        response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+        response.end(STUB_PAGE);
+      }, 150);
+    });
+    server.listen(0, '127.0.0.1', () => resolve({ server, port: server.address().port }));
+  });
+}
+
+function waitFor(predicate, { timeout = 8000, label = 'condition' } = {}) {
+  const started = Date.now();
+  return new Promise((resolve, reject) => {
+    const poll = async () => {
+      try {
+        if (await predicate()) return resolve();
+      } catch {
+        /* keep polling — a page mid-navigation throws on executeJavaScript */
+      }
+      if (Date.now() - started > timeout) return reject(new Error(`timed out waiting for ${label}`));
+      setTimeout(poll, 50);
+    };
+    poll();
+  });
+}
+
+/* Open the picker, drive it, and guarantee its windows are gone afterwards.
+ *
+ * The teardown is the important half. An overlay window is full-screen and
+ * always-on-top, so one left behind by a failed check sits over every check
+ * after it and turns a single failure into a cascade of them. Destroying the
+ * windows also resolves selectRegion's own promise (it finishes with null once
+ * they are all closed), so nothing is left pending either. */
+async function drivenSelection(captures, drive) {
+  const before = new Set(BrowserWindow.getAllWindows().map((window) => window.id));
+  const pending = selectRegion(captures);
+
+  const newWindows = () =>
+    BrowserWindow.getAllWindows().filter((window) => !before.has(window.id));
+
+  try {
+    let overlay;
+    await waitFor(
+      () => {
+        /* Readiness is "showing the overlay page and finished", NOT merely
+           "not loading".
+           `selectRegion` issues `loadFile` as its last statement, so between
+           the BrowserWindow being constructed and that call there is a gap
+           where the window exists, its frame is an empty about:blank, and
+           isLoading() is already false. Driving THAT frame fires
+           executeJavaScript at a document which loadFile then navigates away,
+           and the promise it returned never settles — which is the hang that
+           was written up as a known flake. Requiring the URL closes the gap. */
+        overlay = newWindows().find(
+          (window) =>
+            window.webContents.getURL().includes('overlay.html') && !window.webContents.isLoading(),
+        );
+        return Boolean(overlay);
+      },
+      { label: 'the overlay window' },
+    );
+    /* Deliberately not awaited on its own. If the overlay answers and tears
+       itself down while executeJavaScript is still in flight, that promise
+       targets a destroyed frame and never settles — so the selection is what
+       is waited on, and the driver's own result only matters when it fails
+       first. */
+    const driven = drive(overlay).catch((error) => ({ driveError: error }));
+    const outcome = await Promise.race([
+      withTimeout(pending, 15000, 'the overlay to answer'),
+      driven.then((result) =>
+        result && result.driveError
+          ? Promise.reject(result.driveError)
+          : new Promise(() => {}),
+      ),
+    ]);
+    return outcome;
+  } finally {
+    for (const window of newWindows()) {
+      if (!window.isDestroyed()) window.destroy();
+    }
+  }
+}
+
+/* Drive a drag the way a pointer would: the overlay binds pointerdown,
+ * pointermove and pointerup on window itself. */
+function dragScript(from, to) {
+  return `
+    const fire = (type, x, y) => window.dispatchEvent(
+      new PointerEvent(type, { clientX: x, clientY: y, button: 0, bubbles: true }),
+    );
+    fire('pointerdown', ${from[0]}, ${from[1]});
+    fire('pointermove', ${to[0]}, ${to[1]});
+    fire('pointerup', ${to[0]}, ${to[1]});
+    true;
+  `;
+}
+
+app.whenReady().then(async () => {
+  settings.load();
+  /* The real handlers, not a stand-in — the ready handshake that the bridge
+     test depends on is one of them. */
+  ipc.register({});
+
+  let captures = [];
+
+  await check('every display is captured, at its physical size', async () => {
+    captures = await captureDisplays();
+    assert.ok(captures.length >= 1, 'no display was captured');
+    for (const capture of captures) {
+      assert.ok(!capture.image.isEmpty(), 'the captured image is empty');
+      assert.ok(capture.factor > 0, 'the measured scale factor is not positive');
+      /* The factor must be the ratio between the image and the display's CSS
+         size, whatever Electron actually returned for thumbnailSize. */
+      assert.equal(capture.size.width, capture.image.getSize().width);
+      assert.ok(
+        Math.abs(capture.size.width / capture.display.size.width - capture.factor) < 1e-6,
+        'the factor does not match the image',
+      );
+    }
+  });
+
+  await check('a crop comes out as a PNG of the requested size', async () => {
+    const capture = captures[0];
+    const rect = { x: 10, y: 20, width: 120, height: 60 };
+    const png = cropToPng(capture, rect);
+    assert.ok(Buffer.isBuffer(png) && png.length > 0);
+    /* PNG magic. */
+    assert.deepEqual([...png.subarray(0, 4)], [0x89, 0x50, 0x4e, 0x47]);
+    /* IHDR carries width and height as big-endian uint32 at bytes 16 and 20. */
+    assert.equal(png.readUInt32BE(16), Math.round(rect.width * capture.factor));
+    assert.equal(png.readUInt32BE(20), Math.round(rect.height * capture.factor));
+  });
+
+  await check('a crop against the screen edge is clamped, not thrown', async () => {
+    const capture = captures[0];
+    const edge = {
+      x: capture.display.size.width - 30,
+      y: capture.display.size.height - 20,
+      width: 60,
+      height: 40,
+    };
+    const png = cropToPng(capture, edge);
+    assert.ok(png.length > 0);
+    assert.ok(png.readUInt32BE(16) <= capture.size.width);
+  });
+
+  await check('a crop follows the reported viewport, not the display size', async () => {
+    const capture = captures[0];
+    const rect = { x: 0, y: 0, width: 100, height: 50 };
+
+    /* Half-size viewport: every CSS pixel is worth two image pixels, so the
+       same rect must crop to twice the size. If this ever tracks display.size
+       again it will come back unchanged. */
+    const half = {
+      width: Math.round(capture.display.size.width / 2),
+      height: Math.round(capture.display.size.height / 2),
+    };
+    const atHalf = cropToPng(capture, rect, half);
+    const atFull = cropToPng(capture, rect, capture.display.size);
+
+    assert.equal(atHalf.readUInt32BE(16), atFull.readUInt32BE(16) * 2);
+    assert.equal(atHalf.readUInt32BE(20), atFull.readUInt32BE(20) * 2);
+  });
+
+  await check('a drag on the overlay resolves to a rect in display coordinates', async () => {
+    const selection = await drivenSelection(captures, (overlay) =>
+      overlay.webContents.executeJavaScript(dragScript([120, 80], [400, 260])),
+    );
+    assert.ok(selection, 'the overlay cancelled instead of selecting');
+    assert.deepEqual(selection.rect, { x: 120, y: 80, width: 280, height: 180 });
+    /* The overlay must report the viewport it measured, because that is the
+       denominator capture.js scales by — assuming display.size instead is what
+       put the undimmed region and the cropped region in different places.
+
+       It is deliberately NOT asserted equal to display.size. It is not: this
+       runs at scale factor 1 under Xvfb and the window still comes back one
+       pixel short on each axis (1599x899 against a 1600x900 display), which is
+       the discrepancy the fix exists for and would be larger on a
+       fractionally-scaled display. Asserted close, so a viewport that is
+       wildly wrong still fails. */
+    const { size } = selection.capture.display;
+    assert.ok(selection.viewport.width > 0 && selection.viewport.height > 0);
+    assert.ok(Math.abs(selection.viewport.width - size.width) <= 8, 'viewport width is implausible');
+    assert.ok(Math.abs(selection.viewport.height - size.height) <= 8, 'viewport height is implausible');
+    /* And the rect the overlay produced has to crop cleanly. */
+    assert.ok(cropToPng(selection.capture, selection.rect, selection.viewport).length > 0);
+  });
+
+  await check('a click with no drag cancels rather than grabbing a sliver', async () => {
+    const selection = await drivenSelection(captures, (overlay) =>
+      overlay.webContents.executeJavaScript(dragScript([200, 200], [202, 201])),
+    );
+    assert.equal(selection, null);
+  });
+
+  const { server, port } = await startStubSite();
+  settings.update({ siteUrl: `http://127.0.0.1:${port}` });
+
+  await check('text reaches the page through the preload bridge', async () => {
+    floatingWindow.create();
+    const host = floatingWindow.get();
+    await waitFor(() => host && !host.isDestroyed(), { label: 'the floating window' });
+
+    /* Delivered immediately, while the stub is still being served — so this
+       exercises the hold-until-ready path rather than the fast one. */
+    floatingWindow.deliverText('これはテストです', { autoParse: true });
+
+    const view = host.contentView.children[0];
+    await waitFor(
+      async () => {
+        const count = await view.webContents.executeJavaScript('window.__received ? window.__received.length : 0');
+        return count > 0;
+      },
+      { label: 'the page to receive the text' },
+    );
+
+    const received = await view.webContents.executeJavaScript('window.__received[0]');
+    assert.equal(received.type, 'text');
+    assert.equal(received.text, 'これはテストです');
+    assert.equal(received.autoParse, true);
+    assert.equal(received.direction, 'host');
+  });
+
+  await check('a word lookup is delivered to the Word Lookup page, not the Quick Reader', async () => {
+    const view = floatingWindow.get().contentView.children[0];
+    floatingWindow.deliverText('食べました', { autoParse: true, target: 'word-lookup' });
+
+    await waitFor(
+      async () => {
+        const state = await view.webContents.executeJavaScript(
+          '({ path: location.pathname, count: window.__received ? window.__received.length : 0 })',
+        );
+        return state.path === '/word-lookup' && state.count > 0;
+      },
+      { label: 'the Word Lookup page to receive the text' },
+    );
+
+    const received = await view.webContents.executeJavaScript('window.__received[0]');
+    assert.equal(received.type, 'lookup');
+    assert.equal(received.text, '食べました');
+  });
+
+  await check('a page that predates the bridge is filled and parsed directly', async () => {
+    const legacy = await startSite(LEGACY_PAGE, 0);
+    try {
+      settings.update({ siteUrl: `http://127.0.0.1:${legacy.port}` });
+      const view = floatingWindow.get().contentView.children[0];
+      await waitFor(
+        async () => (await view.webContents.executeJavaScript('!!document.querySelector("textarea")')) === true,
+        { label: 'the legacy page' },
+      );
+
+      floatingWindow.deliverText('走れメロス', { autoParse: true });
+
+      /* The preload waits out its handshake grace period before concluding the
+         page does not speak the protocol, so this is deliberately patient. */
+      await waitFor(
+        async () => (await view.webContents.executeJavaScript('window.__parsed > 0')) === true,
+        { label: 'the legacy page to be filled and parsed', timeout: 15000 },
+      );
+
+      const value = await view.webContents.executeJavaScript('document.querySelector("textarea").value');
+      assert.equal(value, '走れメロス');
+      assert.equal(await view.webContents.executeJavaScript('window.__parsed'), 1);
+    } finally {
+      legacy.server.close();
+    }
+  });
+
+  await check('the companion identifies itself in the user agent', async () => {
+    const view = floatingWindow.get().contentView.children[0];
+    const ua = await view.webContents.executeJavaScript('navigator.userAgent');
+    assert.match(ua, /KazuraDesktop\/\d/);
+  });
+
+  /* The local video player is extension/player.html itself, on a chrome.*
+     adapter. Everything it does goes through runtime messaging to
+     background.js, and from there to the offscreen document — so a broken
+     adapter is a player that paints and then never answers a click. This
+     drives each hop with no network: a message answered by the real
+     background script, a storage write that announces itself, and a
+     dictionary listing that has to stand up the offscreen document and OPFS
+     to answer. */
+  /* The Comics page's Lens requests cross the same bridge: the page posts a
+     request it built, the preload lets through an id and a base64 body, and
+     ipc.js hands it to ocr/lens-relay.js. The main process's fetch is stubbed
+     here, so this proves the pass-through without calling Google. */
+  await check('a Lens request from the page is relayed and answered', async () => {
+    const view = floatingWindow.get().contentView.children[0];
+    const realFetch = globalThis.fetch;
+    const posted = [];
+    globalThis.fetch = async (url, init) => {
+      posted.push({ url, body: Buffer.from(init.body) });
+      return { ok: true, status: 200, headers: new Map(), arrayBuffer: async () => Uint8Array.from([1, 2, 3]).buffer };
+    };
+    try {
+      const ask = (id, body) => view.webContents.executeJavaScript(`new Promise((resolve) => {
+        const onMessage = (event) => {
+          const data = event.data;
+          if (!data || data.direction !== 'host' || data.type !== 'lens-result' || data.id !== ${JSON.stringify(id)}) return;
+          window.removeEventListener('message', onMessage);
+          resolve(data);
+        };
+        window.addEventListener('message', onMessage);
+        window.postMessage({ source: 'kazura-desktop', direction: 'page', type: 'lens-request',
+          id: ${JSON.stringify(id)}, body: ${JSON.stringify(body)} }, window.location.origin);
+      })`);
+      const answer = await ask('lens-smoke-1', Buffer.from([0x0a, 0x00]).toString('base64'));
+      assert.equal(answer.ok, true);
+      assert.equal(answer.body, Buffer.from([1, 2, 3]).toString('base64'));
+      assert.equal(posted.length, 1);
+      assert.match(posted[0].url, /lensfrontend-pa\.googleapis\.com/);
+      assert.deepEqual([...posted[0].body], [0x0a, 0x00]);
+
+      const refused = await ask('lens-smoke-2', Buffer.from('GET /').toString('base64'));
+      assert.deepEqual([refused.ok, refused.error], [false, 'bad-request']);
+      assert.equal(posted.length, 1);
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+  });
+
+  /* The Comics library reads the user's own files by token. The OS dialog
+     is stubbed with a temp file; the request crosses the real preload and
+     ipc.js, and the page never sends or sees a path. */
+  await check('a comic file is picked by token and read where it lies', async () => {
+    const view = floatingWindow.get().contentView.children[0];
+    const fsx = require('fs');
+    const os = require('os');
+    const tmp = fsx.mkdtempSync(path.join(os.tmpdir(), 'comic-smoke-'));
+    const cbz = path.join(tmp, 'Volume.cbz');
+    fsx.writeFileSync(cbz, Buffer.from('PK-comic-bytes'));
+    const { dialog } = require('electron');
+    const realDialog = dialog.showOpenDialog;
+    dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [cbz] });
+    try {
+      const ask = (fields) => view.webContents.executeJavaScript(`new Promise((resolve) => {
+        const id = 'comic-smoke-' + Math.random().toString(36).slice(2);
+        const onMessage = (event) => {
+          const data = event.data;
+          if (!data || data.direction !== 'host' || data.type !== 'comic-result' || data.id !== id) return;
+          window.removeEventListener('message', onMessage);
+          resolve(data);
+        };
+        window.addEventListener('message', onMessage);
+        window.postMessage(Object.assign({ source: 'kazura-desktop', direction: 'page', id }, ${JSON.stringify(fields)}), window.location.origin);
+      })`);
+      const picked = await ask({ type: 'comic-pick', mode: 'files' });
+      assert.equal(picked.ok, true, JSON.stringify(picked));
+      assert.equal(picked.files.length, 1);
+      assert.equal(picked.files[0].name, 'Volume.cbz');
+      assert.ok(!JSON.stringify(picked).includes(tmp), 'the path must not reach the page');
+      const token = picked.files[0].token;
+      const read = await ask({ type: 'comic-read', token, start: 3, end: 8 });
+      assert.equal(Buffer.from(read.body, 'base64').toString(), 'comic');
+      const stat = await ask({ type: 'comic-stat', token });
+      assert.deepEqual([stat.exists, stat.size], [true, 14]);
+      const sneaky = await ask({ type: 'comic-read', token: '../../etc/passwd', start: 0, end: 4 });
+      assert.deepEqual([sneaky.ok, sneaky.error], [false, 'bad-request']);
+    } finally {
+      dialog.showOpenDialog = realDialog;
+    }
+  });
+
+  await check('the extension player runs on the hosted chrome.* adapter', async () => {
+    const player = extensionHost.openPlayer();
+    await player.ready;
+    /* executeJavaScript's own errors do not say which snippet failed. */
+    const run = (code) =>
+      player.wc.executeJavaScript(code).catch((error) => {
+        throw new Error(`${code.slice(0, 60)}…: ${error.message}`);
+      });
+
+    assert.equal(await run('typeof KazuraWordPopup'), 'object');
+    assert.deepEqual(
+      await run(`new Promise((resolve) => chrome.runtime.sendMessage({ type: 'GET_API_BASE' },
+        (response) => resolve([response && response.ok, chrome.runtime.lastError || null])))`),
+      [true, null],
+    );
+    assert.deepEqual(
+      await run(`new Promise((resolve) => {
+        chrome.storage.onChanged.addListener((changes) => resolve(changes.smoke));
+        chrome.storage.local.set({ smoke: { n: 1 } });
+      })`),
+      { newValue: { n: 1 } },
+    );
+    assert.deepEqual(await run(`chrome.storage.local.get('smoke')`), { smoke: { n: 1 } });
+
+    const listing = await run(`chrome.runtime.sendMessage({ type: 'DICT_LIST', payload: { language: 'Japanese' } })`);
+    assert.equal(listing.ok, true, JSON.stringify(listing));
+    assert.ok([...extensionHost.contexts.values()].some((c) => c.type === 'offscreen'));
+
+    assert.match(
+      await run(`chrome.tabCapture.getMediaStreamId({}).then(() => 'resolved', (e) => e.message)`),
+      /not available in Kazura Desktop/,
+    );
+
+    /* Closing the last visible extension page takes the hidden background and
+       offscreen windows with it. */
+    player.win.close();
+    await waitFor(() => extensionHost.contexts.size === 0, { label: 'the extension windows to close' });
+  });
+
+  server.close();
+
+  clearTimeout(watchdog);
+  const failed = results.filter((result) => !result.ok);
+  console.log(`\n${results.length - failed.length}/${results.length} passed`);
+  app.exit(failed.length ? 1 : 0);
+});
+
+/* A throw before app.exit would otherwise hang the runner forever. */
+process.on('uncaughtException', (error) => {
+  console.error('uncaught:', error);
+  app.exit(1);
+});

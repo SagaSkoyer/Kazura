@@ -1,0 +1,1209 @@
+/* Kazura extension popup.
+ *
+ * This is the site's dark-mode UI in a 340px window. Everything below traces
+ * back to something concrete in the web app, so the popup reads as the same
+ * product rather than as a browser add-on that happens to share a logo:
+ *
+ *   palette   -> extension/ui-tokens.css (the UI spec, docs/design-system.md);
+ *                every colour below is an alias of it, never a value
+ *   geometry  -> shadcn radii (--radius 0.625rem) as used by components/ui/*
+ *   type      -> Inter for UI, Literata for headings (tailwind.config.ts)
+ *   app bar   -> the sidebar brand block in components/layout/header.tsx
+ *   tile      -> the dashboard's "Start something" cards (pages/dashboard-simple.tsx)
+ *   settings  -> the Settings dialog's grouped rows (components/layout/header.tsx)
+ *
+ * Keep the token block in sync with the identical one at the top of player.css.
+ *
+ * The shell is a bezel hanging off the toolbar: square across the top where it
+ * meets the browser, rounded along the bottom. Its glass is PAINTED, not
+ * sampled — see --popup-sheen and the html rule below for why backdrop-filter
+ * cannot work in a popup, and do not re-add it.
+ *
+ * Two things this file used to get wrong, worth not re-deriving: the palette was
+ * once gold (--primary: #c9a26a), then the brand green, now that green flattened
+ * to a neutral grey so the extension reads monochrome — and the surface
+ * was drawn with invented radii, a radial-gradient backdrop and a bespoke switch,
+ * none of which exist on the site. */
+
+:root {
+  color-scheme: dark;
+
+  /* ---- Palette: aliases of extension/ui-tokens.css ---- */
+  --bg: var(--ui-bg-primary);              /* --background              */
+  --popup-bg: var(--ui-bg-primary);        /* the shell colour          */
+  /* Faked glass. A toolbar popup is composited by the browser with nothing
+     rendered behind its <body>, so backdrop-filter has no backdrop to sample —
+     it is a silent no-op here, and a translucent fill only exposes the
+     browser's own opaque popup backing. So the shell is opaque and the glass is
+     painted rather than sampled, using the same three ingredients the reader's
+     popover uses (ported in word-popup.css):
+       --popup-sheen  the light catching the top edge
+       --popup-rim    the inner hairline just inside the border
+       --popup-glow   the soft primary wash off the top-left (.swp__glow) */
+  --popup-sheen: transparent;
+  --popup-rim: transparent;
+  --popup-glow: transparent;
+  /* The reader's own glow geometry (.swp__glow): a wide, shallow wash anchored
+     off the top-left. Kept as one token because the app bar and the settings
+     head both draw it. */
+  --popup-glow-wash: radial-gradient(70% 100% at 30% 0, var(--popup-glow), transparent 70%);
+  --card: var(--ui-surface);            /* --card / --popover        */
+  --muted-bg: var(--ui-surface-hover);        /* --muted / --secondary     */
+  --border: var(--ui-border);          /* --border / --input        */
+  /* The site draws most card borders as `border-border/60`, i.e. the border
+     token at 60% alpha over whatever is behind it. */
+  --border-soft: var(--ui-border);
+  --text: var(--ui-text-primary);            /* --foreground              */
+  --muted: var(--ui-text-secondary);           /* --muted-foreground        */
+  --faint: var(--ui-text-muted);     /* the site's muted-foreground/60 */
+  --primary: var(--ui-button-primary);           /* --primary / --accent, flattened to grey */
+  --primary-strong: var(--ui-button-primary-hover);    /* --chart-1, hover/emphasis */
+  --primary-text: var(--ui-button-primary-text);    /* --primary-foreground      */
+  --primary-soft: var(--ui-surface-hover); /* the `bg-primary/10` icon chips */
+  --primary-veil: transparent; /* the `to-primary/5` card washes  */
+  --danger: var(--ui-text-primary);           /* --destructive             */
+  --warning: var(--ui-text-secondary);
+  --warning-soft: var(--ui-surface-hover);
+  --sidebar: var(--ui-bg-secondary);         /* --sidebar-background      */
+
+
+  /* ---- Geometry: Tailwind radii against --radius: 0.625rem ---- */
+  --radius-md: var(--ui-radius-sm);   /* rounded-md  — buttons, selects            */
+  --radius: var(--ui-radius-md);     /* rounded-lg  — cards, grouped setting boxes */
+  --radius-xl: var(--ui-radius-lg);  /* rounded-xl  — dashboard tiles, icon chips  */
+
+  /* Tailwind's shadow-sm/md are tuned for a light page; on a dark surface the
+     same geometry needs more alpha to register at all. */
+  --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.30);
+  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.36), 0 2px 4px -2px rgba(0, 0, 0, 0.36);
+  --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.42), 0 4px 6px -4px rgba(0, 0, 0, 0.42);
+  --popup-shadow: 0 20px 32px -8px rgba(0, 0, 0, 0.55), 0 8px 12px -8px rgba(0, 0, 0, 0.5);
+
+  /* ---- Type: tailwind.config.ts fontFamily.sans / .serif ---- */
+  --sans: var(--ui-font-ui);
+  --serif: var(--ui-font-head);
+}
+
+* { box-sizing: border-box; }
+
+/* This has to declare a background, and it must not be transparent.
+   CSS propagates body's background to the canvas when the root has none, and
+   the canvas is painted across the whole window with body's border-radius
+   ignored — which flattens the bezel completely. Measured before this rule: the
+   pixel outside the 340px body was identical to the pixel inside it. Giving the
+   root its own ground blocks the propagation, and making it darker than the
+   shell gives the rounded bottom something to read against. */
+html { background-color: var(--ui-bg-primary); }
+
+body {
+  margin: 0;
+  width: 340px;
+  border: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+  border-top: 0;
+  border-radius: 0 0 16px 16px;
+  overflow: hidden;
+  background-color: var(--popup-bg);
+  background-image: linear-gradient(180deg, var(--popup-sheen), transparent 42%);
+  box-shadow: var(--popup-shadow), inset 0 1px 0 var(--popup-rim);
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 14px;
+  line-height: 1.45;
+  /* A popup is a control surface, not a document — dragging across it should not
+     leave a trail of selection. The strings worth copying opt back in below. */
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-font-smoothing: antialiased;
+}
+
+.account__email, input, select { user-select: text; -webkit-user-select: text; }
+
+::selection { background: color-mix(in srgb, var(--primary) 60%, transparent); color: var(--text); }
+
+h1, h2, h3 {
+  font-family: var(--serif);
+  letter-spacing: -0.01em;
+  margin: 0;
+}
+
+/* ---------- App bar ----------
+   The site's sidebar is `bg-sidebar` with the brand block at the top; in dark
+   mode that colour equals --card, so the bar reads as chrome sitting above a
+   flat page rather than as another box. */
+
+.appbar {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  padding: 12px 16px;
+  /* The reader's accent glow, drawn where the reader draws it — in the header,
+     not across the whole surface. The bar's own colour is opaque, so a glow on
+     the shell behind it would be completely hidden; layering it as this
+     element's background-image puts it over the fill and under the content,
+     which is what .swp__glow achieves with a positioned child. */
+  background-color: var(--sidebar);
+  background-image: var(--popup-glow-wash);
+  border-bottom: 1px solid var(--border);
+}
+.appbar__text { min-width: 0; }
+
+.appbar__name {
+  font-size: 18px;      /* text-lg, matching the sidebar wordmark */
+  font-weight: 600;
+  line-height: 1.2;
+  color: #fff;
+}
+.appbar__tag {
+  display: block;
+  font-family: var(--sans);
+  font-size: 11.5px;
+  color: var(--muted);
+  margin-top: 1px;
+}
+
+.extension-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 76px;
+  height: 30px;
+  padding: 3px;
+  color: var(--muted);
+  background: color-mix(in srgb, var(--bg) 82%, transparent);
+  border: 1px solid var(--border-soft);
+  border-radius: 999px;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color .15s, background .15s, box-shadow .15s;
+}
+.extension-toggle span {
+  display: grid;
+  place-items: center;
+  flex: 1;
+  height: 22px;
+  border-radius: 999px;
+  transition: color .15s, background .15s, box-shadow .15s;
+}
+.extension-toggle__on { color: var(--primary-text); background: var(--primary); }
+.extension-toggle__off { color: var(--faint); }
+.extension-toggle[aria-checked="false"] {
+  border-color: color-mix(in srgb, var(--danger) 55%, var(--border));
+  background: color-mix(in srgb, var(--danger) 10%, var(--bg));
+}
+.extension-toggle[aria-checked="false"] .extension-toggle__on { color: var(--faint); background: transparent; }
+.extension-toggle[aria-checked="false"] .extension-toggle__off {
+  color: #fff;
+  background: var(--danger);
+  box-shadow: 0 1px 5px color-mix(in srgb, var(--danger) 35%, transparent);
+}
+.extension-toggle:hover { border-color: color-mix(in srgb, var(--primary) 55%, var(--border)); }
+.extension-toggle.hidden { display: none; }
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.lang-control { position: relative; justify-self: end; }
+.lang-control.hidden { display: none; }
+.lang-btn {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 30px;
+  padding: 0;
+  color: var(--text);
+  background: var(--muted-bg);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+.lang-btn:hover { border-color: color-mix(in srgb, var(--primary) 45%, transparent); }
+.lang-flag {
+  /* Muted, not greyed: the flags keep their own colours — they are national
+     marks rather than UI accent, and the only place colour reaches a
+     monochrome surface — at half saturation and dimmed a step so they read
+     as a quiet mark instead of a bold sticker. Only on the container, not
+     the svg, so the opacity is not applied twice. */
+  filter: saturate(0.5);
+  opacity: 0.8;
+}
+.lang-flag,
+.lang-flag svg {
+  display: block;
+  width: 22px;
+  height: 15px;
+  border-radius: 2px;
+  overflow: hidden;
+}
+.lang-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 20;
+  width: 188px;
+  max-height: 260px;
+  overflow-y: auto;
+  padding: 5px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-lg);
+}
+.lang-menu.hidden { display: none; }
+.lang-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 8px;
+  color: var(--text);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-md);
+  font: inherit;
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+}
+.lang-option:hover { background: var(--muted-bg); }
+.lang-option.-active { color: var(--primary-strong); }
+
+.body { padding: 14px 16px 16px; }
+
+.state.hidden { display: none; }
+
+.capture-permission {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 12px;
+  padding: 10px 11px;
+  color: var(--text);
+  background: var(--warning-soft);
+  border: 1px solid color-mix(in srgb, var(--warning) 45%, transparent);
+  border-radius: var(--radius-md);
+  font-size: 12px;
+  line-height: 1.4;
+}
+.capture-permission.hidden { display: none; }
+.capture-permission__mark {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  color: var(--primary-text);
+  background: var(--warning);
+  border-radius: 50%;
+  font-size: 12px;
+  font-weight: 800;
+}
+.capture-permission strong,
+.capture-permission span span { display: block; }
+.capture-permission strong { font-size: 12.5px; }
+.capture-permission span span { margin-top: 1px; color: var(--muted); }
+
+/* One-time analyzer download (Japanese and Korean only).
+
+   Same layout as .capture-permission above — both are unrequested notices that
+   sit at the top of the body — but in the primary tint rather than the warning
+   one: nothing is wrong, something is being prepared. The bar is the dictionary
+   row's (.dictrow__bar), so the popup has one kind of progress bar rather than
+   two that differ by a pixel. */
+
+.analyzer-setup {
+  margin-bottom: 12px;
+  padding: 10px 11px;
+  color: var(--text);
+  background: var(--primary-soft);
+  border: 1px solid color-mix(in srgb, var(--primary) 40%, transparent);
+  border-radius: var(--radius-md);
+  font-size: 12px;
+  line-height: 1.4;
+}
+.analyzer-setup.hidden { display: none; }
+.analyzer-setup.-error {
+  background: color-mix(in srgb, var(--danger) 10%, transparent);
+  border-color: color-mix(in srgb, var(--danger) 45%, transparent);
+}
+.analyzer-setup__text strong { display: block; font-size: 12.5px; }
+.analyzer-setup__text span { display: block; margin-top: 1px; color: var(--muted); }
+.analyzer-setup__text span:empty { display: none; }
+.analyzer-setup__bar {
+  margin-top: 7px;
+  height: 3px;
+  border-radius: 999px;
+  background: var(--border);
+  overflow: hidden;
+}
+.analyzer-setup__bar.hidden { display: none; }
+.analyzer-setup__bar > span {
+  display: block;
+  height: 100%;
+  width: 0;
+  border-radius: 999px;
+  background: var(--primary-strong);
+  transition: width 0.2s linear;
+}
+.analyzer-setup__retry {
+  margin-top: 8px;
+  padding: 4px 10px;
+  font-size: 11.5px;
+  border-radius: var(--radius-md);
+}
+.analyzer-setup__retry.hidden { display: none; }
+
+/* ---------- Dashboard tiles ----------
+   dashboard-simple.tsx: rounded-xl bg-card p-5 shadow-sm with no visible border,
+   transition-all hover:-translate-y-0.5 hover:shadow-md, and a serif title.
+   The site sets its icon bare and inline with that title; here it is a chip
+   stacked above it, because the tile is a square.
+
+   The site's card also carries a muted description and a CTA row; here the tiles
+   are pure launchers sitting two-across in a 340px window, so they keep only the
+   chip and the title and go square. Centring the pair is what makes the square
+   read as deliberate — left-aligned content in a square leaves dead space under
+   a one-line title. */
+
+.tiles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.tiles.hidden { display: none; }
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  aspect-ratio: 1;
+  text-align: center;
+  font-family: inherit;
+  color: var(--text);
+  background: var(--card);
+  border: 1px solid transparent;  /* no outline, as on the dashboard: tone separates it */
+  border-radius: var(--radius-xl);
+  /* 12px rather than the site's p-5: at 149px across, "Local Player" on one
+     line needs the width. It still wraps cleanly if the serif falls back to
+     Georgia, which is wider than Literata. */
+  padding: 12px;
+  cursor: pointer;
+  box-shadow: var(--shadow-sm);
+  transition: transform .15s, box-shadow .15s;
+}
+.tile:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
+}
+
+.tile__icon {
+  display: grid;
+  place-items: center;
+  width: 44px;      /* h-11 w-11 */
+  height: 44px;
+  flex-shrink: 0;
+  border-radius: var(--radius-xl);
+  background: color-mix(in srgb, var(--muted-bg) 74%, transparent);
+  color: var(--text);
+}
+.tile__title {
+  display: block;
+  font-family: var(--serif);
+  font-size: 16.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+/* ---------- Signed-out first screen ----------
+   Just the two entry points, centered, filling the space the tiles and account
+   chrome would otherwise sit in — both of those stay hidden until one is
+   picked (showState() in popup.js). Stacked rather than side-by-side: "Create
+   Account" reads as the forward path and sits above "Sign In". */
+
+.auth-choice {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  gap: 12px;
+  min-height: 200px;
+  max-width: 260px;
+  margin: 0 auto;
+}
+.auth-choice.hidden { display: none; }
+.auth-choice__btn {
+  height: 44px;
+  padding: 0 16px;
+  color: var(--text);
+  background: var(--card);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-md);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: var(--shadow-sm);
+  transition: border-color .15s, box-shadow .15s, transform .15s, background .15s;
+}
+.auth-choice__btn:hover {
+  border-color: color-mix(in srgb, var(--primary) 40%, transparent);
+  box-shadow: var(--shadow-md);
+  transform: translateY(-1px);
+}
+.auth-choice__btn--primary {
+  color: var(--primary-text);
+  background: var(--primary);
+  border-color: transparent;
+}
+.auth-choice__btn--primary:hover { background: var(--primary-strong); }
+.auth-choice__or {
+  align-self: center;
+  color: var(--faint);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* ---------- Sign-in / create-account panels ----------
+   The login page's feature card, shrunk: icon chip, serif title, muted body. */
+
+.panel {
+  background: var(--card);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-xl);
+  padding: 14px;
+  margin-top: 12px;
+  box-shadow: var(--shadow-sm);
+}
+.panel.hidden { display: none; }
+.panel__head { display: flex; gap: 11px; margin-bottom: 12px; }
+.panel__icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  border-radius: var(--radius-xl);
+  background: var(--primary-soft);
+  color: var(--primary-strong);
+}
+.panel__text { min-width: 0; }
+.panel__title { font-size: 15px; font-weight: 600; }
+.panel__body {
+  margin: 3px 0 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+/* ---------- Account row ---------- */
+
+.account {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  background: var(--card);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius);
+}
+.account__avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: var(--muted-bg);
+}
+.account__avatar--initial {
+  display: grid;
+  place-items: center;
+  color: var(--primary-strong);
+  background: var(--primary-soft);
+  font-size: 14px;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+.account__text { min-width: 0; flex: 1; } /* let the ellipsis below apply */
+.account__name,
+.account__email {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.account__name { font-size: 13px; font-weight: 600; }
+.account__email { font-size: 11.5px; color: var(--muted); }
+/* Same shape as the site's small status pills: primary at 10%, primary text. */
+.account__badge {
+  flex-shrink: 0;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--primary-soft);
+  color: var(--primary-strong);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.saved-mines {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  margin-top: 10px;
+  padding: 8px 10px;
+  color: var(--text);
+  background: var(--card);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-md);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: var(--shadow-sm);
+  transition: border-color .15s, box-shadow .15s;
+}
+.saved-mines:hover {
+  border-color: color-mix(in srgb, var(--primary) 40%, transparent);
+  box-shadow: var(--shadow-md);
+}
+.saved-mines__icon {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  color: var(--text);
+  background: color-mix(in srgb, var(--muted-bg) 74%, transparent);
+  border-radius: var(--radius-md);
+}
+.saved-mines__text { min-width: 0; flex: 1; }
+.saved-mines__text strong,
+.saved-mines__text span { display: block; }
+.saved-mines__text strong { font-size: 12.5px; }
+.saved-mines__text span { margin-top: 1px; color: var(--muted); font-size: 11px; }
+.saved-mines__count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  color: #fff;
+  background: var(--ui-button-primary);
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+}
+.saved-mines__count.hidden { display: none; }
+.saved-mines__chevron { flex-shrink: 0; color: var(--faint); }
+
+.settings-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  height: 40px;
+  margin: 0;
+  color: var(--text);
+  background: var(--card);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: var(--shadow-sm);
+}
+.settings-btn:hover {
+  border-color: color-mix(in srgb, var(--primary) 40%, transparent);
+  box-shadow: var(--shadow-md);
+}
+.signout-btn { color: var(--text); }
+
+/* ---------- Settings view ----------
+   Not a dialog floating over the popup. Opening Settings swaps the popup's own
+   surface for this view, so it is the same window showing different content
+   rather than a smaller, differently-sized card stacked on top behind a scrim —
+   which is what made it read as an unrelated thing. It fills the shell exactly,
+   and .settings-head is deliberately .appbar's chrome (same padding, colour and
+   hairline) so entering and leaving reads as a page change in one window.
+
+   Fixed rather than in flow for two reasons: body carries `overflow: hidden`,
+   which propagates to the viewport and kills document scrolling, so the scroll
+   has to live on .settings-body; and staying out of flow keeps the window from
+   resizing when settings opens. */
+
+.settings-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  /* The same painted glass as the shell, so the swap does not change material. */
+  background-color: var(--popup-bg);
+  background-image: linear-gradient(180deg, var(--popup-sheen), transparent 42%);
+  /* The shell's own rounded bottom. body does not establish a containing block
+     for fixed children, so this panel is not clipped to those corners and has
+     to repeat the radius itself. */
+  border-radius: 0 0 16px 16px;
+  overflow: hidden;
+}
+.settings-modal.hidden { display: none; }
+
+/* Keeps the view underneath out of the tab order and the accessibility tree
+   while settings is up. Hidden by visibility rather than display so the
+   document keeps its height and the popup does not resize as settings opens. */
+body.-settings > .appbar,
+body.-settings > .body { visibility: hidden; }
+
+.settings-dialog {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;   /* let .settings-body scroll rather than overflow the shell */
+}
+.settings-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 16px;                       /* .appbar */
+  background-color: var(--sidebar);         /* .appbar */
+  background-image: var(--popup-glow-wash); /* .appbar */
+  border-bottom: 1px solid var(--border);
+}
+.settings-title { font-size: 17px; font-weight: 600; }
+.settings-subtitle,
+.settings-copy {
+  margin: 3px 0 0;
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+.icon-btn {
+  margin-left: auto;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  font: inherit;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+.icon-btn:hover { color: var(--text); background: var(--muted-bg); border-color: var(--border-soft); }
+.settings-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px;
+}
+.settings-section + .settings-section { margin-top: 12px; }
+.settings-section {
+  padding: 12px;
+  background: color-mix(in srgb, var(--muted-bg) 70%, transparent);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius);
+}
+.settings-section h3 {
+  font-family: var(--sans);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin: 0 0 9px;
+}
+.setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 34px;
+  padding: 7px 0;
+  color: var(--text);
+  font-size: 12.5px;
+}
+.setting-row + .setting-row { border-top: 1px solid var(--border-soft); }
+/* A row that qualifies the toggle above it: indented, hairline-free, and
+   dimmed while that toggle is off. */
+.setting-row--sub {
+  border-top: 0 !important;
+  padding-left: 14px;
+  padding-top: 0;
+  font-size: 12px;
+}
+.setting-row--sub.-off { opacity: 0.5; }
+/* A row whose label carries a second, quieter line under it. */
+.setting-row--stacked { align-items: flex-start; }
+.setting-label { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.setting-hint { color: var(--muted); font-size: 11px; line-height: 1.35; }
+.setting-row > span,
+.setting-row > label { min-width: 0; }
+.setting-row select,
+.setting-row input:not([type="checkbox"]) {
+  min-width: 116px;
+}
+select {
+  min-height: 30px;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 4px 8px;
+  font: inherit;
+  font-size: 12px;
+}
+/* The UI-language picker: a flag + name control shaped like the <select>s it
+   shares the settings list with, because a native <select> cannot carry the
+   flag SVGs the rest of the extension identifies a language by. The menu is
+   the header picker's `.lang-menu`, reused as-is — the two are the same
+   control answering two different questions (learning vs. reading), and they
+   should not look like two different widgets. */
+.ui-lang { position: relative; flex-shrink: 0; }
+.ui-lang__btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 116px;
+  min-height: 30px;
+  padding: 4px 8px;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+.ui-lang__btn:hover { border-color: color-mix(in srgb, var(--primary) 45%, transparent); }
+.ui-lang__btn:focus-visible {
+  outline: 2px solid var(--primary-strong);
+  outline-offset: 2px;
+}
+/* Opens upward: this is the last section in a scrolling dialog, so a menu
+   hanging below its trigger would open into the bottom edge. */
+.ui-lang__menu {
+  top: auto;
+  bottom: calc(100% + 6px);
+  right: 0;
+  width: 176px;
+}
+
+/* A read-only numeric value with its own up/down arrows — the shape of a
+   number input's spinner, without the text field. Deliberately not an
+   <input type="number">: the value moves in fixed notches, and a typed one
+   would have to be silently corrected. The container is the spinbutton and
+   takes the focus ring; the buttons are tabindex="-1" so keyboard users step
+   with ↑/↓ instead of tabbing through two controls per row. */
+.stepper {
+  display: flex;
+  align-items: stretch;
+  flex-shrink: 0;
+  height: 30px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+.stepper:focus-visible {
+  outline: 2px solid var(--primary-strong);
+  outline-offset: 2px;
+}
+.stepper__value {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 42px;
+  padding: 0 8px;
+  color: var(--text);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.stepper__arrows {
+  display: flex;
+  flex-direction: column;
+  border-left: 1px solid var(--border);
+}
+.stepper__btn {
+  flex: 1;
+  width: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 8px;
+  line-height: 1;
+  cursor: pointer;
+}
+.stepper__btn + .stepper__btn { border-top: 1px solid var(--border-soft); }
+.stepper__btn:hover:not(:disabled) { background: var(--muted-bg); color: var(--text); }
+.stepper__btn:disabled { opacity: 0.35; cursor: default; }
+
+.switch-input {
+  width: 38px;
+  height: 22px;
+  flex-shrink: 0;
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  cursor: pointer;
+  transition: background .15s, border-color .15s;
+}
+.switch-input::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--muted);
+  transition: transform .15s, background .15s;
+}
+.switch-input:checked {
+  background: var(--primary);
+  border-color: var(--primary);
+}
+.switch-input:checked::after {
+  transform: translateX(16px);
+  background: var(--primary-text);
+}
+
+/* ---------- Footer ---------- */
+
+.footer {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+/* ---------- Username + password sign-in ----------
+   Account creation is website-only, so there is a link out rather than a
+   second form here. */
+
+.local-auth { display: flex; flex-direction: column; }
+
+.local-auth__label {
+  margin-bottom: 5px;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+/* Matches components/ui/input.tsx: h-10 rounded-md border border-input. */
+.local-auth__input {
+  height: 34px;
+  margin-bottom: 10px;
+  padding: 0 10px;
+  color: var(--text);
+  background: var(--muted-bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  font: inherit;
+  font-size: 13px;
+}
+.local-auth__input:focus-visible {
+  outline: 2px solid var(--primary-strong);
+  outline-offset: 2px;
+}
+
+.local-auth__submit {
+  height: 36px;
+  color: var(--primary-text);
+  background: var(--primary);
+  border: 0;
+  border-radius: var(--radius-md);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background .15s;
+}
+.local-auth__submit:hover { background: var(--primary-strong); }
+.local-auth__submit:disabled { opacity: .6; cursor: default; }
+
+.local-auth__hint {
+  margin: 9px 0 0;
+  font-size: 11.5px;
+  text-align: center;
+  color: var(--muted);
+}
+.local-auth__hint a { color: var(--primary-strong); }
+/* The language-picker's helper text: left-aligned like the labels above it,
+   sitting inside the form rather than as the panel-closing hint below it. */
+.local-auth__hint--left {
+  margin: -4px 0 10px;
+  text-align: left;
+}
+
+/* The new-account language picker: same shape as .local-auth__input so it
+   reads as one more field in the form, with a flag + name instead of typed
+   text. Its own class rather than .ui-lang because that one opens its menu
+   upward for the settings dialog's last row — this field is the form's first,
+   and needs the opposite. */
+.signup-lang { position: relative; margin-bottom: 4px; }
+.signup-lang__btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 34px;
+  padding: 0 10px;
+  color: var(--text);
+  background: var(--muted-bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+.signup-lang__btn:hover { border-color: color-mix(in srgb, var(--primary) 45%, transparent); }
+.signup-lang__btn:focus-visible {
+  outline: 2px solid var(--primary-strong);
+  outline-offset: 2px;
+}
+.signup-lang__menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  z-index: 20;
+  max-height: 220px;
+  overflow-y: auto;
+  padding: 5px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-lg);
+}
+.signup-lang__menu.hidden { display: none; }
+
+/* ---------- Focus ----------
+   One treatment for every control, matching the site's
+   `focus-visible:ring-2 ring-ring ring-offset-2 ring-offset-background`. */
+
+button:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--primary-strong);
+  outline-offset: 2px;
+}
+
+/* ---------- Status line ---------- */
+
+.status {
+  margin-top: 10px;
+  font-size: 11.5px;
+  color: var(--muted);
+  min-height: 15px;
+  text-align: center;
+}
+.status.error { color: var(--danger); }
+
+/* ---------- Dictionaries ----------
+   Rows follow the Settings dialog's grouped-row shape (header.tsx): a muted
+   inset block, label stack on the left, control on the right. */
+
+.dicts { display: flex; flex-direction: column; gap: 8px; }
+
+.dictrow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 10px;
+  background: var(--muted-bg);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius);
+}
+/* Drag handle and rank. The number IS user_dictionaries.priority — 1 is the
+   dictionary a word pop-up opens on — so it is shown rather than left implicit
+   in the row order. Only rows on the account carry one. */
+.dictrow.-dragging { opacity: 0.5; }
+.dictrow__grip {
+  display: flex; align-items: center; gap: 4px; flex-shrink: 0;
+  cursor: grab; color: color-mix(in srgb, var(--muted) 80%, transparent);
+}
+.dictrow__grip:active { cursor: grabbing; }
+.dictrow__grip svg { display: block; }
+.dictrow__rank { font-size: 11px; font-variant-numeric: tabular-nums; width: 8px; }
+.dictrow__text { min-width: 0; flex: 1; }
+/* A <button> so the name is the rename control, sized and typed exactly as the
+   label it used to be — a button inherits neither font nor colour from the UA
+   sheet, so both are restated. */
+.dictrow__title {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  color: inherit;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: color 0.15s ease;
+}
+.dictrow__title:hover { color: color-mix(in srgb, var(--text) 70%, transparent); }
+/* The rename field, sized and typed as the name it replaces so the row does not
+   jump when it opens. */
+.dictrow__rename {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  background: transparent;
+  outline: none;
+  color: var(--text);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.dictrow__rename::placeholder { color: var(--muted); }
+.dictrow__meta { margin-top: 2px; font-size: 11px; color: var(--muted); }
+.dictbtn {
+  flex-shrink: 0;
+  padding: 5px 11px;
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--primary-text);
+  background: var(--primary);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+.dictbtn:hover:not(:disabled) { background: var(--primary-strong); }
+.dictbtn:disabled { opacity: 0.55; cursor: default; }
+.dictbtn.-ghost {
+  color: var(--muted);
+  background: transparent;
+  border-color: var(--border);
+}
+.dictbtn.-ghost:hover:not(:disabled) {
+  color: var(--danger);
+  background: transparent;
+  border-color: color-mix(in srgb, var(--danger) 45%, transparent);
+}
+
+/* Installed marker — the same quiet pill as the account row's "Synced". */
+.dictrow__badge {
+  flex-shrink: 0;
+  padding: 3px 8px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--primary-strong);
+  background: var(--primary-soft);
+  border-radius: 999px;
+}
+
+/* Download progress. Rendered in place of the meta line so the row keeps its
+   height and the panel does not jump while a 75 MB import runs. */
+.dictrow__bar {
+  margin-top: 5px;
+  height: 3px;
+  border-radius: 999px;
+  background: var(--border);
+  overflow: hidden;
+}
+.dictrow__bar > span {
+  display: block;
+  height: 100%;
+  width: 0;
+  border-radius: 999px;
+  background: var(--primary-strong);
+  transition: width 0.2s linear;
+}
+
+.dicts__empty { font-size: 11.5px; color: var(--muted); }
+.dicts__status { margin-top: 8px; font-size: 11px; color: var(--muted); }
+.dicts__status.error { color: var(--danger); }
+
+/* "Install recommended dictionaries?" — the same notice shape as the analyzer
+   download banner above the tiles (.analyzer-setup), because it is the same
+   kind of message: something this language needs is not on the device yet. It
+   carries actions rather than a progress bar, so the two buttons take the
+   dictionary list's own primary/ghost pair. */
+.dict-recommend {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+  padding: 10px 11px;
+  color: var(--text);
+  background: var(--primary-soft);
+  border: 1px solid color-mix(in srgb, var(--primary) 40%, transparent);
+  border-radius: var(--radius-md);
+  font-size: 12px;
+  line-height: 1.4;
+}
+.dict-recommend.hidden { display: none; }
+.dict-recommend__text { flex: 1; min-width: 0; }
+.dict-recommend__text strong { display: block; font-size: 12.5px; }
+.dict-recommend__text span { display: block; margin-top: 1px; color: var(--muted); }
+.dict-recommend__text span:empty { display: none; }
+.dict-recommend__actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.dict-recommend__install,
+.dict-recommend__later {
+  padding: 5px 11px;
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+.dict-recommend__install {
+  color: var(--primary-text);
+  background: var(--primary);
+  border: 1px solid transparent;
+}
+.dict-recommend__install:hover:not(:disabled) { background: var(--primary-strong); }
+.dict-recommend__install:disabled { opacity: 0.55; cursor: default; }
+.dict-recommend__later {
+  color: var(--muted);
+  background: transparent;
+  border: 1px solid var(--border);
+}
+.dict-recommend__later:hover:not(:disabled) { color: var(--text); }
+.dict-recommend__later:disabled { opacity: 0.55; cursor: default; }
+/* The toolbar action doubles as Chrome's one-click tab-capture grant. Keep the
+   ordinary popup hidden until background.js tells us whether this invocation
+   was only acknowledging that grant; that path closes immediately instead of
+   flashing the settings surface first. */
+html.permission-probe body { visibility: hidden; }

@@ -1,0 +1,131 @@
+/* The region picker.
+ *
+ * It sits over a frozen screenshot, so it has no palette of its own to speak
+ * of — anything tinted would be read as part of the thing being captured. Plain
+ * white lines, a neutral scrim, and one small dark plate for the readout.
+ */
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #000;
+  cursor: crosshair;
+  user-select: none;
+  font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+}
+
+/* The frozen frame, drawn at exactly the display's CSS size. Every coordinate
+   the overlay reports is relative to this, which is what makes the scale
+   conversion in capture.js a single multiply. */
+.shot {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  -webkit-user-drag: none;
+}
+
+.shot--clear {
+  /* Revealed through the selection rectangle by clip-path, set in overlay.js. */
+  z-index: 2;
+}
+
+.scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+}
+
+/* Crosshairs across the whole display, as Greenshot draws them: the point is
+   to line an edge up with something far away from the pointer. */
+.crosshair {
+  position: absolute;
+  z-index: 3;
+  background: rgba(255, 255, 255, 0.55);
+  pointer-events: none;
+}
+
+.crosshair--h { left: 0; right: 0; height: 1px; }
+.crosshair--v { top: 0; bottom: 0; width: 1px; }
+
+.marquee {
+  position: absolute;
+  z-index: 4;
+  border: 1px solid #fff;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.55);
+  pointer-events: none;
+}
+
+.marquee[hidden], .readout[hidden], .loupe[hidden] { display: none; }
+
+.readout {
+  position: absolute;
+  z-index: 5;
+  padding: 3px 7px;
+  border-radius: 6px;
+  background: rgba(20, 18, 16, 0.92);
+  color: hsl(39, 20%, 85%);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.loupe {
+  position: absolute;
+  z-index: 6;
+  width: 108px;
+  height: 108px;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+  pointer-events: none;
+}
+
+.loupe__img {
+  position: absolute;
+  inset: 0;
+  /* Nearest-neighbour: this is a pixel inspector, and a smoothed magnifier
+     shows a blur where the question is which pixel the edge is on. */
+  image-rendering: pixelated;
+  background-repeat: no-repeat;
+}
+
+.loupe__cross {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(rgba(255, 255, 255, 0.7), rgba(255, 255, 255, 0.7)) no-repeat center / 100% 1px,
+    linear-gradient(rgba(255, 255, 255, 0.7), rgba(255, 255, 255, 0.7)) no-repeat center / 1px 100%;
+}
+
+.hint {
+  position: absolute;
+  z-index: 7;
+  left: 50%;
+  bottom: 40px;
+  transform: translateX(-50%);
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: rgba(20, 18, 16, 0.92);
+  color: hsl(39, 20%, 85%);
+  font-size: 12px;
+  white-space: nowrap;
+  pointer-events: none;
+  transition: opacity 120ms ease;
+}
+
+.hint strong { color: #fff; font-weight: 600; }
+
+/* Out of the way the moment a drag starts — it is instructions for something
+   the user has now started doing. */
+.hint[data-dragging='true'] { opacity: 0; }

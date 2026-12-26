@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Kazura" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="android:windowBackground">@color/mono_background</item>
+        <item name="colorPrimary">@color/mono_foreground</item>
+        <item name="colorOnPrimary">@color/mono_background</item>
+        <item name="colorSurface">@color/mono_sidebar</item>
+        <item name="colorOnSurface">@color/mono_foreground</item>
+        <item name="colorSecondaryContainer">@color/mono_border</item>
+        <item name="colorOnSecondaryContainer">@color/mono_strong</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+</resources>

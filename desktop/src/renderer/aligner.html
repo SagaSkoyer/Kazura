@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <!-- `font-src` is here for one reason: the UI faces are loaded from the
+         extension's own copy (see the <link> below), and without the directive
+         they fall back to `default-src 'none'` and are silently blocked —
+         leaving the headings in Georgia and the body in Segoe UI, which is
+         exactly the "reads as a different product" this window was fixing. -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self' data:; font-src 'self';"
+    />
+    <title>Align Subtitles</title>
+    <!-- Inter + Literata, self-hosted — the extension's CHROME type, loaded
+         from the copy electron-builder already ships as an extraResource
+         (`../extension` in desktop/package.json), so nothing is duplicated into
+         desktop/ and the two stay one file. `../../../extension` resolves to
+         the sibling folder in development and to resources/extension when
+         packaged, which is the same relative hop in both. -->
+    <link rel="stylesheet" href="../../../extension/fonts/ui.css" />
+    <link rel="stylesheet" href="ui-tokens.css" />
+    <link rel="stylesheet" href="tokens.css" />
+    <!-- The site's Monochrome inks, over the shared block. This window is a
+         page of app chrome, so it wears the scheme the site paints with — see
+         the header of site-schemes.css. -->
+    <link rel="stylesheet" href="site-schemes.css" />
+    <link rel="stylesheet" href="aligner.css" />
+  </head>
+  <body>
+    <!-- The Align Subtitles window. A folder of videos and a folder of
+         subtitles go in; each video leaves with its own subtitle identified by
+         speech, retimed against that video's audio and muxed back in.
+
+         Unlike the corner controls, this is a whole view of the app's own
+         rather than a strip over the site — see the header of
+         src/main/aligner.js for why a filesystem tool does not belong behind a
+         remote origin. It is therefore built from the same pieces as the web
+         app and the local player's splash: the sidebar's brand block as an app
+         bar, a serif page heading, and the Settings page's grouped rows
+         (client/src/components/desktop-app.tsx). -->
+
+    <!-- The sidebar's brand block, worn as a bar — the same thing the player's
+         splash does (`.appbar` in extension/player.css): the bare cream mark,
+         no tile, beside the serif wordmark, on the sidebar ground a step below
+         the page. -->
+    <header class="appbar">
+      <img class="brandmark" src="../../../extension/icons/logo-cream.png" alt="" />
+      <span class="appbar__name">Kazura</span>
+    </header>
+
+    <main class="page">
+      <header class="head">
+        <h1>Align Subtitles</h1>
+        <p class="lede">
+          Point at a folder of videos and a folder of subtitles. Each video is
+          listened to, matched to its own subtitle file, retimed against its
+          audio and written out with the retimed tracks muxed in.
+        </p>
+      </header>
+
+      <!-- The one-time toolchain install. The popup's analyzer-download notice
+           in another window (`.analyzer-setup`, extension/popup.css): the same
+           kind of message, that something this needs is not on the device yet.
+           Hidden unless something is missing; when it is, it starts by itself
+           as the window opens, because there is nothing useful to press until
+           it has finished. -->
+      <section class="notice" id="install" hidden>
+        <div class="notice__text">
+          <strong id="install-title">One-time required dependency install (this may take a while)…</strong>
+          <span id="install-note">Preparing…</span>
+        </div>
+        <div class="bar" id="install-bar" role="progressbar" aria-labelledby="install-title">
+          <div class="bar__fill" id="install-fill"></div>
+        </div>
+        <button class="btn btn--sm" id="install-retry" type="button" hidden>Try again</button>
+      </section>
+
+      <section class="group" id="form">
+        <h2>Folders</h2>
+        <div class="rows">
+          <div class="row field">
+            <span class="field__label">Videos</span>
+            <span class="field__control">
+              <button class="btn btn--sm" id="pick-video" type="button">Choose folder…</button>
+              <span class="field__path" id="path-video">No folder chosen</span>
+            </span>
+          </div>
+
+          <div class="row">
+            <label class="row__label" for="subs-same">
+              <span>Subtitles are in the same folder as the videos</span>
+            </label>
+            <input class="switch-input" type="checkbox" id="subs-same" checked />
+          </div>
+
+          <div class="row field" id="subs-row" hidden>
+            <span class="field__label">Subtitles</span>
+            <span class="field__control">
+              <button class="btn btn--sm" id="pick-subs" type="button">Choose folder…</button>
+              <span class="field__path" id="path-subs">No folder chosen</span>
+            </span>
+          </div>
+
+          <div class="row field">
+            <span class="field__label">Output</span>
+            <span class="field__control">
+              <button class="btn btn--sm" id="pick-out" type="button">Choose folder…</button>
+              <span class="field__path" id="path-out">No folder chosen</span>
+            </span>
+          </div>
+        </div>
+        <p class="hint">
+          Finished videos go straight into the output folder. Condensed audio and
+          loose subtitle copies, if you turn them on, go into an
+          <code>other</code> folder beside them.
+        </p>
+      </section>
+
+      <section class="group">
+        <h2>Audio</h2>
+        <div class="rows">
+          <div class="row">
+            <label class="row__label" for="sub-lang">
+              <span>Subtitle language</span>
+              <span class="row__hint">
+                Two-letter code. Used to pick the matching audio track and to
+                tag the embedded subtitles.
+              </span>
+            </label>
+            <input class="input input--short" id="sub-lang" type="text" value="ja" maxlength="8" spellcheck="false" />
+          </div>
+          <div class="row row--stacked">
+            <label class="row__label" for="audio-track">
+              <span>Audio track</span>
+              <span class="row__hint">
+                Read from the first video and applied to every video by
+                position. Many releases put the English dub first and mark it
+                default, so check this before a long run — aligning against the
+                wrong language gives wildly wrong timings.
+              </span>
+            </label>
+            <select class="input input--wide" id="audio-track">
+              <option value="">Auto — the track tagged with the subtitle language</option>
+            </select>
+          </div>
+        </div>
+      </section>
+
+      <section class="group">
+        <h2>Retiming methods</h2>
+        <div class="rows">
+          <div class="row row--head">
+            <span class="row__label"><span>Method</span></span>
+            <span class="engines__heads">
+              <span>Include</span>
+              <span>Default track</span>
+            </span>
+          </div>
+          <div class="row">
+            <label class="row__label" for="on-ALASS">
+              <span>Alass</span>
+              <span class="row__hint">voice-activity alignment</span>
+            </label>
+            <span class="engines__cells">
+              <input type="checkbox" class="switch-input engine-on" id="on-ALASS" data-engine="ALASS" aria-label="Include Alass" checked />
+              <input type="radio" name="default-engine" class="radio-input engine-default" id="def-ALASS" data-engine="ALASS" aria-label="Alass is the default track" />
+            </span>
+          </div>
+          <div class="row">
+            <label class="row__label" for="on-FFSUBSYNC">
+              <span>ffsubsync</span>
+              <span class="row__hint">audio-based sync</span>
+            </label>
+            <span class="engines__cells">
+              <input type="checkbox" class="switch-input engine-on" id="on-FFSUBSYNC" data-engine="FFSUBSYNC" aria-label="Include ffsubsync" checked />
+              <input type="radio" name="default-engine" class="radio-input engine-default" id="def-FFSUBSYNC" data-engine="FFSUBSYNC" aria-label="ffsubsync is the default track" checked />
+            </span>
+          </div>
+          <div class="row">
+            <label class="row__label" for="on-AUTOSUBSYNC">
+              <span>autosubsync</span>
+              <span class="row__hint">speech-detection sync</span>
+            </label>
+            <span class="engines__cells">
+              <input type="checkbox" class="switch-input engine-on" id="on-AUTOSUBSYNC" data-engine="AUTOSUBSYNC" aria-label="Include autosubsync" checked />
+              <input type="radio" name="default-engine" class="radio-input engine-default" id="def-AUTOSUBSYNC" data-engine="AUTOSUBSYNC" aria-label="autosubsync is the default track" />
+            </span>
+          </div>
+        </div>
+        <p class="hint">
+          Every method you enable becomes its own subtitle track in the output
+          video, so you can switch between them while watching and keep the one
+          that fits. Your original file is always embedded too, as
+          <strong>Untimed-Original</strong>.
+        </p>
+      </section>
+
+      <section class="group">
+        <h2>Extras</h2>
+        <div class="rows">
+          <div class="row">
+            <label class="row__label" for="save-subs">
+              <span>Also write a loose <code>.srt</code> per method</span>
+              <span class="row__hint">The tracks are embedded either way.</span>
+            </label>
+            <input class="switch-input" type="checkbox" id="save-subs" />
+          </div>
+          <div class="row">
+            <label class="row__label" for="condensed">
+              <span>Condensed audio</span>
+              <span class="row__hint">
+                A speech-only <code>.mp3</code> per video, cut from the default
+                retimed track. Slow — it re-cuts and re-encodes the whole
+                episode.
+              </span>
+            </label>
+            <input class="switch-input" type="checkbox" id="condensed" />
+          </div>
+          <div class="row row--sub" id="padding-row" hidden>
+            <label class="row__label" for="padding">
+              <span>Padding</span>
+              <span class="row__hint">Seconds kept either side of each cue.</span>
+            </label>
+            <input class="input input--short" id="padding" type="number" value="0.5" min="0" max="10" step="0.1" />
+          </div>
+        </div>
+      </section>
+
+      <div class="actions">
+        <button class="btn btn--primary" id="run" type="button" disabled>Align subtitles</button>
+        <button class="btn" id="cancel" type="button" hidden>Cancel</button>
+        <button class="btn" id="open-out" type="button" hidden>Open output folder</button>
+        <span class="actions__status" id="status"></span>
+      </div>
+
+      <section class="group" id="results-panel" hidden>
+        <h2>Results</h2>
+        <div class="bar bar--run" id="run-bar"><div class="bar__fill" id="run-fill"></div></div>
+        <div class="rows rows--table">
+          <table class="results">
+            <thead>
+              <tr>
+                <th scope="col">Video</th>
+                <th scope="col">Matched subtitle</th>
+                <th scope="col" class="num">Match</th>
+                <th scope="col">Status</th>
+              </tr>
+            </thead>
+            <tbody id="results"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="group">
+        <details id="log-wrap">
+          <summary>Log</summary>
+          <pre class="log" id="log"></pre>
+        </details>
+      </section>
+    </main>
+    <script src="aligner.js"></script>
+  </body>
+</html>

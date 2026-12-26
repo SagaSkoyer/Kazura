@@ -1,0 +1,416 @@
+/* Kazura — mined-cards window.
+ *
+ * This page IS the window — there is no card floating on a scrim inside it.
+ * The OS supplies the frame (title bar, close button), so the content just
+ * fills it edge to edge. The token block below is the same one popup.css and
+ * player.css open with, mapping every value back to a specific place in the
+ * web app:
+ *
+ *   palette  -> `.color-scheme-dark` in client/src/index.css
+ *   geometry -> shadcn radii (--radius 0.625rem), components/ui/*
+ *   type     -> Inter for UI, Literata for headings (tailwind.config.ts)
+ *   head     -> the Settings dialog's head (components/layout/header.tsx)
+ *   rows     -> the saved-sentences table rows (pages/saved-sentences.tsx)
+ *   lang     -> the toolbar popup's flag dropdown (popup.css .lang-control)
+ *
+ * Keep it in sync with the identical blocks at the top of popup.css and
+ * player.css — all three move together. */
+
+:root {
+  color-scheme: dark;
+
+  /* ---- Palette: aliases of ui-tokens.css (docs/design-system.md) ---- */
+  --bg: var(--ui-bg-primary);
+  --card: var(--ui-surface);
+  --muted-bg: var(--ui-surface-hover);
+  --border: var(--ui-border);
+  --border-soft: var(--ui-border);
+  --text: var(--ui-text-primary);
+  --muted: var(--ui-text-secondary);
+  --faint: var(--ui-text-muted);
+  --primary: var(--ui-button-primary);
+  --primary-strong: var(--ui-button-primary-hover);
+  --primary-text: var(--ui-button-primary-text);
+  --primary-soft: var(--ui-surface-hover);
+  --danger: var(--ui-text-primary);
+  --warning: var(--ui-text-secondary);
+  --sheen: transparent;
+  --rim: transparent;
+  --glow: transparent;
+  --glow-wash: radial-gradient(70% 100% at 30% 0, var(--glow), transparent 70%);
+
+  /* The brand tile gradient, copied from header.tsx / login.tsx. */
+
+  /* ---- Geometry: Tailwind radii against --radius: 0.625rem ---- */
+  --radius-md: var(--ui-radius-sm);
+  --radius: var(--ui-radius-md);
+  --radius-xl: var(--ui-radius-lg);
+
+  --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.42), 0 4px 6px -4px rgba(0, 0, 0, 0.42);
+
+  /* ---- Type: tailwind.config.ts fontFamily.sans / .serif ---- */
+  --sans: var(--ui-font-ui);
+  --serif: var(--ui-font-head);
+}
+
+* { box-sizing: border-box; }
+
+html, body { height: 100%; }
+
+body {
+  margin: 0;
+  background: var(--ui-bg-primary);
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 14px;
+}
+
+/* The window's own frame is the only chrome this page gets — no card, no
+   scrim, no border, no shadow. The content just fills the window. */
+.page {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  background: var(--bg);
+}
+
+/* ---- head ---- */
+
+.modal__head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border-soft);
+  background-image: var(--glow-wash);
+}
+/* The site's sidebar mark, bare — same block as the player's app bar. */
+.brandmark { width: 30px; height: 30px; flex: none; display: block; object-fit: contain; }
+.modal__titles { min-width: 0; margin-right: auto; }
+.modal__title {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 17px;
+  font-weight: 600;
+}
+.modal__sub {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+/* Flag dropdown, same shape as the toolbar popup's (popup.css .lang-control). */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+.lang-control { position: relative; flex: none; }
+.lang-btn {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 30px;
+  padding: 0;
+  color: var(--text);
+  background: var(--muted-bg);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+.lang-btn:hover { border-color: color-mix(in srgb, var(--primary) 45%, transparent); }
+.lang-btn:disabled { opacity: 0.5; cursor: default; }
+.lang-flag {
+  /* Muted, not greyed: the flags keep their own colours — they are national
+     marks rather than UI accent, and the only place colour reaches a
+     monochrome surface — at half saturation and dimmed a step so they read
+     as a quiet mark instead of a bold sticker. Only on the container, not
+     the svg, so the opacity is not applied twice. */
+  filter: saturate(0.5);
+  opacity: 0.8;
+}
+.lang-flag,
+.lang-flag svg {
+  display: block;
+  width: 22px;
+  height: 15px;
+  border-radius: 2px;
+  overflow: hidden;
+}
+.lang-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 20;
+  width: 188px;
+  max-height: 260px;
+  overflow-y: auto;
+  padding: 5px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-lg);
+}
+.lang-menu.hidden { display: none; }
+.lang-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 8px;
+  color: var(--text);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-md);
+  font: inherit;
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+}
+.lang-option:hover { background: var(--muted-bg); }
+.lang-option.-active { color: var(--primary-strong); }
+
+/* ---- Anki bar ---- */
+
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: nowrap;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--border-soft);
+  background: color-mix(in srgb, var(--bg) 55%, transparent);
+}
+.conn { display: flex; align-items: center; gap: 8px; }
+/* Connected and not-connected are a checkmark and an X, not a green and a red
+   dot. The greyscale move already flattened the connected green to grey, leaving
+   a grey-versus-red pair that read as one dot in two arbitrary inks rather than
+   as a signal — so shape carries the state and both glyphs take the bar's own
+   text colour. The same swap is in player.css (.minepanel__icon) and
+   word-popup.css (.smce__anki-state) — three surfaces, one status. */
+.conn__icon {
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  flex: none;
+  color: var(--text);
+}
+.conn__icon svg { display: block; }
+.conn__text { font-size: 12.5px; }
+
+/* The bar's two glyph buttons — recheck and (i). Minimalist: no box, just the
+   glyph — neither action needs the visual weight a bordered button would give
+   it, and the editor's pair (word-popup.css .smce__anki-icon) matches. */
+.icon-glyph-btn {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  color: var(--muted);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+.icon-glyph-btn:hover { color: var(--text); }
+.icon-glyph-btn:disabled { color: var(--faint); cursor: default; }
+.icon-glyph-btn svg { display: block; }
+.icon-glyph-btn.-spin svg { animation: conn-spin 0.8s linear infinite; }
+@keyframes conn-spin { to { transform: rotate(360deg); } }
+
+/* The (i) beside it. Hover (or keyboard focus) opens the setup checklist —
+   deliberately a tooltip and not a panel: the per-failure prose still goes in
+   #conn-help below the bar. Opens downward; the bar is at the top of the
+   window. Same steps as the mining editor's bubble (mine-anki.js). */
+.conn__tip { position: relative; display: inline-flex; }
+.conn__tip-body {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: -8px;
+  z-index: 20;
+  width: 290px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+  box-shadow: var(--shadow-lg);
+  color: var(--text);
+  font-size: 12.5px;
+  line-height: 1.45;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.12s ease;
+}
+.conn__tip:hover .conn__tip-body,
+.conn__tip:focus-within .conn__tip-body { opacity: 1; visibility: visible; }
+.conn__tip-body strong { display: block; margin-bottom: 4px; }
+.conn__tip-body ol { margin: 0; padding-left: 16px; display: grid; gap: 3px; color: var(--muted); }
+.conn__tip-body li { overflow-wrap: anywhere; }
+
+@media (prefers-reduced-motion: reduce) {
+  .icon-glyph-btn.-spin svg { animation: none; }
+}
+
+.deck { display: flex; align-items: center; gap: 8px; }
+.deck label { color: var(--muted); font-size: 12px; }
+
+.help {
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--border-soft);
+  background: var(--ui-surface-hover);
+  color: var(--text);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.help p { margin: 0 0 6px; }
+.help code {
+  display: inline-block;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: var(--muted-bg);
+  font-size: 11.5px;
+  user-select: all;
+}
+
+/* ---- card list ---- */
+
+.modal__body { flex: 1; min-height: 0; overflow: auto; padding: 12px 16px; }
+.cards { display: flex; flex-direction: column; gap: 8px; }
+
+.row {
+  display: grid;
+  grid-template-columns: auto 104px minmax(180px, 1fr) minmax(240px, 2fr) auto;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--bg) 60%, transparent);
+}
+.row.-busy { opacity: 0.6; }
+.row.-done { border-color: color-mix(in srgb, var(--primary) 50%, transparent); }
+.row.-failed { border-color: color-mix(in srgb, var(--danger) 55%, transparent); }
+
+/* Image trimmed down and type bumped up (see row__word/sentence below) so the
+   two columns land at roughly the same line height — no wasted row space. */
+.row__thumb {
+  width: 104px;
+  height: 58px;
+  border-radius: var(--radius-md);
+  background: var(--muted-bg);
+  object-fit: cover;
+  display: block;
+}
+.row__thumb.-empty {
+  display: grid;
+  place-items: center;
+  color: var(--faint);
+  font-size: 11px;
+}
+.row__word { font-size: 16px; font-weight: 600; }
+.row__gloss { margin-top: 2px; color: var(--muted); font-size: 13px; }
+.row__sentence {
+  font-size: 14.5px;
+  line-height: 1.45;
+  /* Subtitle lines can be long; two lines is enough to recognise the card. */
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.row__translation { margin-top: 3px; color: var(--muted); font-size: 13px; }
+.row__err { margin-top: 4px; color: var(--danger); font-size: 11.5px; }
+.row__x {
+  width: 28px;
+  height: 28px;
+  color: var(--muted);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+.row__x:hover { color: var(--danger); background: var(--muted-bg); }
+
+.badge {
+  margin-left: 8px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 10.5px;
+  font-weight: 500;
+  vertical-align: middle;
+}
+.badge.-sent { color: var(--primary-strong); border-color: color-mix(in srgb, var(--primary) 60%, transparent); }
+.badge.-failed { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 60%, transparent); }
+
+.empty {
+  padding: 48px 16px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+/* ---- foot ---- */
+
+.modal__foot {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--border-soft);
+  background: color-mix(in srgb, var(--bg) 55%, transparent);
+}
+.selectall { display: flex; align-items: center; gap: 8px; font-size: 12.5px; }
+.status { margin-left: auto; color: var(--muted); font-size: 12.5px; }
+.status.-error { color: var(--danger); }
+.status.-ok { color: var(--primary-strong); }
+
+/* ---- controls ---- */
+
+select {
+  min-height: 30px;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 4px 8px;
+  font: inherit;
+  font-size: 12.5px;
+}
+select:disabled { opacity: 0.55; }
+input[type="checkbox"] { width: 15px; height: 15px; accent-color: var(--primary-strong); }
+
+.btn {
+  min-height: 30px;
+  padding: 5px 12px;
+  color: var(--text);
+  background: var(--muted-bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.btn.-primary {
+  color: var(--primary-text);
+  background: var(--primary);
+  border-color: var(--primary);
+  font-weight: 600;
+}
+.btn.-primary:hover:not(:disabled) { background: var(--primary-strong); }
+.btn:disabled { opacity: 0.5; cursor: default; }
+
+.hidden { display: none !important; }

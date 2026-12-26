@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self' data:;"
+    />
+    <title>Kazura Desktop</title>
+    <link rel="stylesheet" href="ui-tokens.css" />
+    <link rel="stylesheet" href="tokens.css" />
+    <link rel="stylesheet" href="site-schemes.css" />
+    <link rel="stylesheet" href="controls.css" />
+  </head>
+  <body>
+    <!-- The floating corner. There is no bar: the site fills the window, and
+         this view is a transparent strip across its top — full width, as tall
+         as the icons it holds (controls.js reports the height) — with the
+         icons and the capture notice at its right end. Bare icons, no box
+         behind them.
+         The strip itself is the window's drag handle: a press anywhere on it
+         that is not a button moves the window, the way a title bar would.
+         Everything else the companion adds — Watch Video, Parse Text, Word
+         Lookup, the app's settings — the site draws itself. -->
+    <div class="chrome" id="chrome">
+      <div class="row" id="row">
+        <!-- What a capture reports: a slim pill left of the icons that pops
+             in and fades by itself. Hidden until there is something to say,
+             and narrowed to the room the icons leave (fitNotice). Nothing to
+             press — it is a receipt, not a dialog. -->
+        <div class="notice" id="notice" hidden>
+          <span class="notice__dot" aria-hidden="true"></span>
+          <span class="notice__text" id="notice-text"></span>
+        </div>
+        <button class="icon" id="pin" type="button" title="Keep on top" aria-pressed="true">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M9 3h6l-1 6 3 3v2H7v-2l3-3-1-6zM12 14v7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" />
+          </svg>
+        </button>
+        <button class="icon" id="minimize" type="button" title="Minimize">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M5 12h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+          </svg>
+        </button>
+        <button class="icon" id="close" type="button" title="Quit Kazura Desktop">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+          </svg>
+        </button>
+      </div>
+
+    </div>
+  </body>
+  <script src="controls.js"></script>
+</html>
