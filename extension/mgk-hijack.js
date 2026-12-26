@@ -36,12 +36,6 @@
     new URLSearchParams(location.hash.slice(1)).has('audiodl')
   if (!_mgkIsWorkerWindow) return
 
-  // Deliberately `console.warn`, and deliberately unconditional: if a capture
-  // window misbehaves, the first question is always whether this script ran at
-  // all. Its absence otherwise presents as a video that is neither muted nor
-  // sped up, which reads like a capture-loop bug rather than an injection one.
-  console.warn('[Migaku] Audio capture wiretap active in this window.')
-
 // MIGAKU: these scripts run inside the user's own YouTube page, so their
 // running commentary is off unless it is asked for. Warnings and errors are
 // never gated — those report something that cost audio. Set
@@ -165,11 +159,6 @@ function mgkReadExpectedDuration() {
   return 0;
 }
 MGK_AD.expectedDurationSec = mgkReadExpectedDuration();
-// Logged unconditionally: ad detection is led by this number, so it is the first
-// thing to check if a window records silence or finishes instantly.
-console.warn(
-  `[Migaku] Audio capture expects a ${MGK_AD.expectedDurationSec}s video in this window.`,
-);
 
 /**
  * Whether the element is currently presenting the real video, judged by its

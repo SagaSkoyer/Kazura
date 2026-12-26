@@ -27,7 +27,7 @@ def nfkc(text):
 def analyses_for(value):
     """The accepted value shapes, normalized to a list of lemma strings.
 
-    Returns (lemmas, error). See the format doc: the positional Migaku shape,
+    Returns (lemmas, error). See the format doc: the positional shape,
     a bare string, a list of strings, and a list of objects are all valid.
     """
     if isinstance(value, str):

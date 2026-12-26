@@ -134,10 +134,7 @@ const waitForWorkerReady = async (worker) => {
   const duration = await waitForPlayerDuration(worker.tabId, TIMING.PLAYER_READY_TIMEOUT_MS);
   return (
     duration ||
-    (console.warn(
-      `[Migaku] Audio capture worker ${worker.id} never became ready; its range ${worker.startTime}-${worker.endTime}s will be missing`,
-    ),
-    (worker.done = true),
+    ((worker.done = true),
     (worker.diagnostics = {
       finishReason: "never-ready",
       rangeStartSec: worker.startTime,
@@ -192,9 +189,6 @@ const clampWindowOnScreen = async (windowId, workerId, area) => {
     const left = Math.max(area.left, Math.min(win.left, maxLeft));
     const top = Math.max(area.top, Math.min(win.top, maxTop));
     if (left === win.left && top === win.top) return;
-    console.warn(
-      `[Migaku] Audio capture worker ${workerId} window overhung the screen at ${win.left},${win.top} (${width}x${height}) — moving to ${left},${top}`,
-    );
     await chrome.windows.update(windowId, { left, top });
   } catch {}
 };
@@ -326,7 +320,6 @@ const videoIdFromUrl = (url) => {
 const abandonCapture = (reason) => {
   if (!session || session.abortReason || session.phase === "stitching" || session.phase === "done") return;
   session.abortReason = reason;
-  sessionLog(`abandoning: ${reason} (phase=${session.phase})`);
   clearSessionTimers();
   collectDiagnostics();
   chrome.windows.update(session.originWindowId, { focused: true, drawAttention: true }).catch(() => {});
@@ -340,7 +333,6 @@ const watchForInterference = () => {
   const onWindowRemoved = (windowId) => {
     if (!session || !session.windowIds.includes(windowId)) return;
     if (closingWindowIds.has(windowId)) return;
-    console.warn(`[Migaku] Audio capture window ${windowId} was closed from outside`);
     abandonCapture("captureWindowClosed");
   };
   const onTabRemoved = (tabId) => {
@@ -351,7 +343,6 @@ const watchForInterference = () => {
     }
     const worker = Object.values(session.workers).find((w) => w.tabId === tabId);
     if (!worker || worker.done || (worker.windowId !== undefined && closingWindowIds.has(worker.windowId))) return;
-    console.warn(`[Migaku] Audio capture worker ${worker.id} was closed before it finished`);
     abandonCapture("captureWindowClosed");
   };
   const onTabUpdated = (tabId, changeInfo) => {
@@ -416,14 +407,12 @@ const findWorkerWindowProblem = async () => {
     try {
       await chrome.tabs.get(worker.tabId);
     } catch {
-      console.warn(`[Migaku] Audio capture worker ${worker.id} has no tab left; it was closed before it finished`);
       return "captureWindowClosed";
     }
     if (session.phase !== "capturing" || worker.windowId === undefined) continue;
     try {
       if ((await chrome.windows.get(worker.windowId)).state === "minimized") return "captureWindowMinimized";
     } catch {
-      console.warn(`[Migaku] Audio capture worker ${worker.id} has no window left`);
       return "captureWindowClosed";
     }
   }
@@ -474,9 +463,6 @@ const injectStitcher = async () => {
       files: [SCRIPTS.STITCH],
     });
     log("Audio capture: stitcher injected");
-  } catch (error) {
-    console.error("[Migaku] Audio capture could not inject the stitcher:", error);
-    throw error;
   } finally {
     await closeWindows(session?.windowIds ?? []);
   }
@@ -525,7 +511,6 @@ const findLeftoverCaptureWindows = async () => {
 const closeLeftoverCaptureWindows = async () => {
   const leftovers = await findLeftoverCaptureWindows();
   if (!leftovers.length) return;
-  console.warn(`[Migaku] Audio capture closing ${leftovers.length} leftover capture window(s) from an earlier session`);
   await closeWindows(leftovers.map((win) => win.id));
 };
 
@@ -607,9 +592,6 @@ const reslicePlannedRanges = (measuredDurations) => {
   if (!durations.length) return;
   const median = durations[Math.floor(durations.length / 2)];
   if (Math.abs(median - session.durationSec) <= Math.max(2, session.durationSec * 0.02)) return;
-  console.warn(
-    `[Migaku] Audio capture was planned for ${session.durationSec.toFixed(1)}s but the video is ${median.toFixed(1)}s — re-slicing.`,
-  );
   session.durationSec = median;
   const workers = Object.values(session.workers).filter((w) => !w.done);
   const slice = median / workers.length;
@@ -620,19 +602,14 @@ const reslicePlannedRanges = (measuredDurations) => {
 };
 
 const tearDownAfterAbort = async (reason) => {
-  sessionLog(`tearing down after ${reason}`);
   const originTabId = session?.originTabId;
   await resetSession();
   if (originTabId !== undefined) await clearChunkStore(originTabId);
   return { ok: false, abortReason: reason };
 };
 
-let sessionSeq = 0;
-const sessionLog = (message) => console.warn(`[Migaku][capture#${session?.seq ?? "-"}] ${message}`);
-
 const startCapture = async ({ url, durationSec, workerCount, originTabId, originWindowId }) => {
   if (session && session.phase !== "done") {
-    sessionLog(`refusing a second capture while phase=${session.phase}`);
     return { ok: false, abortReason: "superseded" };
   }
   if (session) await resetSession();
@@ -653,9 +630,7 @@ const startCapture = async ({ url, durationSec, workerCount, originTabId, origin
     windowIds: [],
     startedAt: Date.now(),
     videoId: videoIdFromUrl(url),
-    seq: ++sessionSeq,
   };
-  sessionLog(`starting: ${count} windows over ${durationSec.toFixed(1)}s`);
   closingWindowIds.clear();
 
   const slice = durationSec / count;
@@ -685,8 +660,7 @@ const startCapture = async ({ url, durationSec, workerCount, originTabId, origin
         await clampWindowOnScreen(win.id, i, placement.area);
       }
       if (i < count - 1) await sleep(CAPTURE.WINDOW_CREATE_STAGGER_MS);
-    } catch (error) {
-      console.error(`[Migaku] Audio capture could not open worker window ${i}:`, error);
+    } catch {
       worker.done = true;
     }
   }
@@ -706,7 +680,6 @@ const startCapture = async ({ url, durationSec, workerCount, originTabId, origin
     }
     session.onSettled = resolve;
     session.deadlineTimer = setTimeout(() => {
-      console.warn("[Migaku] Audio capture hit its deadline; stitching what was captured");
       if (session) session.phase = "stitching";
       clearSessionTimers();
       collectDiagnostics();
@@ -741,12 +714,10 @@ const startCapture = async ({ url, durationSec, workerCount, originTabId, origin
   maybeFinishCapture();
   await settled;
   stopWatchingForInterference();
-  sessionLog(`settled: phase=${session?.phase} abort=${session?.abortReason ?? "none"}`);
 
   const abortReason = session?.abortReason;
   if (abortReason) return await tearDownAfterAbort(abortReason);
 
-  sessionLog("stitching");
   await injectStitcher();
   if (!session) return { ok: true };
   session.phase = "done";
@@ -797,9 +768,7 @@ const registerMainWorldScript = async (script, label) => {
       await chrome.scripting.registerContentScripts([script]);
     }
     log(`${label} registered`);
-  } catch (error) {
-    console.error(`[Migaku] Failed to register ${label}:`, error);
-  }
+  } catch {}
 };
 
 const registerWiretap = () =>

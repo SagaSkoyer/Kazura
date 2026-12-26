@@ -66,10 +66,7 @@ export const LEMMA_TABLE_URLS = {
   // Japanese and Korean are deliberately absent rather than pending. Both are
   // agglutinative: stems take productive, stackable endings
   // (食べ|させ|られ|たく|なかった), so the surface-form space is unbounded and no
-  // finite table can cover it. The Migaku build does not ship a table for
-  // either — Japanese gets a MeCab/IPADIC analyzer (core/tokenInfo*.bin,
-  // connectionCosts.bin, fst.bin) and Korean an HMM over the Sejong tagset
-  // (core/models_light/). Adding a `Japanese:` line here would half-work on
+  // finite table can cover it; `analyzer.js` serves both. Adding a `Japanese:` line here would half-work on
   // common forms and fail silently on the tail, which is worse than the honest
   // degrade: today both fall back to raw ICU segmentation and no lemmatization,
   // and a word click still routes to the real server parse.

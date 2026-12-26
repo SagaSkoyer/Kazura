@@ -1232,8 +1232,8 @@
       ? (Date.now() - window.__PARALLEL_START_TIME) / 1000
       : undefined;
 
-    // One structured record per capture, on a stable prefix, so a run over many
-    // videos can be judged without reading any prose.
+    // One structured record per capture, so a run over many videos can be judged
+    // without reading any prose.
     const report = {
       ok: isHealthy,
       videoUrl: location.href,
@@ -1267,9 +1267,6 @@
       workers: workerStats,
     };
 
-    // Prefixed and single-line on purpose: greppable out of a log, and parseable.
-    MGK_DEBUG && console.log('[Migaku][audio-capture-report]', JSON.stringify(report));
-    MGK_DEBUG && console.log('[Migaku] Audio capture report', report);
     window.postMessage({ type: 'YT_AUDIO_CAPTURE_REPORT', report }, '*');
 
     // MIGAKU: never hand a broken file on as if it were audio — the person asked

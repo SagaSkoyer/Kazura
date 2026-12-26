@@ -447,10 +447,8 @@ whole cue in one shot costs one call for the whole line and leaves a row behind.
 Do not reintroduce a per-word gloss route.
 
 `extension/lemma-index.js` is the lemmatize step between the two, and it is a
-**precomputed table, not rules** — the method the Migaku build in
-`WORKING_ADDON_READ_ONLY_DO_NOT_EDIT/` uses (read-only; do not edit it). One
-JSON per language, listed in `LEMMA_TABLE_URLS` in `extension/config.js` and
-served from a public, **versioned** URL, surface form → lemma. The URL is the
+**precomputed table, not rules**. One JSON per language, listed in
+`LEMMA_TABLE_URLS` in `extension/config.js` and served from a public, **versioned** URL, surface form → lemma. The URL is the
 cache key — a replacement table ships as a new filename (`Chinese.json.gz` →
 `Chinese.v2.json.gz`), because overwriting bytes at an unchanged URL ships nothing:
 every client already has that URL cached in `chrome.storage.local`. Do not
