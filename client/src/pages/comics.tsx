@@ -1,9 +1,8 @@
 /* Comics — the library of volumes on this device, at /comics.
  *
  * The Read library's shape (`pages/assisted-reader.tsx`), for comics: a list
- * of volumes, each with its progress, and Add Comic for a new one. The Read
- * library opens a document from its whole row; here a Continue / Start button
- * does it. Continue opens `/comics/read/:id` (`pages/comic-reader.tsx`) at
+ * of volumes, each with its progress, and Add Comic for a new one. Clicking
+ * a row opens `/comics/read/:id` (`pages/comic-reader.tsx`) at
  * the page last read.
  *
  * Unlike the Read library this one is client-side (`@/lib/comic-library`):
@@ -15,8 +14,8 @@
  */
 
 import { useCallback, useEffect, useState } from "react";
-import { useLocation } from "wouter";
-import { BookImage, FolderOpen, ImagePlus, Loader2, Play, Plus, Trash2 } from "lucide-react";
+import { Link, useLocation } from "wouter";
+import { BookImage, FolderOpen, ImagePlus, Loader2, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
@@ -24,6 +23,7 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -118,6 +118,7 @@ export default function ComicsLibrary() {
   const [showAdd, setShowAdd] = useState(false);
   const [title, setTitle] = useState("");
   const [adding, setAdding] = useState(false);
+  const [pendingRemove, setPendingRemove] = useState<ComicVolume | null>(null);
   const [addError, setAddError] = useState("");
   /* Volumes whose file is no longer where it was picked from. */
   const [missing, setMissing] = useState<Set<string>>(new Set());
@@ -190,9 +191,11 @@ export default function ComicsLibrary() {
     if (added.length === 1) navigate(`/comics/read/${added[0].id}`);
   };
 
-  const handleRemove = async (volume: ComicVolume) => {
-    if (!confirm(`Remove "${volume.title}" from the library? The file itself is not touched.`)) return;
-    await removeVolume(volume.id);
+  const handleConfirmRemove = async () => {
+    if (!pendingRemove) return;
+    const { id } = pendingRemove;
+    setPendingRemove(null);
+    await removeVolume(id);
     await refresh();
   };
 
@@ -235,12 +238,19 @@ export default function ComicsLibrary() {
               const started = volume.lastReadAt !== null;
               const percent = progressOf(volume);
               return (
-                <div key={volume.id} className="flex flex-col gap-4 py-5 sm:flex-row sm:items-center">
-                  <div className="flex min-w-0 flex-1 items-center gap-4">
+                /* The Read library's row: the title's link is stretched over
+                   it, and the trash button sits above that. */
+                <div key={volume.id} className="py-2">
+                  <div className="group relative -mx-3 flex items-center gap-4 rounded-md px-3 py-3 transition-colors hover:bg-ui-surface-hover">
                     <Cover volume={volume} />
                     <div className="min-w-0 flex-1 space-y-2">
                       <h3 className="truncate font-medium text-foreground" title={volume.title}>
-                        {volume.title}
+                        <Link
+                          href={`/comics/read/${volume.id}`}
+                          className="outline-none after:absolute after:inset-0 after:rounded-md after:content-[''] focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-ring"
+                        >
+                          {volume.title}
+                        </Link>
                       </h3>
                       <p className="text-sm text-muted-foreground">
                         {volume.pageCount} pages • {formatSize(volume.sizeBytes)} •{" "}
@@ -250,24 +260,18 @@ export default function ComicsLibrary() {
                             ? `Page ${volume.lastPage + 1} · ${percent}% complete`
                             : "New!"}
                       </p>
-                      {started && <Progress value={percent} className="h-2" />}
+                      {started && (
+                        <Progress
+                          value={percent}
+                          className="h-2 transition-colors group-hover:bg-ui-button-secondary-hover"
+                        />
+                      )}
                     </div>
-                  </div>
-                  <div className="flex items-center gap-2 sm:flex-col lg:flex-row">
-                    <Button
-                      variant="default"
-                      size="sm"
-                      onClick={() => navigate(`/comics/read/${volume.id}`)}
-                      className="flex flex-1 items-center justify-center gap-2 sm:flex-initial"
-                    >
-                      <Play className="h-4 w-4" />
-                      {started ? "Continue" : "Start"}
-                    </Button>
                     <Button
                       variant="ghost"
                       size="sm"
-                      onClick={() => void handleRemove(volume)}
-                      className="p-2 text-destructive hover:text-destructive"
+                      onClick={() => setPendingRemove(volume)}
+                      className="relative z-10 shrink-0 p-2 text-destructive hover:bg-ui-button-secondary-hover hover:text-destructive"
                       aria-label={`Remove ${volume.title}`}
                       title="Remove from this device"
                     >
@@ -280,6 +284,26 @@ export default function ComicsLibrary() {
           </div>
         )}
       </section>
+
+      <Dialog open={!!pendingRemove} onOpenChange={(open) => { if (!open) setPendingRemove(null); }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Remove this comic?</DialogTitle>
+            <DialogDescription>
+              <strong>{pendingRemove?.title}</strong> and your place in it will be removed from
+              the library. The file itself is not touched.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2 sm:gap-2">
+            <Button variant="outline" onClick={() => setPendingRemove(null)}>
+              Cancel
+            </Button>
+            <Button variant="destructive" onClick={() => void handleConfirmRemove()}>
+              Remove
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Add Comic: the New Document dialog's shape — an optional title, then
           the files. */}

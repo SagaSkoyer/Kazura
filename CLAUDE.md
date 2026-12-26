@@ -1180,8 +1180,8 @@ Chromium's own and a browser cannot reach it.
   reading a comic must stay free.
 
 **Comics has a library, and it points at the user's files.** `/comics`
-(`pages/comics.tsx`) is the Read library's shape — rows with a cover, progress
-and Continue / Start, and an Add Comic dialog — and `/comics/read/:id`
+(`pages/comics.tsx`) is the Read library's shape — rows with a cover and
+progress that open on a click, and an Add Comic dialog — and `/comics/read/:id`
 (`pages/comic-reader.tsx`) opens a volume at the page last read and saves the
 page on every turn. A volume is a **reference to the user's own file, never a
 copy**: Add Comic asks the app for its native picker, the app remembers each

@@ -2377,7 +2377,7 @@ not a copy: the app picks it in its native picker and hands the page an opaque
 token, and the page reads byte ranges by token (`comic-files.ts`, hosts
 `desktop/src/main/comic-files.js` and `ComicFiles.kt`). The page never holds a
 path. A moved file shows "File not found" and is re-pointed with Locate file.
-The reader saves the page on every turn, and Continue opens there. There is no
+The reader saves the page on every turn, and its library row opens there. There is no
 server half — Comics only runs in the two apps and its pages never leave the
 device.
 
