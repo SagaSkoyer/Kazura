@@ -2301,7 +2301,7 @@ applies.
 Without `pointer-events-none` on the viewport, that bar eats every click and
 hover in the strip it covers. What it covered was the sidebar's own footer —
 the bottom 16px of the **Settings** row, the last thing in the rail — and,
-below `sm`, the brand block at the top. Nothing looked wrong, because there was
+below `sm`, the rail's first row at the top. Nothing looked wrong, because there was
 nothing to see: the row still painted, still took a hover on its upper half,
 and went dead on the lower. The collapsed 64px rail is the normal state of the
 desktop companion's floating window, which is why it showed up there first.

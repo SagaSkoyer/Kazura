@@ -164,8 +164,8 @@ python tools/build_icons.py
 
 It also writes `extension/icons/logo-cream.png`, the same art cropped to its own
 ink rather than padded to a square, for the player splash's app bar and the
-mined page — both draw it bare, as the site's sidebar does, sized so the ink
-matches the sidebar's 36px box.
+mined page — both draw it bare, in a 36px box. The site's own sidebar carries no
+mark and no wordmark: its first row is Resume.
 
 The same run also writes the desktop companion's three icons, and they are the
 same **TwoTone** mark: `app.ico`, the static icon in the .exe, installer and
@@ -196,7 +196,7 @@ The script lives outside `extension/` on purpose: everything under
 **The extension's and desktop app's icons, and the site's tab icon, are TwoTone and everything else is
 bare cream, and that split is the point.** The mark ships with no background, so its ink has to survive
 whatever is behind it. Everywhere cream is kept — the popup app bar, the player
-splash, the site header, the signed-out word page — the surface behind it is one we
+splash, the mined page, the signed-out word page — the surface behind it is one we
 draw ourselves, and dark. Chrome's toolbar is not: `#F1F3F4` in light mode and
 `#292A2D` in dark, with `chrome://extensions` drawing the 48 and 128 on a white
 card. Cream `#F7F4EE` is 1.01:1 against the light one, which is to say gone.
@@ -303,8 +303,9 @@ in sync. Reasoning in the traps section of `docs/project-overview.md`.
 When a surface needs a new component, copy the shape of the site's
 equivalent rather than inventing one — the popup's tile is the dashboard's
 "Start something" card, its settings are the Settings page's grouped rows, and
-the splash's app bar is the sidebar's brand block (the bare cream mark, no
-tile, beside the serif wordmark).
+the splash's app bar is the brand block (the bare cream mark, no tile, beside
+the serif wordmark), which the site itself now draws only on the signed-out word
+page. Do not put it back on the sidebar: it was removed for simplicity.
 
 ## The colour scheme is a deliberate constraint — ask before adding a colour
 
@@ -1580,7 +1581,7 @@ the site, and do not add a page message that carries a path.** `pickFolder` (the
 OS picker) is the only thing that mints one.
 
 Being local is not licence to look local. The window is built from the site's
-own pieces and nothing else: the sidebar's brand block as an app bar, a serif
+own pieces and nothing else: the brand block as an app bar, a serif
 page title, the Settings page's grouped rows
 (`client/src/components/desktop-app.tsx`) with the popup's switch, the
 dictionary row's progress bar, and the popup's analyzer-download banner for
