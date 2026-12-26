@@ -28,20 +28,14 @@ are named for the written language, which is why Mandarin reads `Chinese.json.gz
 `Cantonese.json.gz` and `Vietnamese.json.gz` are uploaded too and match no study
 language today.
 
-These match the naming the Migaku build in
-`WORKING_ADDON_READ_ONLY_DO_NOT_EDIT/core/` uses, so a table exported from there
-drops in unchanged. `ru.json` and `hi.json` have no upstream equivalent and must
-be generated; both are fusional, so a finite table covers them the way it covers
+The Russian and Hindi tables still have to be generated; both are fusional, so a finite table covers them the way it covers
 Spanish.
 
 **Japanese and Korean are not on this list, and should not be added to it.**
 They are served by `extension/analyzer.js` instead — kuromoji over IPADIC and
 Kiwi, the same engines the server runs. See the analyzer section in `CLAUDE.md`.
 Both are agglutinative — endings stack productively (食べ|させ|られ|たく|なかった),
-so the set of surface forms is unbounded and no finite table can cover it. That
-is why the Migaku build solves neither with a table: Japanese gets a MeCab/IPADIC
-analyzer (`core/tokenInfo*.bin`, `connectionCosts.bin`, `fst.bin`) and Korean an
-HMM over the Sejong tagset (`core/models_light/`). A partial table for either
+so the set of surface forms is unbounded and no finite table can cover it. A partial table for either
 would work on common forms and fail silently on the tail, which is worse than
 the current honest degrade: raw ICU segmentation, no lemmatization, and a word
 click that still reaches the real server parse.
@@ -51,7 +45,7 @@ click that still reaches the real server parse.
 A single JSON object: surface form → analyses. Three value shapes are accepted
 and all normalize to the same record internally.
 
-**Full form** — the Migaku shape, positional:
+**Full form** — positional:
 
 ```json
 {
@@ -173,8 +167,7 @@ development copies in `extension/lemma/` are used.
 Nothing is chunked or lazily paged today: a table is fetched once per language,
 on the first video in that language, and held in memory for the life of the
 page. If a table gets large enough that this hurts, chunking is the change to
-make — Migaku's own `<lang>.db.json` files are chunked (`{"1": {…}}`) for
-exactly that reason.
+make.
 
 ## Checking a file
 

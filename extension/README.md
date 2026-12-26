@@ -143,9 +143,8 @@ Step by step, including pointing it at another backend:
 - `lemma-index.js` — **surface form → base lemma.** The step between tokenizing
   and painting; without it every inflected word paints as unknown (食べました
   against a known 食べる, `hablamos` against `hablar`). A precomputed table per
-  language in `lemma/<code>.json`, not a set of rules — the method the read-only
-  Migaku build in `WORKING_ADDON_READ_ONLY_DO_NOT_EDIT/` uses, and the only one
-  that handles `bigger`→`big` or `went`→`go`. For Japanese/Mandarin/Korean the
+  language in `lemma/<code>.json`, not a set of rules, which could
+  not handle `bigger`→`big` or `went`→`go`. For Japanese/Mandarin/Korean the
   same table also chooses token boundaries, since ICU cuts 食べました into
   食/べ/ま/した. Format: `docs/lemma-index-format.md`.
 - `lemma/` — those tables. **Ships empty**; a language without one has no

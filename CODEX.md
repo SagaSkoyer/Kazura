@@ -9,6 +9,8 @@ the Codex-specific checklist of things I should not rediscover the hard way.
 - `docs/project-overview.md` explains the architecture and traps.
 - The API, database and deploy are in the private `kazura-server` repository;
   `CLAUDE.md` lists the rules the two repositories share.
+- Decide which of the two repositories owns a change and commit it there, only
+  ever to `beta`. Only the user merges to `main`. See `CLAUDE.md`.
 
 ## Keep Docs And Artifacts In Sync
 
