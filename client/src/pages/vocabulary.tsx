@@ -1148,12 +1148,15 @@ export default function Vocabulary() {
                           </TableCell>
                           <TableCell className="text-right">
                             <Button
-                              variant="outline"
+                              variant="ghost"
                               size="sm"
                               onClick={() => unblockWordMutation.mutate(word.word)}
                               disabled={unblockWordMutation.isPending}
+                              className="text-destructive hover:text-destructive/80"
+                              title="Unblock word"
+                              aria-label="Unblock word"
                             >
-                              Unblock
+                              <Trash2 className="h-4 w-4" />
                             </Button>
                           </TableCell>
                         </TableRow>
