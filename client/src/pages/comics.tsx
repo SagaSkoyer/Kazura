@@ -1,8 +1,9 @@
 /* Comics — the library of volumes on this device, at /comics.
  *
  * The Read library's shape (`pages/assisted-reader.tsx`), for comics: a list
- * of volumes, each with its progress and Continue / Start, and Add Comic for
- * a new one. Continue opens `/comics/read/:id` (`pages/comic-reader.tsx`) at
+ * of volumes, each with its progress, and Add Comic for a new one. The Read
+ * library opens a document from its whole row; here a Continue / Start button
+ * does it. Continue opens `/comics/read/:id` (`pages/comic-reader.tsx`) at
  * the page last read.
  *
  * Unlike the Read library this one is client-side (`@/lib/comic-library`):

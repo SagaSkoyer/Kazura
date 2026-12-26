@@ -13,7 +13,7 @@ import {
   DialogDescription,
   DialogFooter,
 } from "@/components/ui/dialog";
-import { Upload, BookOpen, Trash2, Play, FileText, Loader2, Plus } from "lucide-react";
+import { Upload, BookOpen, Trash2, FileText, Loader2, Plus } from "lucide-react";
 import { apiRequest, transformSentenceData } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
@@ -55,7 +55,7 @@ function LibrarySkeleton() {
       {[0, 1, 2].map((i) => (
         <div
           key={i}
-          className="flex flex-col sm:flex-row sm:items-center gap-4 py-5"
+          className="flex items-center gap-4 py-5"
         >
           <div className="flex-1 space-y-2">
             <div
@@ -65,11 +65,7 @@ function LibrarySkeleton() {
             <div className="reader-skeleton h-4 w-40 max-w-[60%]" />
             <div className="reader-skeleton h-2 w-full rounded-full" />
           </div>
-          <div className="flex items-center gap-2 sm:flex-col lg:flex-row">
-            <div className="reader-skeleton h-9 w-24" />
-            <div className="reader-skeleton h-9 w-28" />
-            <div className="reader-skeleton h-9 w-9" />
-          </div>
+          <div className="reader-skeleton h-9 w-9 shrink-0" />
         </div>
       ))}
     </div>
@@ -83,6 +79,7 @@ export default function AssistedReader() {
   const [isUploading, setIsUploading] = useState(false);
   const [isDragOver, setIsDragOver] = useState(false);
   const [showNewDocument, setShowNewDocument] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState<Document | null>(null);
   type PendingMismatch =
     | { kind: 'specific'; formData: FormData; detected: string; requested: string }
     | { kind: 'latin'; formData: FormData; requested: string };
@@ -306,14 +303,10 @@ export default function AssistedReader() {
     uploadMutation.mutate(formData);
   };
 
-  const handleStartReading = (documentId: number) => {
-    window.location.href = `/r/read/${documentId}`;
-  };
-
-  const handleDeleteDocument = (documentId: number) => {
-    if (confirm('Are you sure you want to delete this document?')) {
-      deleteMutation.mutate(documentId);
-    }
+  const handleConfirmDelete = () => {
+    if (!pendingDelete) return;
+    deleteMutation.mutate(pendingDelete.id);
+    setPendingDelete(null);
   };
 
   return (
@@ -344,35 +337,41 @@ export default function AssistedReader() {
         ) : (
           <div className="divide-y divide-border">
             {documents.map((doc: Document) => (
-              <div
-                key={doc.id}
-                className="flex flex-col sm:flex-row sm:items-center gap-4 py-5"
-              >
-                <div className="flex-1 space-y-2">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <h3 className="font-medium text-foreground">{doc.title}</h3>
+              /* The whole row opens the document: the title's link is stretched
+                 over it (`after:inset-0`), and the trash button sits above that.
+                 Hover takes the same tone as the progress track and a ghost
+                 button's own hover, so both step up one inside the row. */
+              <div key={doc.id} className="py-2">
+                <div
+                  className="group relative -mx-3 flex items-center gap-4 rounded-md px-3 py-3 transition-colors hover:bg-ui-surface-hover"
+                >
+                  <div className="min-w-0 flex-1 space-y-2">
+                    <h3 className="break-words font-medium text-foreground">
+                      <a
+                        href={`/r/read/${doc.id}`}
+                        className="outline-none after:absolute after:inset-0 after:rounded-md after:content-[''] focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-ring"
+                      >
+                        {doc.title}
+                      </a>
+                    </h3>
+                    <p className="text-sm text-muted-foreground">
+                      {doc.sentences.length} sentences • {doc.currentSentence === 1 ? "New!" : `${Math.round(doc.progress)}% complete`}
+                    </p>
+                    {doc.currentSentence > 1 && (
+                      <Progress
+                        value={doc.progress}
+                        className="h-2 transition-colors group-hover:bg-ui-button-secondary-hover"
+                      />
+                    )}
                   </div>
-                  <p className="text-sm text-muted-foreground">
-                    {doc.sentences.length} sentences • {doc.currentSentence === 1 ? "New!" : `${Math.round(doc.progress)}% complete`}
-                  </p>
-                  {doc.currentSentence > 1 && <Progress value={doc.progress} className="h-2" />}
-                </div>
-                
-                <div className="flex items-center gap-2 sm:flex-col lg:flex-row">
-                  <Button
-                    variant="default"
-                    size="sm"
-                    onClick={() => handleStartReading(doc.id)}
-                    className="flex items-center gap-2 flex-1 sm:flex-initial justify-center"
-                  >
-                    <Play className="h-4 w-4" />
-                    {doc.currentSentence > 1 ? 'Continue' : 'Start'}
-                  </Button>
+
                   <Button
                     variant="ghost"
                     size="sm"
-                    onClick={() => handleDeleteDocument(doc.id)}
-                    className="text-destructive hover:text-destructive p-2"
+                    onClick={() => setPendingDelete(doc)}
+                    className="relative z-10 shrink-0 p-2 text-destructive hover:bg-ui-button-secondary-hover hover:text-destructive"
+                    aria-label={`Delete ${doc.title}`}
+                    title="Delete document"
                   >
                     <Trash2 className="h-4 w-4" />
                   </Button>
@@ -515,6 +514,29 @@ export default function AssistedReader() {
         </div>
       </div>
           </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={!!pendingDelete}
+        onOpenChange={(open) => { if (!open) setPendingDelete(null); }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Delete this document?</DialogTitle>
+            <DialogDescription>
+              <strong>{pendingDelete?.title}</strong> and your place in it will be removed from
+              your library. This cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2 sm:gap-2">
+            <Button variant="outline" onClick={() => setPendingDelete(null)}>
+              Cancel
+            </Button>
+            <Button variant="destructive" onClick={handleConfirmDelete}>
+              Delete
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
 
