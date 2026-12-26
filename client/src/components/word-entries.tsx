@@ -1,7 +1,7 @@
 /* One word's dictionary entries, as a card: the headword with the word pop-up's
  * pronunciation control, then one dictionary entry — browsed with the pop-up's
  * own two controls. Shared by the Word Lookup page (one card per captured word)
- * and the shareable word page (`/word/<code>/<word>`, one card), and the
+ * and the shareable word page (`/dict/<code>/<word>`, one card), and the
  * headword links to that page.
  *
  * It used to stack everything: every entry of every installed dictionary, one

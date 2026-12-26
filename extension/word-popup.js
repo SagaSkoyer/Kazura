@@ -628,7 +628,7 @@
     }
     paintHead();
 
-    /* The word's shareable page (`/word/<code>/<word>`), always in a new tab:
+    /* The word's shareable page (`/dict/<code>/<word>`), always in a new tab:
      * every surface this panel opens on is something the user is in the
      * middle of — a video, a line of a book. Read at press time, not here,
      * because a parse landing under the panel can supply the lemma later.

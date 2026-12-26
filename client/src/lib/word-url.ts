@@ -1,4 +1,4 @@
-/* Shareable word-page URLs: `/word/<code>/<word>`, e.g. `/word/ja/食べる`.
+/* Shareable word-page URLs: `/dict/<code>/<word>`, e.g. `/dict/ja/食べる`.
  *
  * The word itself is the identifier, not a numeric id: (base form, language) is
  * already `dictionary_base_words`' primary key, so the text is stable, needs no
@@ -8,7 +8,8 @@
  *
  * The code is ISO 639-1. A few country-code spellings people reach for (`jp`,
  * `cn`, `kr`) are accepted and redirected to the canonical one, so a link has
- * one spelling to be shared under.
+ * one spelling to be shared under. The pages were at `/word/…` before; App.tsx
+ * redirects that prefix here, and must keep doing so for links already shared.
  */
 
 const CODE_BY_LANGUAGE: Record<string, string> = {
@@ -36,7 +37,7 @@ export function wordUrl(word: string, language: string): string | null {
   const code = CODE_BY_LANGUAGE[language];
   const text = word.normalize("NFKC").trim();
   if (!code || !text) return null;
-  return `/word/${code}/${encodeURIComponent(text)}`;
+  return `/dict/${code}/${encodeURIComponent(text)}`;
 }
 
 export type WordRoute = {
@@ -46,7 +47,7 @@ export type WordRoute = {
   canonical: string | null;
 };
 
-/** Read `/word/:code/:word` params back into a (language, word) pair. */
+/** Read `/dict/:code/:word` params back into a (language, word) pair. */
 export function parseWordRoute(code: string, rawWord: string): WordRoute | null {
   const lower = (code || "").toLowerCase();
   const canonicalCode = CODE_ALIASES[lower] ?? lower;

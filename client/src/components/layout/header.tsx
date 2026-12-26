@@ -450,12 +450,12 @@ export default function Header() {
         </button>
       </Link>
       {/* The dictionary search (/word-lookup), and the home of every word's
-          own page (/word/<code>/<word>) — a headword there opens one, so the
+          own page (/dict/<code>/<word>) — a headword there opens one, so the
           row stays lit on both. On the mobile rail too: it is the one way to a
           word page that is not a word pop-up. */}
       <Link href="/word-lookup">
         <button
-          className={navItem(location.startsWith("/word-lookup") || location.startsWith("/word/"))}
+          className={navItem(location.startsWith("/word-lookup") || location.startsWith("/dict/"))}
           title="Dictionary"
         >
           <BookA className="h-[18px] w-[18px] shrink-0" />

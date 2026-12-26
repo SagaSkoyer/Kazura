@@ -1,5 +1,5 @@
-/* A word's shareable page: `kazura.io/word/<code>/<word>`, e.g.
- * `/word/ja/食べる`. See `@/lib/word-url` for why the word itself is the id.
+/* A word's shareable page: `kazura.io/dict/<code>/<word>`, e.g.
+ * `/dict/ja/食べる`. See `@/lib/word-url` for why the word itself is the id.
  *
  * Opens WITHOUT sign-in, because the point of the URL is to be sent to someone,
  * and shows a signed-out visitor the same card. What anyone may see comes from
@@ -49,7 +49,7 @@ export default function WordPage({ params }: { params: { lang: string; word: str
   const [, setLocation] = useLocation();
   const route = parseWordRoute(params.lang, params.word);
 
-  // One spelling per link: `/word/jp/…` becomes `/word/ja/…`.
+  // One spelling per link: `/dict/jp/…` becomes `/dict/ja/…`.
   useEffect(() => {
     if (route?.canonical) setLocation(route.canonical, { replace: true });
   }, [route?.canonical, setLocation]);

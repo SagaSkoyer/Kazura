@@ -59,7 +59,7 @@ const addWordSchema = z.object({
 
 type AddWordForm = z.infer<typeof addWordSchema>;
 
-/* A listed word opens its own page (`/word/<code>/<word>`), in this tab: the
+/* A listed word opens its own page (`/dict/<code>/<word>`), in this tab: the
  * list is a place to browse from, not something being read. */
 function WordPageLink({ word, language }: { word: string; language: string }) {
   const href = wordUrl(word, language);

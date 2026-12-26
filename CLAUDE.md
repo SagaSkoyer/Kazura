@@ -882,7 +882,8 @@ behaves the same on all three surfaces. Change the reader and this together, or
 they drift — that is exactly how the two extension surfaces ended up with three
 different panels before.
 
-Left of the close button is the word's page (`/word/<code>/<word>`), an
+Left of the close button is the word's page (`/dict/<code>/<word>`;
+the older `/word/…` redirects there and must keep doing so), an
 external-link icon that always opens a **new tab** — on the reader as an
 `<a target="_blank">`, in the extension through `background.js`
 (`OPEN_WORD_PAGE`), the one context that knows `KAZURA_API_BASE`. Its

@@ -2,7 +2,7 @@
  * short piece of text. Titled "Dictionary" on the page and in the sidebar,
  * which is where the website reaches it; "Word Lookup" is the companion's
  * capture button that fills it. Each card's headword opens the word's own page
- * (`/word/<code>/<word>`).
+ * (`/dict/<code>/<word>`).
  *
  * The Desktop Companion's "Word Lookup" button lands here: it OCRs a region of
  * the screen, the same pipeline as "Parse Text", and pushes the text in over

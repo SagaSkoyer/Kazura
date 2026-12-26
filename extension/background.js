@@ -861,7 +861,7 @@ async function createMiningDraft(payload, sender) {
   return { draftId, editorUrl, expiresAt };
 }
 
-/* A word's shareable page on kazura.io, `/word/<code>/<word>`. The code
+/* A word's shareable page on kazura.io, `/dict/<code>/<word>`. The code
  * table and the NFKC normalization mirror `wordUrl` in
  * client/src/lib/word-url.ts — change them together. */
 const WORD_PAGE_CODES = {
@@ -874,7 +874,7 @@ async function openWordPage({ word, language } = {}) {
   const code = WORD_PAGE_CODES[language];
   const text = String(word || "").normalize("NFKC").trim();
   if (!code || !text) throw new Error("No page for that word");
-  const url = `${KAZURA_API_BASE}/word/${code}/${encodeURIComponent(text)}`;
+  const url = `${KAZURA_API_BASE}/dict/${code}/${encodeURIComponent(text)}`;
   await chrome.tabs.create({ url });
   return { url };
 }

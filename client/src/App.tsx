@@ -1,5 +1,5 @@
 import React from "react";
-import { Switch, Route, useLocation, Router } from "wouter";
+import { Switch, Route, Redirect, useLocation, Router } from "wouter";
 import { useState, useEffect } from "react";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
@@ -107,7 +107,7 @@ function AuthenticatedLayout() {
                 <Route path="/word-lookup">{() => <WordLookup />}</Route>
                 <Route path="/comics" component={ComicsLibrary} />
                 <Route path="/comics/read/:id" component={ComicReader} />
-                <Route path="/word/:lang/:word" component={WordPage} />
+                <Route path="/dict/:lang/:word" component={WordPage} />
                 <Route path="/create" component={Create} />
                 <Route path="/settings" component={SettingsPage} />
                 <Route path="/pre-learn" component={PreLearn} />
@@ -159,6 +159,14 @@ function WordRoute({ params }: { params: { lang: string; word: string } }) {
   return isAuthenticated ? <AuthenticatedLayout /> : <PublicWordShell params={params} />;
 }
 
+/* Word pages used to live at `/word/…`. Links already shared, and installed
+ * extensions that still open the old address, land on the same word. */
+function OldWordRedirect() {
+  // The raw pathname, so the word keeps the encoding it arrived with.
+  const { pathname, search, hash } = window.location;
+  return <Redirect to={pathname.replace(/^\/word\//, "/dict/") + search + hash} replace />;
+}
+
 function App() {
   // Clear TanStack Query cache on app start to ensure fresh data
   React.useEffect(() => {
@@ -176,7 +184,8 @@ function App() {
               <Switch>
                 <Route path="/privacy" component={PrivacyPage} />
                 <Route path="/about-me" component={AboutMePage} />
-                <Route path="/word/:lang/:word" component={WordRoute} />
+                <Route path="/dict/:lang/:word" component={WordRoute} />
+                <Route path="/word/:lang/:word" component={OldWordRedirect} />
                 {/* Outside the Layout on purpose: this route IS the app's
                     reader pane — a third of the window, with the host's browse
                     pane above it — so it draws its own chrome row and no
