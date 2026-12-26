@@ -57,22 +57,6 @@
    * Whether the element is presenting the real video: true, false, or undefined
    * when it cannot be told. Undefined must not be read as either answer.
    */
-// MIGAKU: these scripts run inside the user's own YouTube page, so their
-// running commentary is off unless it is asked for. Warnings and errors are
-// never gated — those report something that cost audio. Set
-// `MIGAKU_AUDIO_CAPTURE_DEBUG` in localStorage on youtube.com to turn the
-// commentary back on; it is shared with the capture windows, which are the same
-// origin, so one switch covers all of them.
-const MGK_DEBUG = (() => {
-  try {
-    return !!localStorage.getItem('MIGAKU_AUDIO_CAPTURE_DEBUG');
-  } catch (e) {
-    return false;
-  }
-})();
-const mgkLog = (...args) => {
-  if (MGK_DEBUG) console.log(...args);
-};
 
   const getIsOnMainTimeline = () => {
     const ad = mgkAd();
@@ -101,7 +85,6 @@ const mgkLog = (...args) => {
   }
 
   if (window.YT_CAPTURE_IN_PROGRESS) {
-    mgkLog(`[Audio DL Worker ${workerId}] Already in progress`);
     return;
   }
   window.YT_CAPTURE_IN_PROGRESS = true;
@@ -111,12 +94,6 @@ const mgkLog = (...args) => {
   // chunks contain the earliest audio data (first ~30 s) that YouTube won't
   // re-deliver after a seek because the SourceBuffer already has them.
   // Stitch.js range filtering will select only the relevant time range.
-
-  const duration = video.duration;
-  mgkLog(
-    `[Audio DL Worker ${workerId}] Range: ${startTime}s-${endTime}s, ` +
-      `duration: ${duration}s, chunks so far: ${(window.YT_AUDIO_CHUNKS || []).length}`,
-  );
 
   let done = false;
   let progressInterval = null;
@@ -236,10 +213,6 @@ const mgkLog = (...args) => {
     // the video's audio and drop an ad's without having had to detect the ad.
     const initSegIds = window.YT_AUDIO_INIT_SEGMENT_IDS || [];
     const chunkIds = window.YT_AUDIO_CHUNK_INIT_IDS || [];
-    mgkLog(
-      `[Audio DL Worker ${workerId}] Done. ${initSegs.length} init seg(s) + ${chunks.length} data chunks ` +
-        `across ${new Set(chunkIds).size} stream(s) → saving to IndexedDB`,
-    );
 
     try {
       const db = await openDB();
@@ -267,7 +240,6 @@ const mgkLog = (...args) => {
         tx.oncomplete = resolve;
         tx.onerror = () => reject(tx.error);
       });
-      mgkLog(`[Audio DL Worker ${workerId}] Saved to IDB`);
     } catch (err) {
       console.error(`[Audio DL Worker ${workerId}] IDB write error:`, err);
     }
@@ -370,9 +342,6 @@ const mgkLog = (...args) => {
       });
     }
 
-    mgkLog(
-      `[Audio DL Worker ${workerId}] Seeked to ${video.currentTime}s (requested ${time}s)`,
-    );
   }
 
   /**
@@ -413,9 +382,6 @@ const mgkLog = (...args) => {
     const actual = video.playbackRate;
     if (actual > 0 && actual < targetRate) {
       targetRate = actual;
-      mgkLog(
-        `[Audio DL Worker ${workerId}] Site capped playback rate to ${actual}x`,
-      );
     }
   }, 1000);
 
@@ -500,7 +466,6 @@ const mgkLog = (...args) => {
         if (video.paused) video.play().catch(() => {});
         return;
       }
-      mgkLog(`[Audio DL Worker ${workerId}] ${interruption} — finishing`);
       finishCapture(interruption);
       return;
     }

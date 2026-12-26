@@ -34,13 +34,6 @@
   };
   if (hasUrlMarker("audiodl")) return;
 
-  // Migaku's logger `m`, gated by localStorage and silent by default.
-  const log = (...args) => {
-    try {
-      if (localStorage.getItem("MIGAKU_AUDIO_CAPTURE_DEBUG")) console.log(...args);
-    } catch {}
-  };
-
   // ── constants ──────────────────────────────────────────────────────────────
   const AUDIO_ITAGS_PREFERENCE = [140, 141, 251, 250, 249, 139];
   const FIRST_WEBM_ITAG = 200;
@@ -353,7 +346,6 @@
     if (!byKey.has(key)) {
       byKey.set(key, { itag, lmt, bytes, mediaVideoId });
       touchLru(initSegmentsByVideo, videoId);
-      log(`[sabr] captured init segment for ${videoId} itag ${itag} lmt ${lmt} (${bytes.length}B)`);
     }
   };
   const findInitSegment = (videoId, itag, lmt) => {
@@ -475,9 +467,7 @@
       (request) => {
         try {
           recordRequest(request);
-        } catch (e) {
-          log("[sabr] failed to inspect an early request", e);
-        }
+        } catch {}
       },
       (response) => {
         try {
@@ -487,7 +477,6 @@
         } catch {}
       },
     );
-    log("[sabr] adopted the early capture");
   };
   const installCaptureHook = () => {
     if (hookInstalled) return;
@@ -512,7 +501,7 @@
           if (isAdLikely()) localStats.requestsSkippedDuringAd++;
           if (videoId && !isAdLikely()) {
             const body = readRequestBody(input, init);
-            recordRequestAsync(videoId, input, init, url, body).catch((e) => log("[sabr] failed to inspect a captured request", e));
+            recordRequestAsync(videoId, input, init, url, body).catch(() => {});
           }
           teeForInit = !!videoId && !(initSegmentsByVideo.get(videoId)?.size ?? 0);
           teeForAdCheck = !!videoId && downloadInProgress;
@@ -537,7 +526,6 @@
       return response;
     };
     window.fetch = hooked;
-    log("[sabr] capture hook installed");
   };
 
   const isTemplateFresh = (template, now) =>
@@ -557,7 +545,6 @@
   const dropTemplates = (videoId) => {
     const had = templatesByVideo.has(videoId);
     templatesByVideo.delete(videoId);
-    if (had) log(`[sabr] dropped possibly ad-contaminated templates for ${videoId}`);
     return had;
   };
   const onVideoChanged = (videoId) => {
@@ -694,7 +681,6 @@
       initBytes = found.bytes;
       initSegmentSource = "page-traffic";
       initSegmentMatch = found.match;
-      log(`[sabr] server sent no init segment — grafting the page's (itag ${itag}, lmt ${lockedLmt}, match: ${found.match})`);
       if (found.match !== "exact") {
         warnings.push(`grafted init segment matched on itag only (${found.match}) — if this file will not play, that is why`);
       }
@@ -847,9 +833,7 @@
             }
             newSegments.push({ startMs: segment.startMs, durationMs: segment.durationMs, bytes: data });
           }
-        } catch (e) {
-          log("[sabr] failed to process a UMP part", type, e);
-        }
+        } catch {}
       });
 
       if (redirectUrl) {
@@ -989,7 +973,6 @@
     if (!controller) return false;
     controller.abort();
     activeDownloads.delete(videoId);
-    log(`[sabr] cancelled the download for ${videoId}`);
     return true;
   };
   const waitFor = async (predicate, timeoutMs, signal) => {
@@ -1051,7 +1034,6 @@
     if (isAdLikely()) {
       report.adWasShowing = true;
       const t = Date.now();
-      log("[sabr] ad on screen — waiting briefly before replaying");
       report.adCleared = await waitForAdToClear(signal, AD_BRIEF_WAIT_MS);
       report.adSkipMs = Date.now() - t;
     }
@@ -1059,7 +1041,6 @@
     report.waitedForRequest = true;
     if (await waitFor(hasTemplate, WAIT_FOR_REQUEST_MS, signal)) return finish("waited-for-request");
     if (isAdLikely()) {
-      log("[sabr] ad on screen with no captured request — clearing it");
       report.adWasShowing = true;
       const t = Date.now();
       report.adCleared = await waitForAdToClear(signal);
@@ -1071,22 +1052,17 @@
     if (video?.paused) {
       const restoreTime = video.currentTime;
       const t = Date.now();
-      log("[sabr] video paused with no captured request — starting playback");
       report.videoWasPaused = true;
       report.playbackStarted = false;
       try {
         await video.play();
         report.playbackStarted = true;
-      } catch (e) {
-        log("[sabr] could not start playback", e);
-      }
+      } catch {}
       const got = await waitFor(hasTemplate, PLAY_WAIT_FOR_REQUEST_MS, signal);
       try {
         video.pause();
         if (Math.abs(video.currentTime - restoreTime) > 0.5) video.currentTime = restoreTime;
-      } catch (e) {
-        log("[sabr] could not restore playback state", e);
-      }
+      } catch {}
       report.playWaitMs = Date.now() - t;
       if (got) return finish("started-playback");
     }
@@ -1100,10 +1076,6 @@
     const matching = templates.filter((t) => t.audioTrackId === wantedTrackId);
     const ordered = [...matching, ...templates.filter((t) => !matching.includes(t))];
     const force = !matching.length && wantedTrackId ? wantedTrackId : undefined;
-    log(
-      `[sabr] audio tracks differ across templates (want ${wantedTrackId ?? "default"}, have ${[...tracks].map((a) => a ?? "default").join("/")})` +
-        (force ? " — naming it on the request" : ""),
-    );
     return { ordered, forceAudioTrackId: force };
   };
   const getSabrCaptureState = () => {
@@ -1176,7 +1148,6 @@
         failures++;
         const message = e instanceof Error ? e.message : String(e);
         candidateNotes.push(`candidate ${i} (pos ${ordered[i].positionMs}ms): threw — ${message}`);
-        log(`[sabr] candidate ${i} threw — trying the next template`, e);
         continue;
       }
       failures += result.requestFailures;
@@ -1212,7 +1183,6 @@
         best = result;
         bestIndex = i;
       }
-      if (i < ordered.length - 1) log(`[sabr] candidate ${i} incomplete — trying the next template`);
     }
     await sink?.reset();
     if (!best) throw lastThrow || new Error("SABR replay produced no result");

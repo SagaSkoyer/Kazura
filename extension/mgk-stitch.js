@@ -15,39 +15,8 @@
 (async function () {
   'use strict';
 
-  // MIGAKU: the step-by-step commentary is off by default — 50-odd lines per
-  // capture in the user's own page. `MIGAKU_AUDIO_CAPTURE_DEBUG` in localStorage
-  // on youtube.com turns it on. Warnings and errors below are never gated.
-  const MGK_DEBUG = (() => {
-    try {
-      return !!localStorage.getItem('MIGAKU_AUDIO_CAPTURE_DEBUG');
-    } catch (e) {
-      return false;
-    }
-  })();
-  const L = (...args) => {
-    if (MGK_DEBUG) console.log('[Stitch]', ...args);
-  };
   const W = (...args) => console.warn('[Stitch]', ...args);
   const E = (...args) => console.error('[Stitch]', ...args);
-
-  L('========================================');
-  L('Starting stitch process');
-  L('  __PARALLEL_NUM_WORKERS =', window.__PARALLEL_NUM_WORKERS);
-  L('  __PARALLEL_TOTAL_DURATION =', window.__PARALLEL_TOTAL_DURATION);
-  L(
-    '  __PARALLEL_START_TIME =',
-    window.__PARALLEL_START_TIME
-      ? new Date(window.__PARALLEL_START_TIME).toLocaleTimeString()
-      : 'N/A',
-  );
-  L('  YT_AUDIO_MIME =', window.YT_AUDIO_MIME);
-  L(
-    '  YT_AUDIO_CHUNKS on original tab =',
-    (window.YT_AUDIO_CHUNKS || []).length,
-    'chunks',
-  );
-  L('========================================');
 
   const numWorkers = window.__PARALLEL_NUM_WORKERS;
   if (!numWorkers) {
@@ -103,7 +72,6 @@
         tx.onabort = () => resolve();
       });
       db.close();
-      L('  Captured fragments cleared');
     } catch (e) {
       W('  Could not clear the captured fragments:', e);
     }
@@ -286,14 +254,6 @@
     return String.fromCharCode(u8[4], u8[5], u8[6], u8[7]);
   }
 
-  function hexDump(u8, n) {
-    const bytes = [];
-    for (let i = 0; i < Math.min(n, u8.byteLength); i++) {
-      bytes.push(u8[i].toString(16).padStart(2, '0'));
-    }
-    return bytes.join(' ');
-  }
-
   function findBox(u8, view, start, end, type) {
     let pos = start;
     const c0 = type.charCodeAt(0),
@@ -415,7 +375,7 @@
    * dropped. A stream whose `moov` was never seen is kept: dropping audio on a
    * guess is how holes get made.
    */
-  function findAdStreamIds(segments, workerId, expectedDurationSec) {
+  function findAdStreamIds(segments, expectedDurationSec) {
     const declaredByStream = new Map();
     const bytesByStream = new Map();
 
@@ -467,18 +427,6 @@
         adStreamIds.add(streamId);
       }
     }
-
-    const describe = [...bytesByStream]
-      .map(([streamId, bytes]) => {
-        const declaredSec = declaredByStream.get(streamId);
-        return (
-          `${streamId}:${(bytes / 1024).toFixed(0)}KB/` +
-          `${declaredSec ? declaredSec.toFixed(0) + 's' : 'no-moov'}` +
-          `${adStreamIds.has(streamId) ? '(ad)' : ''}`
-        );
-      })
-      .join(' ');
-    L(`  Worker ${workerId} streams — ${describe}`);
 
     return adStreamIds;
   }
@@ -814,7 +762,6 @@
     // ── Step 1: Get init segments from the ORIGINAL TAB ──
     // The original tab has hijack.js running, so window.YT_AUDIO_CHUNKS
     // contains all audio data that flowed through this tab's MSE.
-    L('Step 1: Getting init segments from original tab YT_AUDIO_CHUNKS...');
     const origChunks = window.YT_AUDIO_CHUNKS || [];
     const initChunks = [];
 
@@ -823,40 +770,27 @@
         const u8 = toU8(origChunks[i]);
         if (isInitSegment(u8)) {
           initChunks.push(u8);
-          L(
-            `  Found init chunk [${i}]: box="${boxType(u8)}", ${u8.byteLength} bytes, hex=${hexDump(u8, 12)}`,
-          );
         }
       } catch (e) {
         W(`  Chunk [${i}] toU8 failed:`, e);
       }
     }
 
-    L(
-      `  Init segments from original tab: ${initChunks.length} (scanned ${origChunks.length} chunks)`,
-    );
 
     // Fallback: check the persistent YT_AUDIO_INIT_SEGMENTS array
     // (hijack.js saves ftyp/moov here and never clears them on navigation)
     if (initChunks.length === 0) {
       const savedInit = window.YT_AUDIO_INIT_SEGMENTS || [];
-      L(
-        `  Checking YT_AUDIO_INIT_SEGMENTS (persistent): ${savedInit.length} entries`,
-      );
       for (const buf of savedInit) {
         try {
           const u8 = toU8(buf);
           if (isInitSegment(u8)) {
             initChunks.push(u8);
-            L(
-              `  Found saved init: box="${boxType(u8)}", ${u8.byteLength} bytes, hex=${hexDump(u8, 12)}`,
-            );
           }
         } catch (e) {
           W('  Saved init toU8 failed:', e);
         }
       }
-      L(`  After checking saved init: ${initChunks.length} init segments`);
     }
 
     // If no init from original tab, try from IDB worker data
@@ -873,9 +807,6 @@
             const u8 = toU8(raw);
             if (isInitSegment(u8)) {
               initChunks.push(u8);
-              L(
-                `  Found init in worker-${i}: box="${boxType(u8)}", ${u8.byteLength} bytes`,
-              );
             }
           }
           if (initChunks.length > 0) break;
@@ -919,21 +850,11 @@
     // The pair whose `moov` declares the longest track is the real audio: an ad
     // is seconds long where the video is minutes.
     const chosenInit = chooseInitSegments(initChunks, totalDuration);
-    if (initChunks.length > chosenInit.chunks.length) {
-      L(
-        `Step 2: ${initChunks.length} init box(es) found, keeping the pair declaring ` +
-          `${chosenInit.declaredSec.toFixed(1)}s and discarding ${
-            initChunks.length - chosenInit.chunks.length
-          }`,
-      );
-    }
     const initOutput = chosenInit.chunks;
 
     const timescale = getTimescaleFromInit(initOutput);
-    L(`Step 2: Timescale = ${timescale}`);
 
     // ── Step 3: Read worker fragments from IDB ──
-    L('Step 3: Reading worker fragments from IndexedDB...');
     const db = await openDB();
     const rangeDuration = totalDuration / numWorkers;
     const allFragments = [];
@@ -974,7 +895,7 @@
       // used to lose real audio — so ad fragments are separated here instead, by
       // the stream they belong to. The video's stream is the one carrying most of
       // the bytes; an ad is seconds against a whole worker range.
-      const adStreamIds = findAdStreamIds(reassembled, i, totalDuration);
+      const adStreamIds = findAdStreamIds(reassembled, totalDuration);
 
       let added = 0,
         initSkip = 0,
@@ -983,18 +904,6 @@
         malformed = 0,
         adStream = 0,
         errs = 0;
-
-      // Log first few reassembled segments for debugging
-      for (let j = 0; j < Math.min(3, reassembled.length); j++) {
-        try {
-          const { data: u8, initId } = reassembled[j];
-          L(
-            `  Worker ${i} seg[${j}]: ${u8.byteLength} bytes, box="${boxType(u8)}", stream=${initId}, hex=${hexDump(u8, 12)}`,
-          );
-        } catch (e) {
-          L(`  Worker ${i} seg[${j}]: can't read`);
-        }
-      }
 
       for (const segment of reassembled) {
         try {
@@ -1032,9 +941,6 @@
         }
       }
 
-      L(
-        `  Worker ${i} (${wStart}s–${wEnd}s): ${rawChunks.length} raw → ${reassembled.length} segments → ${added} kept, ${initSkip} init, ${adStream} ad-stream, ${outRange} out-of-range, ${noTS} no-ts, ${malformed} malformed, ${errs} errors`,
-      );
       if (malformed > 0) {
         W(
           `  Worker ${i}: dropped ${malformed} malformed fragment(s) — audio was captured with bytes missing mid-fragment.`,
@@ -1072,14 +978,11 @@
       });
       return;
     }
-    L(`  Total fragments: ${allFragments.length}`);
 
     // ── Step 4: Sort by decode timestamp ──
-    L('Step 4: Sorting...');
     allFragments.sort((a, b) => a.decodeTime - b.decodeTime);
 
     // ── Step 5: Deduplicate ──
-    L('Step 5: Deduplicating...');
     const deduped = [];
     let lastDT = -1;
     for (const frag of allFragments) {
@@ -1087,14 +990,11 @@
       deduped.push(frag);
       lastDT = frag.decodeTime;
     }
-    L(`  ${deduped.length} unique (from ${allFragments.length})`);
 
     const firstSec = deduped[0].decodeTime / timescale;
     const lastSec = deduped[deduped.length - 1].decodeTime / timescale;
-    L(`  Range: ${firstSec.toFixed(1)}s – ${lastSec.toFixed(1)}s`);
 
     // ── Step 6: Detect gaps ──
-    L('Step 6: Detecting gaps...');
     let typFragDur = 0;
     if (deduped.length >= 2)
       typFragDur = deduped[1].decodeTime - deduped[0].decodeTime;
@@ -1119,25 +1019,15 @@
       (sum, gap) => sum + (gap.endSec - gap.startSec),
       0,
     );
-    L(
-      gapCount > 0
-        ? `  ${gapCount} gap(s), ${gapSecTotal.toFixed(1)}s missing`
-        : '  No gaps ✓',
-    );
 
     // Actual duration from fragments (not from declared totalDuration)
     const estFragSec = typFragDur > 0 ? typFragDur / timescale : 1.0;
     const actualDuration = lastSec + estFragSec;
-    L(
-      `  Actual duration: ${actualDuration.toFixed(1)}s (declared: ${totalDuration.toFixed(1)}s)`,
-    );
 
     // ── Step 7: Build output ──
-    L('Step 7: Building output...');
     let totalSize = 0;
     for (const c of initOutput) totalSize += c.byteLength;
     for (const f of deduped) totalSize += f.data.byteLength;
-    L(`  Output size: ${(totalSize / 1048576).toFixed(2)} MB`);
 
     updateStatus('Building output file…', 97);
     const output = new Uint8Array(totalSize);
@@ -1186,15 +1076,10 @@
       seqNum++;
       pos += frag.data.byteLength;
     }
-    L(
-      `  Patched ${patchedOK}/${deduped.length} mfhd seq numbers (1–${seqNum - 1})`,
-    );
 
     // ── Step 8: Patch moov duration ──
-    L('Step 8: Patching moov duration...');
     try {
       patchMoovDuration(output.buffer, actualDuration);
-      L(`  Duration set to ${actualDuration.toFixed(1)}s`);
     } catch (e) {
       W('  Duration patch failed:', e);
     }
@@ -1205,16 +1090,11 @@
     // walked the way a player walks them. A capture that stops partway through
     // gives no error when played — it just ends — so the only way to know is to
     // check here.
-    L('Step 8.5: Checking file health...');
     const health = validateOutput(output);
     const isFragmentCountIntact = health.moofs === deduped.length;
     const isHealthy = health.ok && isFragmentCountIntact;
 
-    if (health.ok) {
-      L(
-        `  Box chain walks end to end: ${health.boxes} boxes, ${health.moofs} fragments ✓`,
-      );
-    } else {
+    if (!health.ok) {
       E(
         `  Box chain BREAKS at byte ${health.breakOffset} of ${output.byteLength}` +
           ` (declared size ${health.declaredSizeAtBreak} there); ` +
@@ -1282,7 +1162,6 @@
     }
 
     // ── Step 9: Download ──
-    L('Step 9: Downloading...');
     updateStatus('Downloading…', 99);
 
     let ext = 'mp4';
@@ -1311,9 +1190,6 @@
     const filename = `${title}.${ext}`;
     const mimeType = mime.split(';')[0];
 
-    L(`  File: ${filename}`);
-    L(`  MIME: ${mimeType}`);
-    L(`  Size: ${(output.byteLength / 1048576).toFixed(2)} MB`);
 
     // MIGAKU: hand the bytes to the extension instead of downloading them.
     //
@@ -1344,7 +1220,6 @@
         [bytes],
       );
       updateStatus('Audio ready.', 100);
-      L('Stitch COMPLETE — delivered to the extension');
       return;
     }
 
@@ -1352,7 +1227,6 @@
 
     // Create blob and download via a.click()
     const blobUrl = URL.createObjectURL(blob);
-    L(`  Blob URL: ${blobUrl}`);
 
     const a = document.createElement('a');
     a.href = blobUrl;
@@ -1360,12 +1234,6 @@
     a.style.display = 'none';
     document.body.appendChild(a);
 
-    const startTime = window.__PARALLEL_START_TIME || 0;
-    const elapsed = startTime
-      ? ((Date.now() - startTime) / 1000).toFixed(1)
-      : 'N/A';
-    L(`  ⏱ Total time from button click to download: ${elapsed}s`);
-    L('  Triggering a.click()...');
     a.click();
 
     // Small delay then clean up the anchor (but keep blob alive for download)
@@ -1378,19 +1246,12 @@
     // Revoke blob after 60 seconds (long enough for the save dialog)
     setTimeout(() => {
       URL.revokeObjectURL(blobUrl);
-      L('  Blob URL revoked');
     }, 60000);
 
-    L('  a.click() done!');
-
     // ── Step 10: Clean up IDB ──
-    L('Step 10: Cleaning up IDB...');
     await clearChunkStore();
 
     updateStatus('Download complete!', 100);
-    L('========================================');
-    L('Stitch COMPLETE');
-    L('========================================');
   } catch (err) {
     E('!! FATAL ERROR !!');
     E('Message:', err.message);

@@ -36,23 +36,6 @@
     new URLSearchParams(location.hash.slice(1)).has('audiodl')
   if (!_mgkIsWorkerWindow) return
 
-// MIGAKU: these scripts run inside the user's own YouTube page, so their
-// running commentary is off unless it is asked for. Warnings and errors are
-// never gated — those report something that cost audio. Set
-// `MIGAKU_AUDIO_CAPTURE_DEBUG` in localStorage on youtube.com to turn the
-// commentary back on; it is shared with the capture windows, which are the same
-// origin, so one switch covers all of them.
-const MGK_DEBUG = (() => {
-  try {
-    return !!localStorage.getItem('MIGAKU_AUDIO_CAPTURE_DEBUG');
-  } catch (e) {
-    return false;
-  }
-})();
-const mgkLog = (...args) => {
-  if (MGK_DEBUG) console.log(...args);
-};
-
 // ============================================================
 // hijack.js — Injected into MAIN world at document_start
 //
@@ -64,8 +47,6 @@ const mgkLog = (...args) => {
 // We identify the audio SourceBuffer via addSourceBuffer and
 // capture every appendBuffer call on it.
 // ============================================================
-
-mgkLog('[Audio DL] Hijack script loaded.');
 
 // --- State ---
 window.YT_AUDIO_CHUNKS = [];
@@ -299,9 +280,6 @@ function isAdPlaying() {
     isOnMainTimeline === false || isAdByDom || !!window.YT_AD_PLAYING;
 
   if (_adCheckCache && !window.YT_AD_PLAYING) {
-    mgkLog(
-      `[Audio DL] Ad detected (timeline=${String(isOnMainTimeline)}, dom=${String(domEvidence)}).`,
-    );
     if (MGK_AD.onAdStart) MGK_AD.onAdStart();
     else window.YT_AD_PLAYING = true;
   }
@@ -329,7 +307,6 @@ function copyBuffer(data) {
 const originalIsTypeSupported = MediaSource.isTypeSupported;
 MediaSource.isTypeSupported = function (mimeType) {
   if (typeof mimeType === 'string' && mimeType.startsWith('audio/webm')) {
-    mgkLog(`[Audio DL] Blocked isTypeSupported: ${mimeType}`);
     return false;
   }
   return originalIsTypeSupported.call(MediaSource, mimeType);
@@ -358,14 +335,7 @@ MediaSource.prototype.addSourceBuffer = function (mimeType) {
     // reference wrote it for sites that auto-advance to the next episode, which a
     // fixed watch URL with the playlist stripped does not do.
     if (_audioSBCount > 1 && window.YT_CAPTURE_IN_PROGRESS) {
-      if (_isYouTube) {
-        mgkLog(
-          `[Audio DL] New audio SourceBuffer #${_audioSBCount} during capture — ad break, continuing.`,
-        );
-      } else {
-        mgkLog(
-          '[Audio DL] New audio SourceBuffer during capture — next video detected, signalling finish.',
-        );
+      if (!_isYouTube) {
         window.YT_NAVIGATION_DETECTED = true;
       }
     }
@@ -377,12 +347,8 @@ MediaSource.prototype.addSourceBuffer = function (mimeType) {
       // MIGAKU: the id arrays index the two above, so they reset together.
       window.YT_AUDIO_CHUNK_INIT_IDS = [];
       window.YT_AUDIO_INIT_SEGMENT_IDS = [];
-      mgkLog('[Audio DL] Audio codec changed, chunks + init reset.');
     }
     window.YT_AUDIO_MIME = mimeType;
-    mgkLog(
-      `[Audio DL] Audio SourceBuffer detected: ${mimeType} (count: ${_audioSBCount})`,
-    );
     window.postMessage({ type: 'YT_AUDIO_SB_DETECTED', mime: mimeType }, '*');
   }
 
@@ -445,9 +411,6 @@ SourceBuffer.prototype.appendBuffer = function (data) {
     // one append or two, so the run is what counts, not each box.
     if (isInitBox && !_mgkPrevChunkWasInit) {
       _mgkInitId++;
-      mgkLog(
-        `[Audio DL] Stream ${_mgkInitId} initialising (${boxType}) after ${window.YT_AUDIO_CHUNKS.length} chunks.`,
-      );
     }
     if (boxType) _mgkPrevChunkWasInit = isInitBox;
 
@@ -487,22 +450,15 @@ function resetState() {
   if (window.YT_CAPTURE_IN_PROGRESS) {
     // Signal the running capture to finish immediately and download
     window.YT_NAVIGATION_DETECTED = true;
-    mgkLog('[Audio DL] Navigation during capture — signalling finish.');
   } else if (_isWorkerWindow) {
     // Worker windows are single-use — NEVER clear chunks.
     // yt-navigate-finish fires on initial load too, wiping audio data
     // that YouTube already sent to the SourceBuffer (first ~30 s).
     // Seeking back won't re-deliver it, so we must keep it.
-    mgkLog(
-      '[Audio DL] Navigation on worker window — keeping chunks (' +
-        (window.YT_AUDIO_CHUNKS || []).length +
-        ' chunks preserved).',
-    );
   } else {
     window.YT_AUDIO_CHUNKS = [];
     window.YT_AUDIO_CHUNK_INIT_IDS = [];
     window.YT_AUDIO_MIME = '';
-    mgkLog('[Audio DL] Navigation detected, state reset.');
   }
 }
 
@@ -569,7 +525,6 @@ new MutationObserver(() => {
 
     const v = document.querySelector('video');
     if (v && isFinite(v.duration) && v.duration > 0) {
-      mgkLog(`[Audio DL] Skipping ad by seeking to end (${v.duration}s).`);
       v.currentTime = v.duration;
       return true;
     }
@@ -585,11 +540,9 @@ new MutationObserver(() => {
     // instead, which does not depend on having noticed the ad at all.
     window._adEverDetected = true;
     window.YT_AD_PLAYING = true;
-    mgkLog('[Audio DL] Ad detected — will skip it; capture continues.');
     // Only speed up / skip ads in worker windows — don't disrupt the
     // user's viewing experience in the root window.
     if (_isWorkerWindow) {
-      mgkLog('[Audio DL] Worker window — speeding up & skipping ad.');
       enforceAdSpeed();
       startAdSkipper();
     }
@@ -602,7 +555,6 @@ new MutationObserver(() => {
     // to neither stream — including the `ended` event that the skip seek above
     // just caused, which must not be mistaken for the video finishing.
     MGK_AD.lastAdEndedAt = Date.now();
-    mgkLog('[Audio DL] Ad ended — resuming audio capture.');
     if (adSpeedInterval) {
       clearInterval(adSpeedInterval);
       adSpeedInterval = null;
@@ -718,7 +670,6 @@ if (
   new URLSearchParams(location.search).has('audiodl') ||
   new URLSearchParams(location.hash.slice(1)).has('audiodl')
 ) {
-  mgkLog('[Audio DL] Worker window detected — auto-muting.');
 
   // Intercept play() to ensure muted before any playback
   const origPlay = HTMLMediaElement.prototype.play;
