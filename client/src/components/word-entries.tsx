@@ -108,7 +108,6 @@ export function WordEntries({
 }) {
   const key = match.matchedKey || match.lemma || match.surface;
   const href = linkToPage ? wordUrl(key, language) : null;
-  const showSurface = key !== match.surface;
   // The pop-up's own pronunciation control, playing the dictionary form — the
   // word the reader's pop-up plays too (its base form, not the surface).
   const forvo = useForvoPronunciations(key, language);
@@ -170,9 +169,6 @@ export function WordEntries({
               expanded={showPronunciations}
               onToggle={() => setShowPronunciations(!showPronunciations)}
             />
-          )}
-          {showSurface && (
-            <span className="text-sm text-muted-foreground">from {match.surface}</span>
           )}
         </div>
         {actions && <div className="mt-2 flex items-center gap-1">{actions}</div>}
