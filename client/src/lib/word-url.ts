@@ -8,8 +8,7 @@
  *
  * The code is ISO 639-1. A few country-code spellings people reach for (`jp`,
  * `cn`, `kr`) are accepted and redirected to the canonical one, so a link has
- * one spelling to be shared under. The pages were at `/word/…` before; App.tsx
- * redirects that prefix here, and must keep doing so for links already shared.
+ * one spelling to be shared under.
  */
 
 const CODE_BY_LANGUAGE: Record<string, string> = {
