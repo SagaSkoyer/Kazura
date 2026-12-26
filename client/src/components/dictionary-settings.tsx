@@ -33,9 +33,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { GripVertical } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
+  dictionariesInstalling,
   getDictionarySource,
   installDictionary,
   listInstalledDictionaries,
+  onDictionariesInstalling,
   onDictionaryProgress,
   rememberDictionaryOrder,
   rememberInstalledIds,
@@ -66,6 +68,9 @@ export function DictionarySettings({
   const [rows, setRows] = useState<CatalogDictionary[]>([]);
   const [localIds, setLocalIds] = useState<Set<number>>(new Set());
   const [busy, setBusy] = useState<Set<number>>(new Set());
+  // Downloads this panel did not start: the header installs the recommended
+  // dictionaries by itself, and those rows must read as installing here too.
+  const [installing, setInstalling] = useState<number[]>(dictionariesInstalling);
   const [progress, setProgress] = useState<Record<number, number>>({});
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -176,6 +181,18 @@ export function DictionarySettings({
         setProgress((p) => ({ ...p, [dictionaryId]: Math.min(100, Math.round((loaded / total) * 100)) }));
       }),
     [],
+  );
+
+  useEffect(
+    () =>
+      onDictionariesInstalling((ids) => {
+        setInstalling(ids);
+        setProgress((p) =>
+          Object.fromEntries(Object.entries(p).filter(([id]) => ids.includes(Number(id)))),
+        );
+        void load();
+      }),
+    [load],
   );
 
   const mark = (id: number, on: boolean) =>
@@ -415,7 +432,7 @@ export function DictionarySettings({
         ) : (
           rows.map((dict, index) => {
             const isLocal = localIds.has(dict.dictionaryId);
-            const isBusy = busy.has(dict.dictionaryId);
+            const isBusy = busy.has(dict.dictionaryId) || installing.includes(dict.dictionaryId);
             const pct = progress[dict.dictionaryId];
             // Reorderable rows are the leading block, so the row's own index is
             // its rank — and 1 is the top, the same number stored in

@@ -719,17 +719,11 @@ first and folds the lemmas in when it lands (`resolveLocalLemmas` in
 `client/src/lib/word-states.ts`, the twin of `lemmaAt` in
 `extension/word-states.js`).
 
-**The site warms the Japanese/Korean analyzer at load, and that is a deliberate
-exception to the rule two sections below.** `layout/header.tsx` calls
-`warmAnalyzer` for the studied language on every page — the speculative
-bandwidth the website otherwise refuses to spend, which is why there is a
-dictionary *nudge* instead of a background installer. The two cases differ: a
-dictionary only enriches a pop-up that already works from the sentence gloss,
-while without the analyzer Japanese and Korean cannot be cut into words at all,
-so the Quick Reader has nothing to show. It stores bytes and builds no engine,
-and it is once per language for the life of the browser profile, not once per
-visit. Do not "fix" the inconsistency by removing it, and do not use it to
-justify a dictionary warm.
+**The site warms the Japanese/Korean analyzer at load.** `layout/header.tsx`
+calls `warmAnalyzer` for the studied language on every page, because without the
+analyzer Japanese and Korean cannot be cut into words at all, so the Quick Reader
+has nothing to show. It stores bytes and builds no engine, and it is once per
+language for the life of the browser profile, not once per visit.
 
 ## A reading is for logographic scripts only
 
@@ -1737,19 +1731,31 @@ not put a disabled "Working…" (or otherwise greyed) button back: for a 75 MB
 bundle it sits there for a minute looking pressable while saying in words what
 the bar is already saying in pixels.
 
-**The website has no warm, so it nudges.** `dictionary-settings.tsx` is the only
-install path on kazura.io, so `layout/header.tsx` raises a toast — "No
-dictionaries downloaded", with an **Open Settings** action — when
-`dictionaryPresence()` answers a definite false shortly after load. That
-presence check is `hasAnyDictionary()` with its third answer kept: null means
-"could not tell", which the lookup path folds into false and the nudge declines
-to report. Two flags keep it from nagging, `kazura_dictionary_nudge_shown`
-(sessionStorage, one per tab) and `kazura_dictionary_nudge_dismissed`
-(localStorage, retired once the user takes the action), because a toast cannot
-tell a deliberate close from an unread timeout. Do not give the website a
-background installer to make it match the extension: bandwidth spent
-speculatively on a page the user may be passing through is not the same trade as
-an extension warming the browser it lives in.
+**The website installs the recommended dictionaries itself, but only into a
+browser that has none at all.** Shortly after load, `layout/header.tsx` runs
+`installRecommendedDictionaries` (`client/src/lib/dictionary-store.ts`) when
+`dictionaryPresence()` answers a definite false: no dictionary for any language,
+here or in the extension. That check is `hasAnyDictionary()` with its third
+answer kept: null means "could not tell" and does nothing. Unlike the
+extension's warm there is no seeded flag, by decision: removing the last
+dictionary means the next page load installs them again. Four rules:
+
+- It uses the account's own `lastLanguage`, never the header's
+  `selectedLanguage`, whose Japanese default would download the wrong language
+  for a new user who is still in onboarding.
+- An account that already has dictionaries gets those, not the recommended ones
+  on top; the button in the pop-up below adds the recommended ones too.
+- Every install goes through `installDictionary`, which shares one in-flight
+  promise per id, and Settings draws a download it did not start as installing.
+- One tab at a time, by a Web Lock; another tab answers `busy` and stays quiet.
+
+Only when that fails, or the language has nothing recommended, does it raise the
+"No dictionaries installed" pop-up, with **Install recommended** (left out when
+there are none) and **Upload your own**, which opens Settings. Two flags keep it
+from nagging, `kazura_dictionary_nudge_shown` (sessionStorage, one per tab) and
+`kazura_dictionary_nudge_dismissed` (localStorage, set by going to Settings);
+neither stops the install. It is a toast with `dim`, which is for a toast that
+asks something: do not dim the page for a report.
 
 `BUNDLE_SCHEMA_VERSION` is declared in `Dictionary_Conversion/build_dictionary.py`,
 `python-server/dictionary_json.py`, `extension/dictionary-worker.js` and

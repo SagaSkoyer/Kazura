@@ -212,29 +212,19 @@ export function getRememberedInstalledIds(): number[] {
   }
 }
 
-/* ---------- "Nothing downloaded yet" nudge ----------
+/* ---------- "No dictionaries installed" pop-up ----------
  *
- * The website installs nothing on its own. The extension warms every
- * recommended dictionary in the background (`warmRecommendedDictionaries`) and
- * its popup carries a banner when that warm did not finish; here the Settings
- * dialog is the only install path there is, so a browser whose owner has never
- * opened the cog has an empty OPFS and every word pop-up comes up with no
- * Dictionary block — and nothing on the page says that is what is missing.
- * `layout/header.tsx` points at the cog once; these two flags are what stop it
- * becoming a nag.
+ * `layout/header.tsx` installs the recommended dictionaries by itself in a
+ * browser that has none, and raises this pop-up only when that did not work.
+ * These two flags stop it becoming a nag; neither one stops the install.
  *
  * Two of them, because a toast cannot tell "closed it deliberately" from "timed
- * out unread" — Radix reports both as a close, and `use-toast` owns
- * `onOpenChange`. So the session flag covers the second case, one nudge per tab
- * rather than one per reload, and the localStorage flag covers the first:
- * opening the dictionary list from the toast is an explicit answer and retires
- * it for good. That is the same acknowledgement the extension banner's "Not
- * now" records in `kazura_dictionary_recommend_dismissed`, and it is
- * remembered for the same reason — a user who removed their dictionaries on
- * purpose looks exactly like one who never had any.
+ * out unread". The session flag covers both, one pop-up per tab rather than one
+ * per reload; the localStorage flag is set by going to Settings from it, which
+ * is an explicit answer and retires it for good.
  *
- * Keyed by user and not by language, unlike the mirrors above: what is being
- * reported is an empty OPFS, and OPFS holds every language's bundles at once.
+ * Keyed by user and not by language: what is being reported is an empty OPFS,
+ * and OPFS holds every language's bundles at once.
  */
 const NUDGE_DISMISSED_KEY = 'kazura_dictionary_nudge_dismissed';
 const NUDGE_SHOWN_KEY = 'kazura_dictionary_nudge_shown';
@@ -631,11 +621,141 @@ export const listInstalledDictionaries = async (): Promise<number[]> => {
   return call<{ installed: number[] }>('list').then((r) => r.installed);
 };
 
-export const installDictionary = (payload: {
-  dictionaryId: number;
-  url: string;
-  schemaVersion?: number;
-}) => call<{ dictionaryId: number; bytes: number; entryCount: number }>('install', payload);
+type InstallPayload = { dictionaryId: number; url: string; schemaVersion?: number };
+type InstallResult = { dictionaryId: number; bytes: number; entryCount: number };
+
+const installing = new Map<number, Promise<InstallResult>>();
+const installListeners = new Set<(ids: number[]) => void>();
+
+/** The dictionaries downloading right now, whoever started them. */
+export const dictionariesInstalling = (): number[] => Array.from(installing.keys());
+
+export function onDictionariesInstalling(listener: (ids: number[]) => void): () => void {
+  installListeners.add(listener);
+  return () => {
+    installListeners.delete(listener);
+  };
+}
+
+/** One in-flight install per id: the background install and a press on Add in
+ *  Settings would otherwise both unlink and re-import the same OPFS file. */
+export function installDictionary(payload: InstallPayload): Promise<InstallResult> {
+  const id = payload.dictionaryId;
+  const running = installing.get(id);
+  if (running) return running;
+  const announce = () => installListeners.forEach((listener) => listener(dictionariesInstalling()));
+  const run = call<InstallResult>('install', payload).finally(() => {
+    installing.delete(id);
+    announce();
+  });
+  installing.set(id, run);
+  announce();
+  return run;
+}
+
+/* ---------- Recommended dictionaries ----------
+ *
+ * The website's counterpart of `warmRecommendedDictionaries` in the extension's
+ * background.js, run by the header only for a browser with no dictionaries at
+ * all, and by the pop-up's "Install recommended".
+ */
+
+/** `none`: this language has nothing to install. `busy`: another tab is on it. */
+export type RecommendedOutcome = 'installed' | 'none' | 'failed' | 'busy';
+
+const AUTO_INSTALL_LOCK = 'kazura-dictionary-recommended';
+const automaticInstalls = new Map<string, Promise<RecommendedOutcome>>();
+
+async function runRecommendedInstall(
+  userId: number,
+  language: string,
+  pressed: boolean,
+): Promise<RecommendedOutcome> {
+  try {
+    const lang = encodeURIComponent(language);
+    const [catalogRes, mineRes] = await Promise.all([
+      fetch(`/api/dictionaries/catalog?language=${lang}`),
+      fetch(`/api/users/${userId}/dictionaries?language=${lang}`),
+    ]);
+    if (!catalogRes.ok || !mineRes.ok) return 'failed';
+    const catalog: any[] = (await catalogRes.json()).dictionaries ?? [];
+    const mine: any[] = (await mineRes.json()).dictionaries ?? [];
+    rememberDictionaryNames([...catalog, ...mine]);
+
+    // The account's own list is what this user chose, on some other device, so
+    // it is what a new browser gets. The recommended ones are added to it only
+    // when it is empty, or when they were asked for by name.
+    const queue = mine.filter((d) => d.bundleUrl);
+    const order: number[] = mine.map((d) => d.dictionaryId);
+    let attachFailed = false;
+    if (pressed || queue.length === 0) {
+      const wanted = catalog.filter(
+        (d) => d.recommendedRank != null && d.bundleUrl && !order.includes(d.dictionaryId),
+      );
+      // In turn, not together: the server appends each at the end of the
+      // priority order, and the catalog is already in rank order.
+      for (const dict of wanted) {
+        const res = await fetch(`/api/users/${userId}/dictionaries/${dict.dictionaryId}/install`, {
+          method: 'POST',
+        });
+        if (!res.ok) {
+          attachFailed = true;
+          continue;
+        }
+        order.push(dict.dictionaryId);
+        queue.push(dict);
+      }
+    }
+    // Remembering an order also makes its language the studied one, which would
+    // be wrong if the reader has switched since. Let the switch back re-sync.
+    if (studiedLanguage() === language) rememberDictionaryOrder(language, order);
+    else orderSynced.delete(`${userId}:${language}`);
+
+    if (queue.length === 0) return attachFailed ? 'failed' : 'none';
+
+    let installed = 0;
+    for (const dict of queue) {
+      try {
+        await installDictionary({
+          dictionaryId: dict.dictionaryId,
+          url: dict.bundleUrl,
+          schemaVersion: dict.bundleSchemaVersion ?? undefined,
+        });
+        installed += 1;
+        // Per dictionary, so lookups can use the first while the rest download.
+        rememberInstalledIds(await listInstalledDictionaries());
+      } catch (err) {
+        console.warn('[kazura] could not install dictionary', dict.title, err);
+      }
+    }
+    return installed > 0 ? 'installed' : 'failed';
+  } catch (err) {
+    console.warn('[kazura] could not install the recommended dictionaries', err);
+    return 'failed';
+  }
+}
+
+/** Install the recommended dictionaries for a language. Automatic runs happen
+ *  once per page load; `pressed` always tries again. One tab at a time. */
+export function installRecommendedDictionaries(
+  userId: number,
+  language: string,
+  { pressed = false }: { pressed?: boolean } = {},
+): Promise<RecommendedOutcome> {
+  const key = `${userId}:${language}`;
+  const earlier = automaticInstalls.get(key);
+  if (earlier && !pressed) return earlier;
+  const attempt = async (): Promise<RecommendedOutcome> => {
+    const work = () => runRecommendedInstall(userId, language, pressed);
+    if (!navigator.locks) return work();
+    return navigator.locks.request(AUTO_INSTALL_LOCK, { ifAvailable: true }, async (lock) =>
+      lock ? work() : 'busy',
+    );
+  };
+  const run = attempt();
+  if (!pressed) automaticInstalls.set(key, run);
+  return run;
+}
 
 export const removeDictionary = (dictionaryId: number) =>
   call<{ dictionaryId: number }>('remove', { dictionaryId });

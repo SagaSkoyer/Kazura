@@ -141,3 +141,8 @@ Tailwind sizes on the website.
 6. A new token, neutral or type step lands in `extension/ui-tokens.css` and in
    this file first, and only for a concrete need. A new **hue** is a question
    for the project owner (see `CLAUDE.md`).
+7. A small pop-up that asks something, or that the reader opened to read, may
+   dim the page behind it: `Dim` (`client/src/components/ui/dim.tsx`), 60%
+   black, always with a visible close button. Today that is the signed-out
+   page's (i) and the "No dictionaries installed" pop-up. A toast that only
+   reports something never dims.

@@ -19,6 +19,7 @@ import {
   dictionaryNudgeSuppressed,
   dictionaryPresence,
   dismissDictionaryNudge,
+  installRecommendedDictionaries,
   markDictionaryNudgeShown,
   syncDictionaryOrder,
 } from "@/lib/dictionary-store";
@@ -30,10 +31,9 @@ import { ocrReaderAvailable } from "@/lib/ocr-reader";
 import { DesktopCaptureButtons } from "@/components/desktop-app";
 import bookLogoCream from "@assets/kazura-book-logo-cream.png";
 
-/* How long the dictionary nudge waits before it appears (see the effect in
- * Header). Long enough that it arrives as a notification rather than as part of
- * the page painting itself, and long enough for the first render's own work —
- * preferences, last document, the dictionary order sync — to be off the wire. */
+/* How long the dictionary check waits (see the effect in Header). Long
+ * enough for the first render's own work — preferences, last document, the
+ * dictionary order sync — to be off the wire. */
 const DICTIONARY_NUDGE_DELAY_MS = 2500;
 
 // Shared sidebar row styling
@@ -144,14 +144,10 @@ export default function Header() {
    * and does not build an engine, because a wasm heap built for a Quick Reader
    * nobody opened would cost memory for nothing.
    *
-   * This IS the speculative bandwidth the website otherwise declines to spend —
-   * the dictionary nudge below exists precisely so that nothing downloads a
-   * 75 MB bundle on a page the reader may be passing through. The two are
-   * different cases: a dictionary only enriches a pop-up that already works
-   * from the sentence gloss, while without the analyzer this language cannot be
-   * cut into words at all, so the Quick Reader has nothing to show. It is also
-   * once per language for the lifetime of the browser profile (the Cache API,
-   * keyed by URL), not once per visit. Recorded as a decision in CLAUDE.md.
+   * Without the analyzer this language cannot be cut into words at all, so the
+   * Quick Reader has nothing to show. It is once per language for the lifetime
+   * of the browser profile (the Cache API, keyed by URL), not once per visit.
+   * Recorded as a decision in CLAUDE.md.
    *
    * Nine of the eleven study languages return immediately, and every failure is
    * swallowed: it costs the first paste a download and must never surface as an
@@ -162,50 +158,73 @@ export default function Header() {
     void warmAnalyzer(selectedLanguage);
   }, [user?.id, selectedLanguage]);
 
-  /* Nudge a browser that has no dictionaries in it towards Settings.
+  /* Install the recommended dictionaries in a browser that has none at all.
    *
-   * The Settings page is the website's only install path — nothing here
-   * downloads a dictionary by itself the way the extension's warm does — so an
-   * account that has never opened it gets word pop-ups with no Dictionary block
-   * at all, and no sign anywhere that a download is what is missing. Here
-   * rather than on the reader for the same reason `syncDictionaryOrder` is: the
-   * header is the one component every page has, and it holds the link to the
-   * page the toast offers to open.
+   * Without one, word pop-ups have no Dictionary block and nothing on the page
+   * says why. Here because the header is the one component every page has.
    *
    * `dictionaryPresence()` is the lookup path's own check, so it asks the
-   * extension first: a user whose dictionaries live there is not nudged about
-   * an OPFS copy this origin does not need. Its null is "could not tell", and
-   * is left alone rather than reported as an empty browser. The suppression
-   * flags are read before it, not after, because an empty hint makes it boot
-   * the SQLite pool to go and look — work worth skipping entirely for the user
-   * who has already answered.
+   * extension first: a user whose dictionaries live there needs no copy here.
+   * Its null is "could not tell", and is left alone rather than read as empty.
+   *
+   * Keyed on the account's own language, never `selectedLanguage`, whose
+   * "Japanese" default would download Japanese for a new user who is still
+   * choosing a language.
+   *
+   * The pop-up is only for when that did not work: the download failed, or the
+   * language has no recommended dictionary to offer.
    */
+  const accountLanguage = user?.lastLanguage;
   useEffect(() => {
     const userId = user?.id;
-    if (!userId || dictionaryNudgeSuppressed(userId)) return;
+    if (!userId || !accountLanguage) return;
     let cancelled = false;
+
+    const installPressed = async () => {
+      toast({ title: "Installing dictionaries in the background" });
+      const outcome = await installRecommendedDictionaries(userId, accountLanguage, {
+        pressed: true,
+      });
+      if (outcome === "failed") {
+        toast({
+          title: "Could not install the dictionaries",
+          description: "Check your connection, or add one from Settings.",
+        });
+      }
+    };
+
     const timer = setTimeout(async () => {
-      const present = await dictionaryPresence();
-      if (cancelled || present !== false) return;
+      if ((await dictionaryPresence()) !== false || cancelled) return;
+      const outcome = await installRecommendedDictionaries(userId, accountLanguage);
+      if (cancelled || outcome === "installed" || outcome === "busy") return;
+      if (dictionaryNudgeSuppressed(userId)) return;
       markDictionaryNudgeShown(userId);
       toast({
-        title: "No dictionaries downloaded",
-        description:
-          "Word pop-ups have no definitions to show yet. Download one from Settings.",
-        // Longer than the 5s default: this one asks for a decision rather than
-        // reporting something that already happened. Radix pauses the timer on
-        // hover and focus, so reaching for the button does not race it.
+        title: "No dictionaries installed: word pop-ups won't show definitions",
+        dim: true,
+        // Longer than the 5s default: this one asks for a decision. Radix pauses
+        // the timer on hover and focus.
         duration: 15000,
         action: (
-          <ToastAction
-            altText="Open dictionary settings"
-            onClick={() => {
-              dismissDictionaryNudge(userId);
-              navigate("/settings");
-            }}
-          >
-            Open Settings
-          </ToastAction>
+          <>
+            {outcome !== "none" && (
+              <ToastAction
+                altText="Install recommended dictionaries"
+                onClick={() => void installPressed()}
+              >
+                Install recommended
+              </ToastAction>
+            )}
+            <ToastAction
+              altText="Upload your own dictionary in Settings"
+              onClick={() => {
+                dismissDictionaryNudge(userId);
+                navigate("/settings");
+              }}
+            >
+              Upload your own
+            </ToastAction>
+          </>
         ),
       });
     }, DICTIONARY_NUDGE_DELAY_MS);
@@ -213,7 +232,7 @@ export default function Header() {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [user?.id, toast]);
+  }, [user?.id, accountLanguage, toast]);
   const [savedLanguages, setSavedLanguages] = useState<string[]>([]);
   const [lastDocument, setLastDocument] = useState<{ user_document_id: number; title: string; current_sentence: number } | null>(null);
   const [location, navigate] = useLocation();

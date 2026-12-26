@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
-import { Info } from 'lucide-react';
+import { Info, X } from 'lucide-react';
+import { Dim } from '@/components/ui/dim';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { cn } from '@/lib/utils';
 
@@ -9,11 +10,14 @@ import { cn } from '@/lib/utils';
 export function InfoHover({
   label,
   className,
+  dim = false,
   children,
 }: {
   label: string;
   /** The icon's colour, for the ground it sits on. */
   className: string;
+  /** Dim the rest of the page while it is open, and draw a close button. */
+  dim?: boolean;
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -38,6 +42,7 @@ export function InfoHover({
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
+      {dim && <Dim show={open} className="z-40" />}
       <PopoverTrigger asChild>
         <button
           type="button"
@@ -62,9 +67,25 @@ export function InfoHover({
         onPointerLeave={leave}
         onOpenAutoFocus={(e) => hovered.current && e.preventDefault()}
         onCloseAutoFocus={(e) => hovered.current && e.preventDefault()}
-        className="w-[26rem] max-w-[calc(100vw-2rem)] text-support leading-relaxed"
+        className={cn(
+          'w-[26rem] max-w-[calc(100vw-2rem)] text-support leading-relaxed',
+          dim && 'pr-10',
+        )}
       >
         {children}
+        {dim && (
+          <button
+            type="button"
+            aria-label="Close"
+            onClick={() => {
+              window.clearTimeout(closeTimer.current);
+              setOpen(false);
+            }}
+            className="absolute right-2 top-2 rounded-md p-1 text-muted-foreground transition-colors hover:text-foreground"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        )}
       </PopoverContent>
     </Popover>
   );
