@@ -185,10 +185,15 @@ the TwoTone mark inside the 66dp safe circle of a 108dp canvas, on a plate of
 the brand cream (`ic_launcher_background`). `ANDROID_DENSITIES` /
 `ANDROID_PLAN` in the script.
 
+The website's tab icon is the extension's `icon16` / `icon32` / `icon48`,
+linked from `client/index.html` by relative path so Vite resolves and ships
+them. An absolute path to a file outside `client/` is left out of the build
+silently, and the server answers it with `index.html`.
+
 The script lives outside `extension/` on purpose: everything under
 `extension/icons/` is recursed into the published zip.
 
-**The extension's and desktop app's icons are TwoTone and everything else is
+**The extension's and desktop app's icons, and the site's tab icon, are TwoTone and everything else is
 bare cream, and that split is the point.** The mark ships with no background, so its ink has to survive
 whatever is behind it. Everywhere cream is kept — the popup app bar, the player
 splash, the site header, the signed-out word page — the surface behind it is one we
