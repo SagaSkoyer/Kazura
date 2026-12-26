@@ -13,6 +13,9 @@ type ToasterToast = ToastProps & {
   title?: React.ReactNode
   description?: React.ReactNode
   action?: ToastActionElement
+  /** Dim the page behind it, and stack the actions under the text. For a toast
+   *  that asks something; a report of what already happened must not. */
+  dim?: boolean
 }
 
 const actionTypes = {

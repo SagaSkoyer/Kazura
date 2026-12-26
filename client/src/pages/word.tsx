@@ -1,19 +1,16 @@
 /* A word's shareable page: `kazura.io/word/<code>/<word>`, e.g.
  * `/word/ja/食べる`. See `@/lib/word-url` for why the word itself is the id.
  *
- * Opens WITHOUT sign-in, because the point of the URL is to be sent to someone.
- * What anyone may see comes from `GET /api/public/words/<language>/<word>` —
- * shared, catalog-level facts about the (word, language) pair, and the place
- * cross-user information about a word will accumulate. Everything per-user is
- * layered on for a signed-in viewer only:
+ * Opens WITHOUT sign-in, because the point of the URL is to be sent to someone,
+ * and shows a signed-out visitor the same card. What anyone may see comes from
+ * `GET /api/public/words/<language>/<word>`: shared, catalog-level facts about
+ * the (word, language) pair, including its entries in the language's
+ * recommended dictionaries.
  *
- *   - dictionary entries, which live in that viewer's own OPFS bundles, and
- *     only for the language they are studying — a lookup never crosses
- *     languages (see the Dictionaries section of CLAUDE.md), so a Korean page
- *     viewed while studying Japanese says so rather than asking the Japanese
- *     dictionaries about a Korean word;
- *   - the word pop-up's pronunciation control, whose audio routes need a
- *     session (and TTS costs money, so it stays behind one).
+ * A signed-in viewer studying this language gets their own installed
+ * dictionaries instead, in their own order; the public entries fill in when
+ * those have nothing. The viewer's dictionaries are never asked about another
+ * language's word (see the Dictionaries section of CLAUDE.md).
  *
  * Signed in, it renders inside the app's own layout; signed out, inside a
  * minimal public shell (`PublicWordShell`) whose Sign in keeps the URL, so the
@@ -28,11 +25,23 @@ import { useAuth } from "@/contexts/AuthContext";
 import { LANGUAGES } from "@/lib/languages";
 import { parseWordRoute, wordUrl } from "@/lib/word-url";
 import { WordEntries, keysFor, lookupFirstHit, type WordMatch } from "@/components/word-entries";
+import type { DictionaryResult } from "@/lib/dictionary-store";
 import { getFrequencyTier } from "@/pages/document-reader";
 import LoginPage from "@/pages/login";
 import bookLogoCream from "@assets/kazura-book-logo-cream.png";
 
-type PublicWord = { language: string; word: string; frequencyCommunity: number | null };
+type PublicWord = {
+  language: string;
+  word: string;
+  frequencyCommunity: number | null;
+  matchedKey?: string;
+  dictionaries?: DictionaryResult[];
+  /** The server is still fetching a dictionary; asking again may find more. */
+  dictionariesPending?: boolean;
+};
+
+const PENDING_RETRY_MS = 2000;
+const PENDING_RETRIES = 30;
 
 export default function WordPage({ params }: { params: { lang: string; word: string } }) {
   const { user, isAuthenticated } = useAuth();
@@ -46,20 +55,35 @@ export default function WordPage({ params }: { params: { lang: string; word: str
 
   const [info, setInfo] = useState<PublicWord | null>(null);
   const [missing, setMissing] = useState(false);
+  const [settled, setSettled] = useState(false);
   useEffect(() => {
     if (!route) return;
     let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
     setInfo(null);
     setMissing(false);
-    fetch(`/api/public/words/${encodeURIComponent(route.language)}/${encodeURIComponent(route.word)}`)
-      .then(async (response) => {
+    setSettled(false);
+    const url = `/api/public/words/${encodeURIComponent(route.language)}/${encodeURIComponent(route.word)}`;
+    const load = async (retries: number) => {
+      let pending = false;
+      try {
+        const response = await fetch(url);
+        const data: PublicWord | null = response.ok ? await response.json() : null;
         if (cancelled) return;
         if (response.status === 404) setMissing(true);
-        else if (response.ok) setInfo(await response.json());
-      })
-      .catch(() => {});
+        if (data) setInfo(data);
+        pending = !!data?.dictionariesPending;
+      } catch {
+        /* offline: settled with whatever is already here */
+      }
+      if (cancelled) return;
+      if (pending && retries > 0) timer = setTimeout(() => load(retries - 1), PENDING_RETRY_MS);
+      else setSettled(true);
+    };
+    void load(PENDING_RETRIES);
     return () => {
       cancelled = true;
+      clearTimeout(timer);
     };
   }, [route?.language, route?.word]);
 
@@ -93,6 +117,20 @@ export default function WordPage({ params }: { params: { lang: string; word: str
     );
   }
 
+  // The viewer's own entries when they have any, the public ones otherwise —
+  // but not before the viewer's lookup is in, or the card would swap under them.
+  const ownPending = studying && !match?.results;
+  const searching = ownPending || !settled;
+  const shown: WordMatch =
+    ownPending || match?.results?.length
+      ? match ?? { surface: route.word, lemma: "", matchedKey: null, results: null }
+      : {
+          surface: route.word,
+          lemma: "",
+          matchedKey: info?.dictionaries?.length ? info.matchedKey ?? null : null,
+          results: info?.dictionaries ?? null,
+        };
+
   const flag = LANGUAGES.find((l) => l.name === route.language)?.flag;
   const tier = getFrequencyTier(info?.frequencyCommunity);
 
@@ -112,37 +150,16 @@ export default function WordPage({ params }: { params: { lang: string; word: str
         <CopyLinkButton word={route.word} language={route.language} />
       </div>
 
-      {isAuthenticated ? (
-        <>
-          <WordEntries
-            match={match ?? { surface: route.word, lemma: "", matchedKey: null, results: [] }}
-            language={route.language}
-            linkToPage={false}
-          />
-          {!studying && (
-            <p className="text-sm text-muted-foreground">
-              Your dictionaries are for {user?.lastLanguage || "another language"}. Switch your
-              studied language to {route.language} to see {route.language} dictionary entries
-              here.
-            </p>
-          )}
-          {studying && match?.results === null && (
-            <p className="flex items-center gap-2 text-sm text-muted-foreground">
-              <Loader2 className="h-4 w-4 animate-spin" />
-              Searching your dictionaries…
-            </p>
-          )}
-          {studying && match?.results?.length === 0 && (
-            <p className="text-sm text-muted-foreground">
-              None of your installed dictionaries has an entry for this word.
-            </p>
-          )}
-        </>
-      ) : (
-        <section className="rounded-lg border bg-card p-4">
-          <p className="font-reader text-2xl">{route.word}</p>
-        </section>
-      )}
+      <WordEntries match={shown} language={route.language} linkToPage={false} />
+      {!shown.results?.length &&
+        (searching ? (
+          <p className="flex items-center gap-2 text-sm text-muted-foreground">
+            <Loader2 className="h-4 w-4 animate-spin" />
+            Searching dictionaries…
+          </p>
+        ) : (
+          <p className="text-sm text-muted-foreground">No dictionary has an entry for this word.</p>
+        ))}
     </div>
   );
 }
@@ -189,9 +206,6 @@ export function PublicWordShell({ params }: { params: { lang: string; word: stri
       </header>
       <main className="p-4 sm:p-6 md:p-8 space-y-4">
         <WordPage params={params} />
-        <p className="max-w-3xl mx-auto text-sm text-muted-foreground">
-          Sign in to see this word in your dictionaries and hear it pronounced.
-        </p>
       </main>
     </div>
   );

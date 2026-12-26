@@ -64,8 +64,9 @@ export function PronunciationButtons({
 /* Expandable pronunciation list: every Forvo speaker, then synthesized speech
  * last. TTS sits at the bottom because it is the fallback — a real speaker is
  * preferred whenever there is one — but it is always offered, so a word whose
- * only Forvo recording is poor still has somewhere to go. */
-export function PronunciationList({ forvo }: { forvo: Forvo }) {
+ * only Forvo recording is poor still has somewhere to go. `tts={false}` drops it
+ * for a signed-out visitor, whom the synthesis route refuses. */
+export function PronunciationList({ forvo, tts = true }: { forvo: Forvo; tts?: boolean }) {
   return (
     <div className="mt-2 space-y-1 max-h-32 overflow-y-auto">
       {forvo.pronunciations.map((p) => (
@@ -87,23 +88,25 @@ export function PronunciationList({ forvo }: { forvo: Forvo }) {
           )}
         </div>
       ))}
-      <div className="flex items-center text-xs gap-1.5">
-        <button
-          data-audio-control="true"
-          onClick={() => forvo.playingId === FALLBACK_ID ? forvo.stop() : forvo.playFallback()}
-          className="p-0.5 hover:bg-muted rounded transition-colors shrink-0"
-          disabled={forvo.fallbackLoading}
-        >
-          {forvo.playingId === FALLBACK_ID ? (
-            <Pause className="w-3 h-3" />
-          ) : (
-            <Play className="w-3 h-3" />
-          )}
-        </button>
-        <span className="flex-1 truncate opacity-70">
-          {forvo.fallbackLoading ? "Generating…" : `TTS (${WORD_TTS_VOICE})`}
-        </span>
-      </div>
+      {tts && (
+        <div className="flex items-center text-xs gap-1.5">
+          <button
+            data-audio-control="true"
+            onClick={() => forvo.playingId === FALLBACK_ID ? forvo.stop() : forvo.playFallback()}
+            className="p-0.5 hover:bg-muted rounded transition-colors shrink-0"
+            disabled={forvo.fallbackLoading}
+          >
+            {forvo.playingId === FALLBACK_ID ? (
+              <Pause className="w-3 h-3" />
+            ) : (
+              <Play className="w-3 h-3" />
+            )}
+          </button>
+          <span className="flex-1 truncate opacity-70">
+            {forvo.fallbackLoading ? "Generating…" : `TTS (${WORD_TTS_VOICE})`}
+          </span>
+        </div>
+      )}
     </div>
   );
 }

@@ -215,11 +215,14 @@ export default function LoginPage() {
             Learn Languages Through Real Content
           </h1>
           <p className="mx-auto mt-5 max-w-2xl text-xl leading-relaxed text-white/80">
-            A <strong className="font-semibold italic">free &amp; open source</strong> all-in-one
-            toolkit to make immersion in native content accessible to learners at every{" "}
+            A{" "}
             <span className="whitespace-nowrap">
-              level
-              <InfoHover label="Why we build Kazura" className="text-white/60 hover:text-white">
+              <strong className="font-semibold italic">free &amp; open source</strong>
+              <InfoHover
+                dim
+                label="Why we build Kazura"
+                className="-mr-1.5 text-white/60 hover:text-white"
+              >
                 This site's goal is not to make money. I believe it's socially valuable to help
                 people understand new cultures, connect with others, and have fun along the way (
                 <Link
@@ -230,7 +233,9 @@ export default function LoginPage() {
                 </Link>
                 )
               </InfoHover>
-            </span>
+            </span>{" "}
+            all-in-one toolkit to make immersion in native content accessible to learners at every
+            level
           </p>
         </div>
       </header>

@@ -39,6 +39,7 @@ import {
 import { useForvoPronunciations } from "@/hooks/use-forvo";
 import { PronunciationButtons, PronunciationList } from "@/components/word-pronunciation";
 import { BrowsePicker } from "@/components/browse-picker";
+import { useAuth } from "@/contexts/AuthContext";
 import { wordUrl } from "@/lib/word-url";
 
 export type WordMatch = {
@@ -111,6 +112,10 @@ export function WordEntries({
   // The pop-up's own pronunciation control, playing the dictionary form — the
   // word the reader's pop-up plays too (its base form, not the surface).
   const forvo = useForvoPronunciations(key, language);
+  // Synthesized speech needs a session, so a signed-out visitor to the word
+  // page is offered the recordings alone, and no speaker when there are none.
+  const { isAuthenticated } = useAuth();
+  const canPlay = isAuthenticated || forvo.pronunciations.length > 0;
   const [showPronunciations, setShowPronunciations] = useState(false);
   const stopAudio = forvo.stop;
   useEffect(() => stopAudio, [stopAudio]);
@@ -159,17 +164,21 @@ export function WordEntries({
           ) : (
             <span className="font-reader text-2xl">{key}</span>
           )}
-          <PronunciationButtons
-            forvo={forvo}
-            expanded={showPronunciations}
-            onToggle={() => setShowPronunciations(!showPronunciations)}
-          />
+          {canPlay && (
+            <PronunciationButtons
+              forvo={forvo}
+              expanded={showPronunciations}
+              onToggle={() => setShowPronunciations(!showPronunciations)}
+            />
+          )}
           {showSurface && (
             <span className="text-sm text-muted-foreground">from {match.surface}</span>
           )}
         </div>
         {actions && <div className="mt-2 flex items-center gap-1">{actions}</div>}
-        {showPronunciations && <PronunciationList forvo={forvo} />}
+        {canPlay && showPronunciations && (
+          <PronunciationList forvo={forvo} tts={isAuthenticated} />
+        )}
       </div>
 
       {entry && (
