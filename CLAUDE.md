@@ -34,16 +34,35 @@ or user data here.**
 Names that still say "sentencio" (S3 buckets, prefixes, retired Anki note types)
 point at things that already exist. Do not rename them.
 
-A push here publishes the extension and app builds but deploys no website. The
-website goes live when `kazura-server` moves
-its `CLIENT_REF` to a commit of this repository.
+A push to `beta` that touches the site also ships it: `.github/workflows/ship-site.yml`
+builds it, then writes the commit into `kazura-server`'s `CLIENT_REF` on `beta`,
+which rebuilds beta.kazura.io. If a change needs a new `/api` route, push the
+server first. kazura.io changes only when `kazura-server`'s `beta` is merged into
+its `main`.
 
-## Pull requests and merges go to `beta`, never `main`
+## Two repositories: decide which one a change belongs in
 
-Branch from `beta`, open every pull request against `beta`, and merge only into
-`beta`. Set the base explicitly when creating a PR rather than relying on the
-repository's default branch. Do not push to `main`, open a PR against it or
-merge into it: the user does the `beta` to `main` PR and merge by hand.
+The project is `Kazura` (clients, public) and `kazura-server` (server, private).
+This is `Kazura`. Before editing, work out which one owns the change, and
+commit it there, whichever one the session was opened in:
+
+| Change | Repository |
+|---|---|
+| Website, extension, desktop companion, Android app, UI tokens, icons, their CI and docs | `Kazura` |
+| `/api` routes, database schema, Gemini prompts, server tokenization, dictionary building, the server's Python dependencies, `Dockerfile` and Railway deploy | `kazura-server` |
+| A rule in "Rules that live in both repositories", or a client feature that needs a new or changed `/api` route | both, server first |
+
+If the owning repository is not in the session, add it (or ask for it) rather
+than putting the change in the wrong one. Never put server code, or a detail of it,
+here: this repository is meant to be public.
+
+## Commit only to `beta`, never `main`
+
+In both repositories, commit and push to `beta` and no other branch. If the user
+asks for a pull request, set its base to `beta` explicitly rather than relying on
+the repository's default branch. **Only the user ever merges to `main`**: do not
+push to it, open a PR against it or merge into it, even when the work is
+finished and tested.
 
 ## Keep the docs current
 
@@ -428,10 +447,8 @@ whole cue in one shot costs one call for the whole line and leaves a row behind.
 Do not reintroduce a per-word gloss route.
 
 `extension/lemma-index.js` is the lemmatize step between the two, and it is a
-**precomputed table, not rules** — the method the Migaku build in
-`WORKING_ADDON_READ_ONLY_DO_NOT_EDIT/` uses (read-only; do not edit it). One
-JSON per language, listed in `LEMMA_TABLE_URLS` in `extension/config.js` and
-served from a public, **versioned** URL, surface form → lemma. The URL is the
+**precomputed table, not rules**. One JSON per language, listed in
+`LEMMA_TABLE_URLS` in `extension/config.js` and served from a public, **versioned** URL, surface form → lemma. The URL is the
 cache key — a replacement table ships as a new filename (`Chinese.json.gz` →
 `Chinese.v2.json.gz`), because overwriting bytes at an unchanged URL ships nothing:
 every client already has that URL cached in `chrome.storage.local`. Do not

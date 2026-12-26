@@ -6,16 +6,14 @@
  *
  * This is a precomputed index, not an algorithm
  * --------------------------------------------
- * The method is taken from the working Migaku build in
- * `WORKING_ADDON_READ_ONLY_DO_NOT_EDIT/`, whose `core/` directory answers this
- * question with data rather than rules:
+ * One table per language answers the question with data rather than rules:
  *
- *   core/en.json, es.json, fr.json, de.json, it.json, pt.json, vi.json
+ *   the alphabetic languages
  *     surface form -> [[lemma, pos, pronunciation, gender, inflectionLabels]]
  *     e.g. "15ms" -> [["15M", "propn", "", "", "PlrNtr"]]
  *          "2as"  -> [["2o",  "adj",   "", "", "PlrNtr"]]
  *
- *   core/zh.json, yue.json
+ *   Chinese
  *     surface -> [[trad+simp, pinyin, pos, otherScript]]. Chinese does not
  *     inflect, so the index is there for SEGMENTATION rather than lemmatization.
  *
@@ -64,8 +62,7 @@
   if (window.KazuraLemmaIndex) return;
 
   // Language name -> file code. These are the names the surfaces use
-  // (`popupLanguage()` / `state.language`), and the codes match Migaku's own
-  // file naming so a table exported from there drops straight in.
+  // (`popupLanguage()` / `state.language`).
   const FILE_CODES = {
     English: "en",
     Spanish: "es",
@@ -181,7 +178,7 @@
   /* Normalize a surface form to the shape the table is keyed by.
    *
    * NFKC to match `storage.normalize_text()` and everything else in the
-   * pipeline, then lowercased — Migaku's tables are keyed lowercase ("15ms",
+   * pipeline, then lowercased — the tables are keyed lowercase ("15ms",
    * "2as", "3ª"), which is what makes a sentence-initial capital resolve
    * without a separate case-folded index. Lowercasing is the identity for the
    * scripts that have no case.
@@ -193,7 +190,7 @@
 
   /* Build the lookup Map from the parsed file.
    *
-   * Accepts Migaku's array-of-arrays shape and a plain surface->lemma object,
+   * Accepts the array-of-arrays shape and a plain surface->lemma object,
    * because a hand-built or exported table is much easier to produce in the
    * simple form and there is no reason to reject it. Both normalize to the
    * same internal record.
@@ -482,8 +479,8 @@
    * The surface itself leads: most tokens already ARE their lemma, and a table
    * that maps a word to something else should not displace the literal reading
    * when the literal reading is what the user's vocabulary holds. Then the
-   * table's own analyses, in file order — Migaku keeps ambiguity as several
-   * entries rather than resolving it, and so do we.
+   * table's own analyses, in file order: ambiguity is kept as
+   * several entries rather than resolved.
    */
   function candidates(surface, language) {
     const form = typeof surface === "string" ? surface.normalize("NFKC") : "";
@@ -517,7 +514,7 @@
   /* Whether this span is a word the table knows at all, regardless of the
    * user's vocabulary.
    *
-   * Used by the segmenter rather than the painter. Migaku's zh.json exists for
+   * Used by the segmenter rather than the painter. The Chinese table exists for
    * exactly this: Chinese does not inflect, so the index's job there is to say
    * where one word ends and the next begins.
    */
