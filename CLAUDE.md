@@ -34,9 +34,11 @@ or user data here.**
 Names that still say "sentencio" (S3 buckets, prefixes, retired Anki note types)
 point at things that already exist. Do not rename them.
 
-A push here publishes the extension and app builds but deploys no website. The
-website goes live when `kazura-server` moves
-its `CLIENT_REF` to a commit of this repository.
+A push to `beta` that touches the site also ships it: `.github/workflows/ship-site.yml`
+builds it, then writes the commit into `kazura-server`'s `CLIENT_REF` on `beta`,
+which rebuilds beta.kazura.io. If a change needs a new `/api` route, push the
+server first. kazura.io changes only when `kazura-server`'s `beta` is merged into
+its `main`.
 
 ## Pull requests and merges go to `beta`, never `main`
 

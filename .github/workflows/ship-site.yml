@@ -1,0 +1,84 @@
+# Puts a website change on beta.kazura.io. Railway builds the site from the
+# commit named in kazura-server's CLIENT_REF, so this writes the pushed commit
+# there, on kazura-server's `beta`, and Railway rebuilds. kazura.io changes only
+# when kazura-server's `beta` is merged into its `main`.
+#
+# SERVER_REPO_TOKEN is a fine-grained token with Contents read and write on
+# kazura-server alone. Pushes to `beta` are the only trigger: never add
+# pull_request here, which would run a stranger's code beside that token.
+name: Ship the site to beta
+
+on:
+  push:
+    branches: [beta]
+    paths:
+      - "client/**"
+      # The site imports the tokenizer, analyzer and lemma index from here.
+      - "extension/**"
+      - "attached_assets/**"
+      - "package.json"
+      - "package-lock.json"
+      - "vite.config.ts"
+      - "tailwind.config.ts"
+      - "postcss.config.js"
+      - "tsconfig.json"
+      - ".github/workflows/ship-site.yml"
+
+# A newer push replaces an older one still building.
+concurrency:
+  group: ship-site
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  # Its own job, so nothing npm installs ever runs beside the token.
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npm run build
+
+  ship:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Point kazura-server's beta at this commit
+        env:
+          GH_TOKEN: ${{ secrets.SERVER_REPO_TOKEN }}
+          FILE: repos/SagaSkoyer/kazura-server/contents/CLIENT_REF
+        run: |
+          set -euo pipefail
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::The SERVER_REPO_TOKEN secret is not set, so beta.kazura.io was not updated."
+            exit 1
+          fi
+          # The write names the version of the file it replaces, so it is refused
+          # if someone pushed in between. Read again and retry.
+          for attempt in 1 2 3; do
+            current=$(gh api "$FILE?ref=beta")
+            if [ "$(jq -r .content <<<"$current" | base64 -d | tr -d '[:space:]')" = "$GITHUB_SHA" ]; then
+              echo "already at $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            if gh api -X PUT "$FILE" --silent \
+              -f branch=beta \
+              -f message="Ship Kazura ${GITHUB_SHA:0:7} to beta" \
+              -f content="$(echo "$GITHUB_SHA" | base64 -w0)" \
+              -f sha="$(jq -r .sha <<<"$current")"; then
+              echo "beta.kazura.io is rebuilding from $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            sleep 3
+          done
+          echo "::error::Could not update CLIENT_REF in kazura-server."
+          exit 1
