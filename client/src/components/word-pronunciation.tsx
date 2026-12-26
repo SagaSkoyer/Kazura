@@ -31,7 +31,7 @@ export function PronunciationButtons({
       <button
         data-audio-control="true"
         onClick={() => forvo.playingId ? forvo.stop() : forvo.playFirst()}
-        className="p-1 hover:bg-muted rounded transition-colors"
+        className="p-1 hover:bg-ui-surface-hover rounded transition-colors"
         title="Listen to pronunciation"
         disabled={forvo.fallbackLoading}
       >
@@ -46,7 +46,7 @@ export function PronunciationButtons({
       <button
         data-audio-control="true"
         onClick={onToggle}
-        className="p-0.5 hover:bg-muted rounded transition-colors"
+        className="p-0.5 hover:bg-ui-surface-hover rounded transition-colors"
         title={forvo.pronunciations.length > 0 ? "Other pronunciations" : "Pronunciation options"}
       >
         <ChevronDown
@@ -74,7 +74,7 @@ export function PronunciationList({ forvo, tts = true }: { forvo: Forvo; tts?: b
           <button
             data-audio-control="true"
             onClick={() => forvo.playingId === p.id ? forvo.stop() : forvo.play(p.id)}
-            className="p-0.5 hover:bg-muted rounded transition-colors shrink-0"
+            className="p-0.5 hover:bg-ui-surface-hover rounded transition-colors shrink-0"
           >
             {forvo.playingId === p.id ? (
               <Pause className="w-3 h-3" />
@@ -93,7 +93,7 @@ export function PronunciationList({ forvo, tts = true }: { forvo: Forvo; tts?: b
           <button
             data-audio-control="true"
             onClick={() => forvo.playingId === FALLBACK_ID ? forvo.stop() : forvo.playFallback()}
-            className="p-0.5 hover:bg-muted rounded transition-colors shrink-0"
+            className="p-0.5 hover:bg-ui-surface-hover rounded transition-colors shrink-0"
             disabled={forvo.fallbackLoading}
           >
             {forvo.playingId === FALLBACK_ID ? (

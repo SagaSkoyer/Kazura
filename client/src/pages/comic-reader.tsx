@@ -1227,7 +1227,7 @@ export function WordPanel({
         </section>
       ) : (
         <>
-          <WordEntries match={match} language={language} linkToPage={false} actions={actions} />
+          <WordEntries match={match} language={language} linkToPage={false} actions={actions} floating />
           {match.results.length === 0 && (
             <p className="-mt-1 rounded-b-lg border border-t-0 bg-card px-4 pb-3 text-sm text-muted-foreground">
               No entry in your installed dictionaries.

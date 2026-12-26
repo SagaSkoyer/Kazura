@@ -212,6 +212,7 @@ export default function WordLookup({ feed, embedded = false }: { feed?: TextFeed
                 onChange={setInputText}
                 onSubmit={() => void runLookup(inputText)}
                 busy={isLooking}
+                onPage
               />
             </div>
           </div>

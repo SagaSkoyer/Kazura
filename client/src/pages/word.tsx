@@ -19,7 +19,7 @@
 
 import { useEffect, useState } from "react";
 import { useLocation } from "wouter";
-import { Check, Link2, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/AuthContext";
 import { LANGUAGES } from "@/lib/languages";
@@ -132,26 +132,25 @@ export default function WordPage({ params }: { params: { lang: string; word: str
           results: info?.dictionaries ?? null,
         };
 
-  const flag = LANGUAGES.find((l) => l.name === route.language)?.flag;
   const tier = getFrequencyTier(info?.frequencyCommunity);
 
   return (
     <div className="max-w-3xl mx-auto space-y-4">
-      <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-        {flag}
-        <span>{route.language}</span>
-        {tier && (
-          <span
-            title={tier.tooltip}
-            className="rounded-full border border-border/60 bg-muted/60 px-2 py-0.5 text-2xs font-medium uppercase tracking-wide text-foreground/70"
-          >
-            {tier.label}
-          </span>
-        )}
-        <CopyLinkButton word={route.word} language={route.language} />
-      </div>
-
-      <WordEntries match={shown} language={route.language} linkToPage={false} />
+      <WordEntries
+        match={shown}
+        language={route.language}
+        linkToPage={false}
+        badge={
+          tier && (
+            <span
+              title={tier.tooltip}
+              className="rounded-full border border-border/60 bg-ui-surface px-2 py-0.5 text-2xs font-medium uppercase tracking-wide text-foreground/70"
+            >
+              {tier.label}
+            </span>
+          )
+        }
+      />
       {!shown.results?.length &&
         (searching ? (
           <p className="flex items-center gap-2 text-sm text-muted-foreground">
@@ -165,33 +164,12 @@ export default function WordPage({ params }: { params: { lang: string; word: str
   );
 }
 
-function CopyLinkButton({ word, language }: { word: string; language: string }) {
-  const [copied, setCopied] = useState(false);
-  const path = wordUrl(word, language);
-  if (!path) return null;
-  return (
-    <button
-      type="button"
-      onClick={() => {
-        void navigator.clipboard?.writeText(`${window.location.origin}${path}`).then(() => {
-          setCopied(true);
-          setTimeout(() => setCopied(false), 1500);
-        });
-      }}
-      className="ml-auto inline-flex items-center gap-1 rounded px-2 py-1 text-xs hover:bg-muted"
-      title="Copy a link to this page"
-    >
-      {copied ? <Check className="h-3.5 w-3.5" /> : <Link2 className="h-3.5 w-3.5" />}
-      {copied ? "Copied" : "Copy link"}
-    </button>
-  );
-}
-
 /* Opens another word's page in the language of the one on screen. The text is
  * taken as the word itself: the server looks it up, nothing is parsed here. */
 function PublicWordSearch({ language }: { language: string }) {
   const [, setLocation] = useLocation();
   const [text, setText] = useState("");
+  const flag = LANGUAGES.find((l) => l.name === language)?.flag;
 
   const search = () => {
     const path = wordUrl(text, language);
@@ -208,6 +186,13 @@ function PublicWordSearch({ language }: { language: string }) {
       onChange={setText}
       onSubmit={search}
       maxLength={100}
+      trailing={
+        flag && (
+          <span role="img" aria-label={language} title={language}>
+            {flag}
+          </span>
+        )
+      }
     />
   );
 }

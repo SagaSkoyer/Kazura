@@ -97,6 +97,8 @@ export function WordEntries({
   language,
   linkToPage = true,
   actions,
+  badge,
+  floating = false,
 }: {
   match: WordMatch;
   language: string;
@@ -105,6 +107,11 @@ export function WordEntries({
   /** A row of controls under the headword — the Comics pop-up's word-status
    *  buttons and Pickaxe. The Dictionary page and the word page pass none. */
   actions?: ReactNode;
+  /** A pill beside the pronunciation control. */
+  badge?: ReactNode;
+  /** The Comics pop-up: over a page image, where the card needs its outline
+   *  and the pop-up surface. On a page, tone alone separates it. */
+  floating?: boolean;
 }) {
   const key = match.matchedKey || match.lemma || match.surface;
   const href = linkToPage ? wordUrl(key, language) : null;
@@ -149,7 +156,13 @@ export function WordEntries({
   const showReading = reading && reading !== headword;
 
   return (
-    <section className="rounded-lg border bg-card p-4 space-y-3">
+    <section
+      className={`rounded-lg border p-4 space-y-3 ${
+        floating
+          ? "bg-card"
+          : "border-transparent bg-ui-bg-secondary [.color-scheme-contrast_&]:border-border"
+      }`}
+    >
       <div>
         <div className="flex flex-wrap items-center gap-x-2">
           {href ? (
@@ -170,6 +183,7 @@ export function WordEntries({
               onToggle={() => setShowPronunciations(!showPronunciations)}
             />
           )}
+          {badge}
         </div>
         {actions && <div className="mt-2 flex items-center gap-1">{actions}</div>}
         {canPlay && showPronunciations && (
@@ -207,7 +221,7 @@ export function WordEntries({
                 <button
                   type="button"
                   onClick={() => step(-1)}
-                  className="rounded p-0.5 text-foreground/30 transition-colors hover:bg-muted hover:text-foreground/70"
+                  className="rounded p-0.5 text-foreground/30 transition-colors hover:bg-ui-surface-hover hover:text-foreground/70"
                   aria-label="Previous dictionary entry"
                 >
                   <ChevronLeft className="h-4 w-4" />
@@ -232,7 +246,7 @@ export function WordEntries({
                 <button
                   type="button"
                   onClick={() => step(1)}
-                  className="rounded p-0.5 text-foreground/30 transition-colors hover:bg-muted hover:text-foreground/70"
+                  className="rounded p-0.5 text-foreground/30 transition-colors hover:bg-ui-surface-hover hover:text-foreground/70"
                   aria-label="Next dictionary entry"
                 >
                   <ChevronRight className="h-4 w-4" />
