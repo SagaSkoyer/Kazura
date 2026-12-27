@@ -130,13 +130,13 @@ export default function Create() {
           />
         </div>
 
-        <div className="flex justify-end items-center gap-3 pt-4">
+        <div className="flex flex-wrap justify-end items-center gap-3 pt-4">
           <Select
             value={translationMode}
             onValueChange={(value: "beginner" | "advanced") => setTranslationMode(value)}
             disabled={isTranslating}
           >
-            <SelectTrigger className="w-64">
+            <SelectTrigger className="w-full sm:w-64">
               <SelectValue placeholder="Select translation mode" />
             </SelectTrigger>
             <SelectContent>
@@ -150,6 +150,7 @@ export default function Create() {
               nothing to translate yet. Keep the two in step. */}
           <Button
             variant="outline"
+            className="w-full sm:w-auto"
             onClick={handleSubmit}
             disabled={isTranslating || !title.trim() || !sourceText.trim()}
           >
