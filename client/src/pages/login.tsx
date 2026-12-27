@@ -215,16 +215,18 @@ export default function LoginPage() {
             Learn Languages Through Real Content
           </h1>
           <p className="mx-auto mt-5 max-w-2xl text-xl leading-relaxed text-white/80">
-            A{" "}
+            A free all-in-one toolkit to make immersion in native content accessible to learners at
+            every{" "}
             <span className="whitespace-nowrap">
-              <strong className="font-semibold italic">free &amp; open source</strong>
+              level
               <InfoHover
                 dim
                 label="Why we build Kazura"
                 className="-mr-1.5 text-white/60 hover:text-white"
               >
-                This site's goal is not to make money. I believe it's socially valuable to help
-                people understand new cultures, connect with others, and have fun along the way (
+                This site's goal is not to make money. I made this because I believe it's
+                socially valuable to help people understand new cultures, connect with others, and
+                have fun along the way (
                 <Link
                   href="/about-me"
                   className="underline underline-offset-4 transition hover:opacity-80"
@@ -233,9 +235,7 @@ export default function LoginPage() {
                 </Link>
                 )
               </InfoHover>
-            </span>{" "}
-            all-in-one toolkit to make immersion in native content accessible to learners at every
-            level
+            </span>
           </p>
         </div>
       </header>
@@ -569,7 +569,7 @@ function FeatureCard({
   // scheme paints both paper white, so there alone the outline stays.
   return (
     <div
-      className="flex flex-col rounded-2xl border border-transparent bg-card p-6 text-left [.color-scheme-contrast_&]:border-border"
+      className="flex flex-col rounded-2xl border border-transparent bg-ui-bg-secondary p-6 text-left [.color-scheme-contrast_&]:border-border"
     >
       <div className="flex items-center gap-2.5">
         <span className="shrink-0">{icon}</span>
