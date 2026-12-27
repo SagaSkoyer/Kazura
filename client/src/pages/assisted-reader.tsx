@@ -53,19 +53,18 @@ function LibrarySkeleton() {
   return (
     <div className="divide-y divide-border" aria-hidden="true">
       {[0, 1, 2].map((i) => (
-        <div
-          key={i}
-          className="flex items-center gap-4 py-5"
-        >
-          <div className="flex-1 space-y-2">
-            <div
-              className="reader-skeleton h-5"
-              style={{ width: `${[58, 42, 66][i]}%` }}
-            />
-            <div className="reader-skeleton h-4 w-40 max-w-[60%]" />
-            <div className="reader-skeleton h-2 w-full rounded-full" />
+        <div key={i} className="py-5">
+          <div
+            className="reader-skeleton h-6"
+            style={{ width: `${[58, 42, 66][i]}%` }}
+          />
+          <div className="flex h-9 items-center gap-4">
+            <div className="reader-skeleton h-4 w-36 shrink-0 sm:w-56" />
+            <div className="min-w-0 flex-1 md:px-6">
+              <div className="reader-skeleton h-2 w-full rounded-full" />
+            </div>
+            <div className="reader-skeleton h-9 w-8 shrink-0" />
           </div>
-          <div className="reader-skeleton h-9 w-9 shrink-0" />
         </div>
       ))}
     </div>
@@ -343,38 +342,42 @@ export default function AssistedReader() {
                  button's own hover, so both step up one inside the row. */
               <div key={doc.id} className="py-2">
                 <div
-                  className="group relative -mx-3 flex items-center gap-4 rounded-md px-3 py-3 transition-colors hover:bg-ui-surface-hover"
+                  className="group relative -mx-3 rounded-md px-3 py-3 transition-colors hover:bg-ui-surface-hover"
                 >
-                  <div className="min-w-0 flex-1 space-y-2">
-                    <h3 className="break-words font-medium text-foreground">
-                      <a
-                        href={`/r/read/${doc.id}`}
-                        className="outline-none after:absolute after:inset-0 after:rounded-md after:content-[''] focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-ring"
-                      >
-                        {doc.title}
-                      </a>
-                    </h3>
-                    <p className="text-sm text-muted-foreground">
-                      {doc.sentences.length} sentences • {doc.currentSentence === 1 ? "New!" : `${Math.round(doc.progress)}% complete`}
+                  <h3 className="break-words font-medium text-foreground">
+                    <a
+                      href={`/r/read/${doc.id}`}
+                      className="outline-none after:absolute after:inset-0 after:rounded-md after:content-[''] focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-ring"
+                    >
+                      {doc.title}
+                    </a>
+                  </h3>
+                  {/* Counts, bar and trash share one centre line. The counts
+                      hold a fixed width from `sm` up so every bar starts and
+                      ends at the same place down the list. */}
+                  <div className="flex items-center gap-4">
+                    <p className="shrink-0 text-sm tabular-nums text-muted-foreground sm:w-56">
+                      {doc.sentences.length} sentences • {doc.currentSentence === 1 ? "New!" : <>{Math.round(doc.progress)}%<span className="hidden sm:inline"> complete</span></>}
                     </p>
-                    {doc.currentSentence > 1 && (
-                      <Progress
-                        value={doc.progress}
-                        className="h-2 transition-colors group-hover:bg-ui-button-secondary-hover"
-                      />
-                    )}
+                    <div className="min-w-0 flex-1 md:px-6">
+                      {doc.currentSentence > 1 && (
+                        <Progress
+                          value={doc.progress}
+                          className="h-2 transition-colors group-hover:bg-ui-button-secondary-hover"
+                        />
+                      )}
+                    </div>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setPendingDelete(doc)}
+                      className="relative z-10 shrink-0 p-2 text-destructive hover:bg-ui-button-secondary-hover hover:text-destructive"
+                      aria-label={`Delete ${doc.title}`}
+                      title="Delete document"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
                   </div>
-
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setPendingDelete(doc)}
-                    className="relative z-10 shrink-0 p-2 text-destructive hover:bg-ui-button-secondary-hover hover:text-destructive"
-                    aria-label={`Delete ${doc.title}`}
-                    title="Delete document"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
                 </div>
               </div>
             ))}
