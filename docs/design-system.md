@@ -136,7 +136,8 @@ Tailwind sizes on the website.
    none in Monochrome (nor do the popup's tiles); eReader - Contrast keeps theirs, because its surface and
    page are both white and tone cannot separate them.
    The signed-out page's three feature cards are `--ui-bg-secondary` too, matching
-   its "To Begin" card.
+   its "To Begin" card, and so are the dashboard's four; the dashboard's
+   continue-reading book sits on the page with no card.
    The word pages follow the same rule: the entries card is `--ui-bg-secondary`
    with no outline, and the dictionary search field is `--ui-bg-secondary` on a
    page or `--ui-bg-primary` in the signed-out header bar. That field is the one input without a border in Monochrome; the Comics pop-up's card, which

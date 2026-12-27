@@ -312,7 +312,7 @@ in sync. Reasoning in the traps section of `docs/project-overview.md`.
 
 When a surface needs a new component, copy the shape of the site's
 equivalent rather than inventing one — the popup's tile is the dashboard's
-"Start something" card, its settings are the Settings page's grouped rows, and
+feature card, its settings are the Settings page's grouped rows, and
 the splash's app bar is the brand block (the bare cream mark, no tile, beside
 the serif wordmark), which the site itself now draws only on the signed-out word
 page. Do not put it back on the sidebar: it was removed for simplicity.
