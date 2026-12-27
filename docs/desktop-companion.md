@@ -141,14 +141,14 @@ another view. There was a grip glyph here instead until it became clear that a
 the wheel across its whole rectangle,** transparent or not. So the renderer
 measures `.chrome`'s bottom edge and reports *only* the height (`shell:height`,
 `setControlsHeight`); the width is always the window's. The cost is real and
-accepted: the top ~34px of the site cannot be clicked or scrolled, which over
-the sidebar clips the upper part of its first row (Resume, or Watch Video when
-there is nothing to resume). That is what a title bar
-costs, and it is the reason nothing but the icons' own height may be added to
+accepted: the top ~34px of the site cannot be clicked or scrolled. That is what
+a title bar costs, and it is the reason nothing but the icons' own height may be added to
 the strip — do not pad it, and do not give it a background to make it look like
-a bar. (The site is not asked to leave room for it either: a companion-only
-rule on the site is the thing this app does not do, and the window meets site
-builds older than itself.)
+a bar. The site leaves room for it in one place: inside the companion the sidebar
+starts 36px down (`pt-9` in `client/src/components/layout/header.tsx`) instead
+of 16, because its first row is a button (Resume, or Watch Video) and the strip
+took the upper half of it. If the strip grows, grow that with it. No other page
+content makes room, and none should.
 
 **A site older than this has no buttons.** Its sidebar has no capture buttons
 and no Watch Video, and its Settings is a dialog with no Desktop app group. The
