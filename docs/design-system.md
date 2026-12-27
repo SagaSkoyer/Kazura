@@ -100,12 +100,13 @@ values.
 
 ## Type
 
-Seven steps on a 4px baseline. Use the `font` shorthand tokens in CSS, or the
+Eight steps on a 4px baseline. Use the `font` shorthand tokens in CSS, or the
 Tailwind sizes on the website.
 
 | Role | Token | Size / line | Weight | Face | Tailwind |
 |---|---|---|---|---|---|
 | Page title | `--ui-type-title` | 28 / 36 | 600 | Literata | `text-2xl` (`3xl` aliases it) |
+| Featured item (the dashboard's current book) | `--ui-type-feature` | 24 / 32 | 600 | Literata | `text-feature` |
 | Section heading | `--ui-type-section` | 20 / 28 | 600 | Literata | `text-xl` |
 | Component heading | `--ui-type-component` | 16 / 24 | 600 | Inter | `text-base` (`lg` aliases it) |
 | Body | `--ui-type-body` | 14 / 22 | 400 | Inter | `text-sm` |
