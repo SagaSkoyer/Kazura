@@ -1050,10 +1050,7 @@ export default function Vocabulary() {
 
             {/* Pagination Controls */}
             {filteredVocabulary.length > wordsPerPage && (
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="text-sm text-muted-foreground">
-                  Showing {startIndex + 1}-{Math.min(endIndex, filteredVocabulary.length)} of {filteredVocabulary.length} words
-                </div>
+              <div className="flex justify-end">
                 <div className="flex items-center space-x-2">
                   <Button
                     variant="soft"
@@ -1177,10 +1174,7 @@ export default function Vocabulary() {
 
               {/* Blocked Words Pagination Controls */}
               {filteredBlockedWords.length > wordsPerPage && (
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="text-sm text-muted-foreground">
-                    Showing {blockedStartIndex + 1}-{Math.min(blockedEndIndex, filteredBlockedWords.length)} of {filteredBlockedWords.length} blocked words
-                  </div>
+                <div className="flex justify-end">
                   <div className="flex items-center space-x-2">
                     <Button
                       variant="soft"
