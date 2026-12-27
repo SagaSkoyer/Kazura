@@ -210,9 +210,9 @@ export default function ComicsLibrary() {
             Comics
           </h2>
           <Button
-            variant="outline"
+            variant="soft"
             size="sm"
-            className="rounded-full"
+            className="rounded-xl"
             disabled={adding}
             onClick={() => {
               setAddError("");
