@@ -47,15 +47,17 @@ export default function Dashboard() {
 
       {/* Continue reading: the book and its Resume, straight on the page */}
       {lastDocument && (
-        <section aria-label="Continue reading" className="flex items-center gap-5">
-          <div aria-hidden="true" className="h-24 w-[70px] shrink-0 rounded-l-[5px] rounded-r-lg bg-gradient-to-br from-primary to-[var(--book-edge)] shadow-[inset_6px_0_0_rgba(0,0,0,0.14),0_4px_10px_-4px_rgba(0,0,0,0.3)]" />
-          <div className="min-w-0">
-            <h2 className="font-serif text-lg font-semibold truncate">{lastDocument.title}</h2>
+        <section aria-label="Continue reading" className="flex gap-5">
+          <div aria-hidden="true" className="h-[88px] w-16 shrink-0 rounded-l-[5px] rounded-r-lg bg-gradient-to-br from-primary to-[var(--book-edge)] shadow-[inset_6px_0_0_rgba(0,0,0,0.14),0_4px_10px_-4px_rgba(0,0,0,0.3)]" />
+          {/* Title's capitals on the book's top edge, button on its bottom edge:
+              the negative margin takes up the line box's space above them. */}
+          <div className="flex min-w-0 flex-col items-start justify-between">
+            <h2 className="-mt-1 max-w-full truncate font-serif text-lg font-semibold leading-tight sm:-mt-1.5 sm:text-xl sm:leading-tight">{lastDocument.title}</h2>
             <Button
               variant="secondary"
               size="sm"
               onClick={() => navigate(`/r/read/${lastDocument.user_document_id}`)}
-              className="mt-3 bg-ui-button-secondary hover:bg-ui-button-secondary-hover"
+              className="bg-ui-button-secondary hover:bg-ui-button-secondary-hover"
             >
               <Play className="fill-current" /> Resume
             </Button>
