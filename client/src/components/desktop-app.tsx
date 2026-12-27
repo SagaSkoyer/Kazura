@@ -1,3 +1,4 @@
+import { softSelectContent, softSelectTrigger } from "@/components/ui/select";
 import { useEffect, useState } from "react";
 import { Camera, Search } from "lucide-react";
 
@@ -134,7 +135,7 @@ function HotkeyButton({ field, value }: { field: HotkeyField; value: string }) {
       onKeyDown={onKeyDown}
       onBlur={() => setListening(false)}
       className={cn(
-        "h-8 w-[172px] shrink-0 rounded-md border bg-muted px-2 text-xs tabular-nums transition-colors",
+        "h-8 w-[172px] shrink-0 rounded-xl border border-transparent bg-ui-button-soft px-2 text-xs font-semibold tabular-nums transition-colors hover:bg-ui-button-soft-hover",
         listening && "border-primary",
       )}
     >
@@ -148,7 +149,7 @@ function HotkeyButton({ field, value }: { field: HotkeyField; value: string }) {
  * it — it is on the same page, directly above or below. */
 export function Row({ label, hint, children }: { label: string; hint?: React.ReactNode; children: React.ReactNode }) {
   return (
-    <div className="flex items-center justify-between gap-3 border-t border-border/60 px-3 py-2.5 first:border-t-0">
+    <div className="flex items-center justify-between gap-3 border-t border-ui-border-soft px-3 py-2.5 first:border-t-0">
       <div className="flex min-w-0 flex-col">
         <span className="text-sm">{label}</span>
         {hint && <span className="text-xs text-muted-foreground">{hint}</span>}
@@ -188,7 +189,7 @@ export function DesktopAppSettings() {
     <div className="space-y-5">
       <section className="space-y-1">
         <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Capture</h3>
-        <div className="rounded-lg border bg-card/50">
+        <div className="soft-panel">
           <Row label="Parse text" hint="Grab a region and read it in the Quick Reader">
             <HotkeyButton field="captureHotkey" value={settings.captureHotkey} />
           </Row>
@@ -204,13 +205,13 @@ export function DesktopAppSettings() {
 
       <section className="space-y-1">
         <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Text recognition</h3>
-        <div className="rounded-lg border bg-card/50">
+        <div className="soft-panel">
           <Row label="Engine" hint={engine?.description}>
             <Select value={settings.ocrEngine} onValueChange={(ocrEngine) => write({ ocrEngine })}>
-              <SelectTrigger className="h-8 w-[172px] shrink-0">
+              <SelectTrigger className={cn("h-8 w-[172px] shrink-0", softSelectTrigger)}>
                 <SelectValue />
               </SelectTrigger>
-              <SelectContent>
+              <SelectContent className={softSelectContent}>
                 {engines.map((option) => (
                   <SelectItem key={option.id} value={option.id}>{option.label}</SelectItem>
                 ))}
@@ -225,10 +226,10 @@ export function DesktopAppSettings() {
                 value={settings.fallbackEngine ?? "none"}
                 onValueChange={(value) => write({ fallbackEngine: value === "none" ? null : value })}
               >
-                <SelectTrigger className="h-8 w-[172px] shrink-0">
+                <SelectTrigger className={cn("h-8 w-[172px] shrink-0", softSelectTrigger)}>
                   <SelectValue />
                 </SelectTrigger>
-                <SelectContent>
+                <SelectContent className={softSelectContent}>
                   <SelectItem value="none">Nothing</SelectItem>
                   {engines.map((option) => (
                     <SelectItem key={option.id} value={option.id}>{option.label}</SelectItem>
@@ -248,7 +249,7 @@ export function DesktopAppSettings() {
               onKeyDown={(event) => {
                 if (event.key === "Enter") event.currentTarget.blur();
               }}
-              className="h-8 w-[92px] shrink-0 rounded-md border bg-muted px-2 text-xs"
+              className="h-8 w-[92px] shrink-0 rounded-xl border border-ui-border-soft bg-transparent px-2 text-xs"
             />
           </Row>
           {toggle("autoParse", "Parse as soon as text arrives", "Off means the text is dropped in and waits for Parse")}
@@ -258,7 +259,7 @@ export function DesktopAppSettings() {
 
       <section className="space-y-1">
         <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Window</h3>
-        <div className="rounded-lg border bg-card/50">
+        <div className="soft-panel">
           <Row label="Opacity" hint="See a little of what is behind the reader">
             <div className="flex shrink-0 items-center gap-2">
               <input

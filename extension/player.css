@@ -197,7 +197,7 @@ h1, h2, h3, h4 {
   gap: 10px;
   padding: 12px 20px;
   background: var(--sidebar);
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--ui-border-soft);
 }
 /* header.tsx: the bare cream mark, `h-9 w-9 object-contain`, with no tile
    behind it — the sidebar dropped its gradient tile and this bar follows. The
@@ -258,12 +258,12 @@ h1, h2, h3, h4 {
    buttons inside it. */
 .dropzone {
   width: min(620px, 100%);
-  background: var(--card);
-  border: 2px dashed var(--border-strong);
-  border-radius: var(--radius);
+  background: var(--ui-bg-secondary);
+  border-radius: var(--ui-radius-lg);
   padding: 36px 32px;
   text-align: center;
   transition: border-color .15s, background .15s;
+  border: 2px dashed var(--ui-border);
 }
 .dropzone.-dragging {
   border-color: var(--primary);
@@ -302,17 +302,17 @@ h1, h2, h3, h4 {
    brightness bump this used to do). */
 button {
   font-family: inherit;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--border-strong);
+  border-radius: var(--ui-radius-soft);
   font-size: 14px;
-  font-weight: 500;
+  font-weight: 600;
   padding: 9px 16px;
   cursor: pointer;
-  background: transparent;
+  background: var(--ui-button-soft);
   color: var(--text);
   transition: background .15s, border-color .15s, color .15s;
+  border: 1px solid transparent;
 }
-button:hover { background: var(--card-hover); }
+button:hover { background: var(--ui-button-soft-hover); }
 button.-primary {
   background: var(--primary);
   border-color: var(--primary);
@@ -325,10 +325,9 @@ button.-primary:hover {
 }
 /* The site's `secondary` variant: a filled neutral chip, hovering to 80%. */
 button.-secondary {
-  background: var(--card-hover);
-  border-color: var(--card-hover);
+  background: var(--ui-surface-hover);
 }
-button.-secondary:hover { background: color-mix(in srgb, var(--card-hover) 80%, var(--bg)); }
+button.-secondary:hover { background: color-mix(in srgb, var(--ui-text-primary) 8%, var(--ui-surface-hover)); }
 
 /* One focus treatment for every control, matching the site's
    `focus-visible:ring-2 ring-ring ring-offset-2 ring-offset-background`. The
@@ -417,7 +416,7 @@ input:focus-visible,
   background: var(--s-bar-fill);
   backdrop-filter: blur(var(--s-bar-blur));
   -webkit-backdrop-filter: blur(var(--s-bar-blur));
-  border-bottom: 1px solid var(--s-bar-border);
+  border-bottom: 0;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.34);
   transform: translateY(-100%);
   opacity: 0;
@@ -450,7 +449,6 @@ input:focus-visible,
   transition: color .15s ease, border-color .15s ease, background-color .15s ease, transform .18s ease;
 }
 .player__peek:hover {
-  border-color: var(--s-bar-border);
   background: rgba(255, 255, 255, 0.08);
   color: var(--s-bar-text);
 }
@@ -481,7 +479,6 @@ input:focus-visible,
   font-size: 12px;
 }
 .player__back:hover {
-  border-color: var(--s-bar-border);
   background: rgba(255, 255, 255, 0.08);
 }
 /* Occupies the slot the card fills with `.s-topbar-status`, and is drawn the
@@ -531,16 +528,16 @@ input:focus-visible,
   height: 30px;
   padding: 0 9px;
   color: var(--s-bar-text);
-  background: rgba(0, 0, 0, 0.25);
-  border: 1px solid var(--s-bar-border);
-  border-radius: 7px;
+  background: color-mix(in srgb, var(--ui-n100) 10%, transparent);
+  border-radius: var(--ui-radius-md);
   font: inherit;
   font-size: 12px;
   cursor: pointer;
+  border: 0;
+  font-weight: 600;
 }
 .player__dd-btn:hover {
-  background: rgba(0, 0, 0, 0.25);
-  border-color: color-mix(in srgb, var(--s-bar-primary) 45%, var(--s-bar-border));
+  background: color-mix(in srgb, var(--ui-n100) 16%, transparent);
 }
 /* A track the picker committed to but hasn't finished loading yet — see
    fillEmbeddedTrackInBackground. */
@@ -548,7 +545,7 @@ input:focus-visible,
   opacity: 0.42;
   cursor: default;
 }
-.player__dd-btn:disabled:hover { border-color: var(--s-bar-border); }
+.player__dd-btn:disabled:hover { background: color-mix(in srgb, var(--ui-n100) 10%, transparent); }
 .player__dd-label { flex: 0 0 auto; color: var(--s-bar-muted); white-space: nowrap; }
 .player__dd-value { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
 .player__dd-caret { display: inline-flex; flex: 0 0 auto; color: var(--s-bar-muted); }
@@ -572,9 +569,9 @@ input:focus-visible,
   background: var(--s-bar-fill);
   backdrop-filter: blur(var(--s-bar-blur));
   -webkit-backdrop-filter: blur(var(--s-bar-blur));
-  border: 1px solid var(--s-bar-border);
-  border-radius: 8px;
+  border-radius: var(--ui-radius-soft);
   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
+  border: 0;
 }
 .player__dd-menu.hidden { display: none; }
 .player__dd-item { display: flex; align-items: center; gap: 6px; padding: 7px 9px; color: var(--s-bar-text); background: transparent; border: 0; border-radius: 5px; font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
@@ -875,7 +872,6 @@ html.sntc-shift .subov__w:hover:not(.-open) { background: transparent; }
   background: transparent;
 }
 .player__gear:hover {
-  border-color: var(--s-bar-border);
   background: rgba(255, 255, 255, 0.08);
 }
 .player__gear svg { width: 15px; height: 15px; }
@@ -912,17 +908,17 @@ html.sntc-shift .subov__w:hover:not(.-open) { background: transparent; }
   max-height: 100%;
   display: flex;
   flex-direction: column;
-  background: var(--card);
-  border: 1px solid var(--border-strong);
+  background: var(--ui-bg-secondary);
   border-radius: var(--radius-card);
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
   overflow: hidden;
+  border: 0;
 }
 .minepanel__head {
   display: flex;
   align-items: center;
   padding: 14px 18px;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--ui-surface-hover);
 }
 .minepanel__head h2 { margin: 0; font-size: 16px; flex: 1; }
 .minepanel__x { border: none; background: transparent; color: var(--muted); padding: 4px 8px; }
@@ -930,11 +926,11 @@ html.sntc-shift .subov__w:hover:not(.-open) { background: transparent; }
 .minepanel__body { padding: 16px 18px; overflow-y: auto; }
 
 .minepanel__conn-row {
-  background: var(--bg-2);
-  border: 1px solid var(--border);
-  border-radius: 10px;
+  background: var(--ui-button-soft);
+  border-radius: var(--ui-radius-soft);
   padding: 10px 12px;
   margin-bottom: 12px;
+  border: 0;
 }
 .minepanel__conn-line { display: flex; align-items: center; gap: 9px; font-size: 12px; }
 .minepanel__conn { flex: 1; color: var(--muted); }
@@ -958,13 +954,13 @@ html.sntc-shift .subov__w:hover:not(.-open) { background: transparent; }
   margin: 0 0 6px;
   padding: 7px 9px;
   background: var(--bg);
-  border: 1px solid var(--border-strong);
   border-radius: 6px;
   font-family: ui-monospace, Menlo, monospace;
   font-size: 11px;
   color: var(--primary);
   user-select: all;
   word-break: break-all;
+  border: 0;
 }
 
 .minepanel__settings {
@@ -980,10 +976,10 @@ html.sntc-shift .subov__w:hover:not(.-open) { background: transparent; }
   font-family: inherit;
   font-size: 13px;
   color: var(--text);
-  background: var(--bg-2);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-md);
+  background: transparent;
+  border-radius: var(--ui-radius-soft);
   padding: 7px 9px;
+  border: 1px solid var(--ui-surface-hover);
 }
 .minepanel__check { accent-color: var(--primary); width: 15px; height: 15px; }
 
@@ -1004,10 +1000,10 @@ html.sntc-shift .subov__w:hover:not(.-open) { background: transparent; }
   display: flex;
   gap: 10px;
   align-items: flex-start;
-  background: var(--bg-2);
-  border: 1px solid var(--border);
-  border-radius: 10px;
+  background: var(--ui-button-soft);
+  border-radius: var(--ui-radius-soft);
   padding: 10px 12px;
+  border: 0;
 }
 .minerow__main { flex: 1; min-width: 0; }
 .minerow__word {
@@ -1024,18 +1020,18 @@ html.sntc-shift .subov__w:hover:not(.-open) { background: transparent; }
 .minerow__badge {
   padding: 1px 7px;
   border-radius: 999px;
-  border: 1px solid color-mix(in srgb, var(--amber) 45%, var(--border));
   font-size: 10px;
   font-weight: 600;
   color: var(--amber);
   text-transform: uppercase;
   letter-spacing: 0.05em;
+  border: 0;
+  background: var(--ui-surface-hover);
 }
 .minerow__badge.-sent {
   color: var(--primary-strong);
-  border-color: color-mix(in srgb, var(--primary) 55%, var(--border));
 }
-.minerow__badge.-dupe { color: var(--muted); border-color: var(--border-strong); }
+.minerow__badge.-dupe { color: var(--muted);  }
 .minerow__sentence {
   font-family: var(--sans-cjk);
   font-size: 13px;
@@ -1053,7 +1049,7 @@ html.sntc-shift .subov__w:hover:not(.-open) { background: transparent; }
 .minepanel__actions { display: flex; gap: 10px; flex-wrap: wrap; }
 .minepanel__actions button { font-size: 13px; padding: 9px 14px; }
 .minepanel__actions button:disabled { opacity: 0.45; cursor: default; }
-.minepanel__actions button:disabled:hover { background: transparent; }
+.minepanel__actions button:disabled:hover { background: var(--ui-surface-hover); }
 .minepanel__status { padding: 0 18px 16px; font-size: 12px; color: var(--muted); }
 .minepanel__status.-ok { color: var(--primary-strong); }
 .minepanel__status.-error { color: var(--danger); }
@@ -1068,13 +1064,13 @@ html.sntc-shift .subov__w:hover:not(.-open) { background: transparent; }
   align-items: center;
   gap: 12px;
   background: color-mix(in srgb, var(--bg-2) 92%, transparent);
-  border: 1px solid var(--border-strong);
   border-radius: 999px;
   padding: 8px 10px 8px 18px;
   font-size: 13px;
   z-index: 8;
   box-shadow: 0 6px 22px rgba(0, 0, 0, 0.5);
   transition: opacity .5s;
+  border: 0;
 }
 .resume-toast.-fade { opacity: 0; }
 /* Also used for one-off notices (a subtitle file attached, or one that couldn't
@@ -1112,13 +1108,13 @@ html.sntc-shift .subov__w:hover:not(.-open) { background: transparent; }
   min-width: 260px;
   max-width: min(46ch, 76vw);
   background: color-mix(in srgb, var(--bg-2) 92%, transparent);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-md);
+  border-radius: var(--ui-radius-soft);
   padding: 10px 14px;
   font-size: 13px;
   line-height: 1.4;
   z-index: 8;
   box-shadow: 0 6px 22px rgba(0, 0, 0, 0.5);
+  border: 0;
 }
 .analyzer-toast.-error {
   border-color: color-mix(in srgb, var(--danger) 60%, var(--border-strong));
@@ -1151,18 +1147,17 @@ html.sntc-shift .subov__w:hover:not(.-open) { background: transparent; }
   display: flex;
   align-items: center;
   gap: 16px;
-  background: linear-gradient(to bottom right, var(--card), color-mix(in srgb, var(--primary) 6%, var(--card)));
-  border: 1px solid var(--border-soft);
-  border-radius: var(--radius-card);
-  box-shadow: var(--shadow-sm);
+  background: var(--ui-bg-secondary);
+  border-radius: var(--ui-radius-lg);
+  box-shadow: none;
   padding: 16px;
   cursor: pointer;
   transition: border-color .15s, box-shadow .15s, transform .15s;
+  border: 0;
 }
 .lastplayed:hover {
-  border-color: color-mix(in srgb, var(--primary) 40%, transparent);
-  box-shadow: var(--shadow-md);
   transform: translateY(-2px);
+  background: var(--ui-button-soft);
 }
 .lastplayed__thumb {
   display: grid;
@@ -1205,13 +1200,12 @@ html.sntc-shift .subov__w:hover:not(.-open) { background: transparent; }
   height: 30px;
   padding: 0 8px;
   color: var(--text);
-  background: var(--card-hover);
-  border: 1px solid var(--border-soft);
-  border-radius: var(--radius-md);
+  background: var(--ui-surface-hover);
+  border-radius: var(--ui-radius-md);
+  border: 0;
 }
 .playerlang__btn:hover {
-  border-color: color-mix(in srgb, var(--primary) 45%, transparent);
-  background: var(--card-hover);
+  background: color-mix(in srgb, var(--ui-text-primary) 8%, var(--ui-surface-hover));
 }
 .playerlang__flag {
   /* Muted, not greyed: the flags keep their own colours — they are national
@@ -1254,10 +1248,10 @@ html.sntc-shift .subov__w:hover:not(.-open) { background: transparent; }
   max-height: 260px;
   overflow-y: auto;
   padding: 5px;
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
+  background: var(--ui-bg-secondary);
+  border-radius: var(--ui-radius-soft);
   box-shadow: var(--shadow-lg);
+  border: 0;
 }
 .playerlang__option {
   display: flex;
@@ -1289,7 +1283,6 @@ html.sntc-shift .subov__w:hover:not(.-open) { background: transparent; }
   border-radius: 6px;
 }
 .player__bar .playerlang__btn:hover {
-  border-color: var(--s-bar-border);
   background: rgba(255, 255, 255, 0.08);
 }
 .player__bar .playerlang__flag,
@@ -1304,9 +1297,9 @@ html.sntc-shift .subov__w:hover:not(.-open) { background: transparent; }
      blur that used to be here made this the one popover whose transparency
      differed between the two surfaces. */
   background: var(--s-bar-panel);
-  border: 1px solid var(--s-bar-border);
-  border-radius: 8px;
+  border-radius: var(--ui-radius-soft);
   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
+  border: 0;
 }
 .player__bar .playerlang__option { border-radius: 5px; font-size: 12px; }
 .player__bar .playerlang__option:hover { background: rgba(255, 255, 255, 0.08); }
@@ -1342,3 +1335,6 @@ html.sntc-shift .subov__w:hover:not(.-open) { background: transparent; }
 .player__error-note { font-size: 11px !important; color: var(--faint) !important; max-width: 420px; }
 
 .hidden { display: none !important; }
+
+/* On a panel the soft fill is one step up, as `.soft-panel` does on the site. */
+.minepanel__card button:not(.-primary):not(.minepanel__x):not(.minerow__x) { background: var(--ui-surface-hover); }

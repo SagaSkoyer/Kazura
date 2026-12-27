@@ -1102,7 +1102,7 @@ is assembled from the site's pieces and introduces none of its own:
 |---|---|
 | app bar | the brand block — bare cream mark, no tile, serif wordmark — exactly as the player's splash wears it (`.appbar`, `extension/player.css`) |
 | page head | the Settings page's `text-2xl` serif title over the dashboard's muted lede |
-| a section | the Settings page's grouped rows: an uppercase sans label over a `rounded-lg border bg-card/50` box of hairline-separated rows (`client/src/components/desktop-app.tsx`, the site's own Desktop-app group) |
+| a section | the Settings page's grouped rows: an uppercase sans label over a borderless `.soft-panel` box of hairline-separated rows (`client/src/components/desktop-app.tsx`, the site's own Desktop-app group) |
 | toggles | `components/ui/switch.tsx`, via `.switch-input` in `extension/popup.css` |
 | buttons | the site's primary, and the dictionary list's ghost (`.dictbtn`) |
 | install banner | the popup's analyzer-download notice (`.analyzer-setup`) — the same kind of message, that something this needs is not on the device yet |

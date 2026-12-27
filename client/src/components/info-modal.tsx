@@ -11,7 +11,7 @@ interface InfoModalProps {
 export function InfoModal({ onClose }: InfoModalProps) {
   return createPortal(
     <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50" onClick={onClose}>
-      <Card className="w-full max-w-2xl max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+      <Card className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl border-transparent bg-background shadow-ui-elevated" onClick={(e) => e.stopPropagation()}>
         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-4">
           <div className="flex items-center gap-2">
             <Info className="h-5 w-5 text-primary" />
@@ -35,8 +35,8 @@ export function InfoModal({ onClose }: InfoModalProps) {
                 Join Our Community
               </h3>
               <a href="https://discord.gg/zdrGxDXgYF" target="_blank" rel="noopener noreferrer">
-                <Button variant="outline" size="sm">
-                  Join Community <SiDiscord className="h-3 w-3 ml-1" />
+                <Button variant="soft" size="sm">
+                  Join Community <SiDiscord className="h-3 w-3" />
                 </Button>
               </a>
             </div>

@@ -145,11 +145,9 @@ export default function Stats() {
   if (isLoading) {
     return (
       <div className="space-y-6">
-        <div className="bg-card rounded-xl shadow-sm border border-border p-6">
-          <div className="animate-pulse space-y-4">
-            <div className="h-6 bg-muted rounded w-1/4"></div>
-            <div className="h-32 bg-muted rounded"></div>
-          </div>
+        <div className="animate-pulse space-y-4">
+          <div className="h-6 w-1/4 rounded-xl bg-ui-button-soft"></div>
+          <div className="h-32 rounded-xl bg-ui-button-soft"></div>
         </div>
       </div>
     );

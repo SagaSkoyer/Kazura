@@ -26,14 +26,14 @@ interface Props {
 export function MarkAllPreLearnedButton({ onClick, marking, disabled, className }: Props) {
   return (
     <Button
-      variant="outline"
+      variant="soft"
       onClick={onClick}
       disabled={disabled ?? marking}
       title="Only sets Pre-Learned for words that have no current status"
       size="sm"
       className={className}
     >
-      <Sparkles className="h-4 w-4 mr-2" />
+      <Sparkles className="h-4 w-4" />
       Mark All Pre-Learned
     </Button>
   );

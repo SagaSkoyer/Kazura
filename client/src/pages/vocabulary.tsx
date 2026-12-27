@@ -1,6 +1,5 @@
 import { useMemo, useState, useRef } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -483,14 +482,10 @@ export default function Vocabulary() {
   if (isLoading) {
     return (
       <div className="space-y-6">
-        <Card>
-          <CardContent className="p-6">
-            <div className="animate-pulse space-y-4">
-              <div className="h-8 bg-muted rounded w-1/3"></div>
-              <div className="h-64 bg-muted rounded"></div>
-            </div>
-          </CardContent>
-        </Card>
+        <div className="animate-pulse space-y-4">
+          <div className="h-8 w-1/3 rounded-xl bg-ui-button-soft"></div>
+          <div className="h-64 rounded-xl bg-ui-button-soft"></div>
+        </div>
       </div>
     );
   }
@@ -1120,8 +1115,8 @@ export default function Vocabulary() {
         <div>
           {isBlockedLoading ? (
             <div className="animate-pulse space-y-4">
-              <div className="h-8 bg-muted rounded w-1/3"></div>
-              <div className="h-64 bg-muted rounded"></div>
+              <div className="h-8 bg-ui-button-soft rounded-xl w-1/3"></div>
+              <div className="h-64 bg-ui-button-soft rounded-xl"></div>
             </div>
           ) : (
             <div className="space-y-4">

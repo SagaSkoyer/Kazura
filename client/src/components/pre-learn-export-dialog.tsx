@@ -1,3 +1,4 @@
+import { softSelectContent, softSelectTrigger } from "@/components/ui/select";
 import { useEffect, useRef, useState } from "react";
 import {
   Dialog,
@@ -389,7 +390,7 @@ export function PreLearnExportDialog({
               </DialogDescription>
             </DialogHeader>
             <div className="flex justify-end gap-2 pt-2">
-              <Button onClick={() => onOpenChange(false)}>Done</Button>
+              <Button className="rounded-xl" onClick={() => onOpenChange(false)}>Done</Button>
             </div>
           </>
         ) : (
@@ -404,7 +405,7 @@ export function PreLearnExportDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-4">
+        <div className="min-w-0 space-y-4">
           <div className="space-y-2">
             <Label htmlFor="export-title">Title</Label>
             <Input
@@ -413,6 +414,7 @@ export function PreLearnExportDialog({
               onChange={(e) => setEditedTitle(e.target.value)}
               placeholder={title || "pre-learn"}
               disabled={exporting}
+              className="border-ui-border-soft"
             />
             <p className="text-xs text-muted-foreground">
               Used as the Anki deck name and as the basis for the downloaded filename.
@@ -442,7 +444,7 @@ export function PreLearnExportDialog({
           </div>
 
           {format === "ankiconnect" && (
-            <div className="space-y-2 rounded-md border p-3">
+            <div className="space-y-2 soft-panel p-3">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2 min-w-0 text-sm">
                   {/* A checkmark for connected and an X for not connected. The two
@@ -497,10 +499,10 @@ export function PreLearnExportDialog({
                   onValueChange={setChosenDeck}
                   disabled={exporting}
                 >
-                  <SelectTrigger id="anki-deck">
+                  <SelectTrigger id="anki-deck" className={softSelectTrigger}>
                     <SelectValue />
                   </SelectTrigger>
-                  <SelectContent>
+                  <SelectContent className={softSelectContent}>
                     {/* The deck the .apkg route would have created always
                         appears, whether or not the collection has it yet —
                         it is created on send, and it is the default. */}
@@ -598,13 +600,14 @@ export function PreLearnExportDialog({
 
           <div className="flex justify-end gap-2 pt-2">
             <Button
-              variant="outline"
+              variant="soft"
               onClick={() => onOpenChange(false)}
               disabled={exporting}
             >
               Cancel
             </Button>
             <Button
+              className="rounded-xl"
               onClick={handleExport}
               // AnkiConnect needs a reachable Anki: without one the send has
               // nowhere to go, and the checklist above is what to do about it.
@@ -616,17 +619,17 @@ export function PreLearnExportDialog({
             >
               {exporting ? (
                 <>
-                  <Pickaxe className="h-4 w-4 mr-2 animate-pickaxe-swing" />
+                  <Pickaxe className="h-4 w-4 animate-pickaxe-swing" />
                   {format === "ankiconnect" ? "Sending…" : "Exporting…"}
                 </>
               ) : format === "ankiconnect" ? (
                 <>
-                  <Download className="h-4 w-4 mr-2 rotate-180" />
+                  <Download className="h-4 w-4 rotate-180" />
                   Send to Anki
                 </>
               ) : (
                 <>
-                  <Download className="h-4 w-4 mr-2" />
+                  <Download className="h-4 w-4" />
                   Export
                 </>
               )}
@@ -650,14 +653,14 @@ export function PreLearnExportDialog({
           readOnly
           value={errorDetails ?? ""}
           onFocus={(e) => e.currentTarget.select()}
-          className="w-full h-64 font-mono text-xs p-3 rounded-md border bg-muted text-foreground resize-y whitespace-pre overflow-auto"
+          className="w-full h-64 font-mono text-xs p-3 rounded-xl border border-ui-border-soft bg-transparent text-foreground resize-y whitespace-pre overflow-auto"
         />
         <div className="flex justify-end gap-2">
-          <Button variant="outline" onClick={() => setErrorDetails(null)}>
+          <Button variant="soft" onClick={() => setErrorDetails(null)}>
             Close
           </Button>
-          <Button onClick={copyError}>
-            <Copy className="h-4 w-4 mr-2" />
+          <Button className="rounded-xl" onClick={copyError}>
+            <Copy className="h-4 w-4" />
             {copied ? "Copied" : "Copy details"}
           </Button>
         </div>

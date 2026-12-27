@@ -28,6 +28,9 @@ const config: Config = {
         // every supported script (Latin, Cyrillic, JP, KR, SC, Devanagari) consistently.
         reader: ['Noto Sans', 'Noto Sans JP', 'Noto Sans KR', 'Noto Sans SC', 'Noto Sans Devanagari', 'Inter', 'system-ui', 'sans-serif'],
       },
+      boxShadow: {
+        "ui-elevated": "var(--ui-shadow-elevated)",
+      },
       borderRadius: {
         lg: "var(--radius)",
         md: "calc(var(--radius) - 2px)",

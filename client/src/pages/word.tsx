@@ -144,7 +144,7 @@ export default function WordPage({ params }: { params: { lang: string; word: str
           tier && (
             <span
               title={tier.tooltip}
-              className="rounded-full border border-border/60 bg-ui-surface px-2 py-0.5 text-2xs font-medium uppercase tracking-wide text-foreground/70"
+              className="rounded-full bg-ui-button-soft px-2 py-0.5 text-2xs font-medium uppercase tracking-wide text-foreground/70"
             >
               {tier.label}
             </span>
@@ -214,7 +214,7 @@ export function PublicWordShell({ params }: { params: { lang: string; word: stri
           <img src={bookLogoCream} alt="Kazura" className="sidebar-brand-mark h-8 w-8 object-contain" />
           <span className="font-serif text-lg font-semibold text-[var(--sidebar-brand)]">Kazura</span>
         </a>
-        <Button size="sm" variant="secondary" className="justify-self-end md:col-start-3" onClick={() => setSigningIn(true)}>
+        <Button size="sm" variant="soft" className="justify-self-end md:col-start-3" onClick={() => setSigningIn(true)}>
           Sign in
         </Button>
         {language && (

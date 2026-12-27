@@ -1,3 +1,4 @@
+import { softSelectContent, softSelectTrigger } from "@/components/ui/select";
 import { useState } from "react";
 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -45,13 +46,13 @@ export function ComicOcrSettings() {
         <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
           Comics and OCR Reader
         </h3>
-        <div className="rounded-lg border bg-card/50">
+        <div className="soft-panel">
           <Row label="OCR Option" hint="What reads the text on a comic page or in the OCR Reader">
             <Select value={engine} onValueChange={(value) => change(value as ComicOcrEngine)}>
-              <SelectTrigger className="h-8 w-[232px]">
+              <SelectTrigger className={`h-8 w-[232px] ${softSelectTrigger}`}>
                 <SelectValue />
               </SelectTrigger>
-              <SelectContent>
+              <SelectContent className={softSelectContent}>
                 <SelectItem value="local">Local (faster, less accurate)</SelectItem>
                 <SelectItem value="lens">Google Lens (slower, more accurate)</SelectItem>
               </SelectContent>

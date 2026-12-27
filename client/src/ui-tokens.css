@@ -82,6 +82,7 @@
   /* ---- Geometry ---- */
   --ui-radius-sm: 6px;    /* buttons, inputs, chips, nav rows */
   --ui-radius-md: 10px;   /* cards, grouped rows             */
+  --ui-radius-soft: 12px;  /* soft buttons, boxes, panels     */
   --ui-radius-lg: 14px;   /* dialogs, popovers, pop-ups      */
   --ui-space-1: 4px;
   --ui-space-2: 8px;
