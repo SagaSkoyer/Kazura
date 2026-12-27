@@ -12,6 +12,11 @@ const SelectGroup = SelectPrimitive.Group
 
 const SelectValue = SelectPrimitive.Value
 
+/** The Button's `soft` variant, for a trigger and the menu it opens. */
+const softSelectTrigger =
+  "rounded-xl border-0 bg-ui-button-soft px-4 font-semibold text-ui-text transition-colors hover:bg-ui-button-soft-hover"
+const softSelectContent = "rounded-xl border-ui-border-soft"
+
 const SelectTrigger = React.forwardRef<
   React.ElementRef<typeof SelectPrimitive.Trigger>,
   React.ComponentPropsWithoutRef<typeof SelectPrimitive.Trigger>
@@ -147,6 +152,8 @@ const SelectSeparator = React.forwardRef<
 SelectSeparator.displayName = SelectPrimitive.Separator.displayName
 
 export {
+  softSelectTrigger,
+  softSelectContent,
   Select,
   SelectGroup,
   SelectValue,
