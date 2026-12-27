@@ -56,13 +56,23 @@ If the owning repository is not in the session, add it (or ask for it) rather
 than putting the change in the wrong one. Never put server code, or a detail of it,
 here: this repository is meant to be public.
 
-## Commit only to `beta`, never `main`
+## Branch off `beta`, target `beta`, never `main`
 
-In both repositories, commit and push to `beta` and no other branch. If the user
-asks for a pull request, set its base to `beta` explicitly rather than relying on
-the repository's default branch. **Only the user ever merges to `main`**: do not
-push to it, open a PR against it or merge into it, even when the work is
-finished and tested.
+In both repositories, always create a new feature branch off the latest
+`origin/beta`, never off `main` or the repository's default branch:
+
+```bash
+git fetch origin beta && git checkout --no-track -b <branch> origin/beta
+```
+
+If a session starts on a branch cut from `main`, move it onto `origin/beta`
+before editing. `beta` is also the target of everything that compares or merges:
+
+- set a pull request's base to `beta` explicitly; do not rely on the default branch
+- run diffs and reviews against it: `git diff origin/beta...HEAD`
+
+**Only the user ever merges to `main`**: do not push to it, open a PR against it
+or merge into it, even when the work is finished and tested.
 
 ## Keep the docs current
 
