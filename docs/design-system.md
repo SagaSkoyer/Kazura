@@ -64,11 +64,20 @@ Neutral 500 is `#8A8A8A` rather than the `#777777` of the original brief: at
 | `--ui-text-disabled` | 600 | 500 | disabled controls only |
 | `--ui-button-primary` / `-hover` / `-text` | 100 / 300 / 950 | 950 / 700 / white | the one main action |
 | `--ui-button-secondary` / `-hover` | 700 / 600 | 100 / 300 | supporting actions |
+| `--ui-button-soft` / `-hover` | 800 / 700 | 100 / 300 | borderless page controls: `Button variant="soft"`, `softSelectTrigger` |
+| `--ui-border-soft` | 800 | 600 | the text boxes beside soft buttons, and a soft select's menu |
 | `--ui-focus-ring` | 100 | 950 | 2px outline, 2px offset |
 
 That is fourteen tokens from the brief plus `--ui-border-strong` (WCAG wants
 input boundaries at 3:1, and `#484848` on a card is 1.7:1),
 `--ui-surface-elevated` and `--ui-button-primary-hover`.
+
+The three `soft` tokens carry the signed-out hero's Discord / Get Started look
+into the app: Quick Reader, Create Material, the Stats range picker, the
+Library's New Document and the Vocabulary page. The fill is `--ui-surface`'s own
+tone, so soft controls sit on the page, never on a card or in a dialog. In the dark scheme `--ui-border-soft` is deliberately
+below 3:1, by the owner's choice; the focus ring still marks the active box.
+eReader - Contrast keeps the strong edge, because tone cannot carry it on white.
 
 **On the website** the shadcn names (`--background`, `--card`,
 `--muted-foreground` …) are mapped onto these once, in
@@ -123,7 +132,7 @@ Tailwind sizes on the website.
 ## Geometry
 
 - Radius: `--ui-radius-sm` 6px (buttons, inputs, chips, nav rows),
-  `--ui-radius-md` 10px (cards), `--ui-radius-lg` 14px (dialogs, pop-ups). No
+  12px (`rounded-xl`) on soft buttons, `--ui-radius-md` 10px (cards), `--ui-radius-lg` 14px (dialogs, pop-ups). No
   pill-shaped buttons.
 - Spacing: 4, 8, 12, 16, 24, 32, 48 (`--ui-space-*`).
 - Touch target: `--ui-target`, 36px, rising to 44px under `pointer: coarse`.

@@ -51,6 +51,9 @@ const config: Config = {
           "button-primary-text": "var(--ui-button-primary-text)",
           "button-secondary": "var(--ui-button-secondary)",
           "button-secondary-hover": "var(--ui-button-secondary-hover)",
+          "button-soft": "var(--ui-button-soft)",
+          "button-soft-hover": "var(--ui-button-soft-hover)",
+          "border-soft": "var(--ui-border-soft)",
           ring: "var(--ui-focus-ring)",
         },
         green: {

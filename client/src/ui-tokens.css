@@ -54,6 +54,9 @@
   --ui-button-primary-text: var(--ui-n950);
   --ui-button-secondary: var(--ui-n700);
   --ui-button-secondary-hover: var(--ui-n600);
+  --ui-button-soft: var(--ui-n800);        /* borderless page controls */
+  --ui-button-soft-hover: var(--ui-n700);
+  --ui-border-soft: var(--ui-n800);        /* text box beside a soft button */
   --ui-focus-ring: var(--ui-n100);
   --ui-shadow-elevated: 0 8px 24px rgba(0, 0, 0, 0.45), inset 0 0 0 1px var(--ui-n700);
 
@@ -116,6 +119,9 @@
   --ui-button-primary-text: var(--ui-white);
   --ui-button-secondary: var(--ui-n100);
   --ui-button-secondary-hover: var(--ui-n300);
+  --ui-button-soft: var(--ui-n100);
+  --ui-button-soft-hover: var(--ui-n300);
+  --ui-border-soft: var(--ui-n600);        /* tone cannot carry it on white */
   --ui-focus-ring: var(--ui-n950);
   --ui-shadow-elevated: inset 0 0 0 1px var(--ui-n600);
 }

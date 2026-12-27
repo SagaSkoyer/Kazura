@@ -1215,35 +1215,35 @@ export default function QuickReader({ feed, embedded = false }: { feed?: TextFee
             value={inputText}
             onChange={(e) => setInputText(e.target.value)}
             disabled={isParsing}
-            className="resize-y flex-1 min-w-0 h-[88px]"
+            className="resize-y flex-1 min-w-0 h-[88px] border-ui-border-soft"
           />
           <div className="flex w-28 shrink-0 flex-col gap-2">
             <Button
               data-quick-reader-parse
-              variant="outline"
+              variant="soft"
               className="w-full"
               onClick={handleParse}
               disabled={isParsing || !inputText.trim()}
             >
               {isParsing ? (
                 <>
-                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                  <Loader2 className="h-4 w-4 animate-spin" />
                   Parsing...
                 </>
               ) : (
                 <>
-                  <Bot className="h-4 w-4 mr-2" />
+                  <Bot className="h-4 w-4" />
                   Parse
                 </>
               )}
             </Button>
             <Button
-              variant="outline"
+              variant="soft"
               className="w-full"
               onClick={handleClear}
               disabled={isParsing && sentences.length === 0}
             >
-              <Trash2 className="h-4 w-4 mr-2" />
+              <Trash2 className="h-4 w-4" />
               Clear
             </Button>
           </div>
