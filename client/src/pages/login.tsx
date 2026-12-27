@@ -569,7 +569,7 @@ function FeatureCard({
   // scheme paints both paper white, so there alone the outline stays.
   return (
     <div
-      className="flex flex-col rounded-2xl border border-transparent bg-card p-6 text-left [.color-scheme-contrast_&]:border-border"
+      className="flex flex-col rounded-2xl border border-transparent bg-ui-bg-secondary p-6 text-left [.color-scheme-contrast_&]:border-border"
     >
       <div className="flex items-center gap-2.5">
         <span className="shrink-0">{icon}</span>
