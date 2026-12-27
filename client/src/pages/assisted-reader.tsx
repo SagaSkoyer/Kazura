@@ -318,9 +318,9 @@ export default function AssistedReader() {
             Your Library
           </h2>
           <Button
-            variant="outline"
+            variant="soft"
             size="sm"
-            className="rounded-full"
+            className="rounded-xl"
             onClick={() => setShowNewDocument(true)}
           >
             <Plus className="h-4 w-4" />

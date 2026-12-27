@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue, softSelectContent, softSelectTrigger } from "@/components/ui/select";
 import { useQuery } from "@tanstack/react-query";
 import { BookOpen, Clock, Info, MessageSquareText, Video } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
@@ -175,10 +175,10 @@ export default function Stats() {
     <div className="flex items-center justify-end gap-2">
       <span className="text-sm text-muted-foreground">Show</span>
       <Select value={range} onValueChange={(v) => setRange(v as StatRange)}>
-        <SelectTrigger className="w-[160px]" aria-label="Graph range">
+        <SelectTrigger className={`w-[160px] ${softSelectTrigger}`} aria-label="Graph range">
           <SelectValue />
         </SelectTrigger>
-        <SelectContent>
+        <SelectContent className={softSelectContent}>
           {RANGE_OPTIONS.map((o) => (
             <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
           ))}
