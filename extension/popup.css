@@ -9,7 +9,7 @@
  *   geometry  -> shadcn radii (--radius 0.625rem) as used by components/ui/*
  *   type      -> Inter for UI, Literata for headings (tailwind.config.ts)
  *   app bar   -> the sidebar brand block in components/layout/header.tsx
- *   tile      -> the dashboard's "Start something" cards (pages/dashboard-simple.tsx)
+ *   tile      -> the dashboard's feature cards (pages/dashboard-simple.tsx)
  *   settings  -> the Settings dialog's grouped rows (components/layout/header.tsx)
  *
  * Keep the token block in sync with the identical one at the top of player.css.
@@ -364,8 +364,9 @@ h1, h2, h3 {
 .analyzer-setup__retry.hidden { display: none; }
 
 /* ---------- Dashboard tiles ----------
-   dashboard-simple.tsx: rounded-xl bg-card p-5 shadow-sm with no visible border,
-   transition-all hover:-translate-y-0.5 hover:shadow-md, and a serif title.
+   dashboard-simple.tsx's feature cards: no visible border and a serif title.
+   The site's are now the darker --ui-bg-secondary with a tonal hover; the tile
+   keeps the card surface, the shadow and the lift.
    The site sets its icon bare and inline with that title; here it is a chip
    stacked above it, because the tile is a square.
 

@@ -262,7 +262,7 @@ desktop companion's windows and the Android Watch tab — comes from ONE file,
 `extension/ui-tokens.css`: eight neutrals (`--ui-n950` … `--ui-n100`), the
 semantic tokens built on them (`--ui-bg-primary`, `--ui-surface`,
 `--ui-text-secondary`, `--ui-border-strong`, `--ui-button-primary`,
-`--ui-focus-ring` …), seven type steps (`--ui-type-title` … `--ui-type-eyebrow`)
+`--ui-focus-ring` …), eight type steps (`--ui-type-title` … `--ui-type-eyebrow`)
 and the radius / spacing scale.
 
 - **Edit the canonical file and run `python tools/sync_ui_tokens.py`.** It
@@ -279,8 +279,8 @@ and the radius / spacing scale.
   shadcn names are mapped once in `client/src/index.css` for both schemes and
   Tailwind exposes the set as `ui-*` (`bg-ui-surface`, `text-ui-muted`).
 - **Type comes from the scale.** Tailwind's named sizes are remapped onto the
-  seven steps (`text-2xs` 11, `xs` 12, `support` 13, `sm` 14 body, `base`/`lg`
-  16, `xl` 20, `2xl`/`3xl` 28); weights are 400/500/600. Do not write a
+  eight steps (`text-2xs` 11, `xs` 12, `support` 13, `sm` 14 body, `base`/`lg`
+  16, `xl` 20, `feature` 22, `2xl`/`3xl` 28); weights are 400/500/600. Do not write a
   `text-[Npx]` arbitrary size or `font-bold`. `4xl`/`5xl` are the signed-out
   hero's display sizes only. Reading text (subtitles, the reader, a pop-up
   headword) is content and keeps its own sizing.
@@ -312,7 +312,7 @@ in sync. Reasoning in the traps section of `docs/project-overview.md`.
 
 When a surface needs a new component, copy the shape of the site's
 equivalent rather than inventing one — the popup's tile is the dashboard's
-"Start something" card, its settings are the Settings page's grouped rows, and
+feature card, its settings are the Settings page's grouped rows, and
 the splash's app bar is the brand block (the bare cream mark, no tile, beside
 the serif wordmark), which the site itself now draws only on the signed-out word
 page. Do not put it back on the sidebar: it was removed for simplicity.

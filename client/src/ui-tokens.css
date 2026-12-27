@@ -66,10 +66,11 @@
   --ui-font-read: "Noto Sans", "Noto Sans JP", "Noto Sans KR", "Noto Sans SC", "Noto Sans Devanagari", "Inter", system-ui, sans-serif;
   --ui-font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 
-  /* Seven steps on a 4px baseline. Use with `font:`. Weights are 400/500/600
+  /* Eight steps on a 4px baseline. Use with `font:`. Weights are 400/500/600
      only; bold is retired. Reading text (subtitles, the reader, a pop-up
      headword) is content, not chrome, and sizes itself outside this scale. */
   --ui-type-title:     600 28px/36px var(--ui-font-head);  /* page title        */
+  --ui-type-feature:   600 22px/28px var(--ui-font-head);  /* featured item, under a page title */
   --ui-type-section:   600 20px/28px var(--ui-font-head);  /* section heading   */
   --ui-type-component: 600 16px/24px var(--ui-font-ui);    /* card/dialog title */
   --ui-type-body:      400 14px/22px var(--ui-font-ui);    /* body, controls    */

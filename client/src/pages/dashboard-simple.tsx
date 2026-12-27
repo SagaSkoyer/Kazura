@@ -33,10 +33,9 @@ export default function Dashboard() {
 
   // No outline: the card tone separates it from the page. eReader - Contrast is
   // white on white, so there the border is the only edge the box has.
-  const boxBorder = "border border-transparent [.color-scheme-contrast_&]:border-border";
-
+  // Same card as the signed-out page's FeatureCard (login.tsx).
   const cardClass =
-    `group h-full flex flex-col cursor-pointer rounded-xl ${boxBorder} bg-card p-5 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md`;
+    "group h-full flex flex-col cursor-pointer rounded-2xl border border-transparent bg-ui-bg-secondary p-6 transition-colors hover:bg-ui-surface-hover [.color-scheme-contrast_&]:border-border";
   const headClass = "mb-2 flex items-center gap-2.5";
   const iconClass = "h-5 w-5 shrink-0 text-primary";
   const moreClass = "mt-3.5 inline-flex items-center gap-1.5 text-sm font-semibold text-primary";
@@ -44,38 +43,38 @@ export default function Dashboard() {
   return (
     <div className="space-y-8">
       {/* Welcome */}
-      <div>
-        <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight">Welcome back, {firstName}.</h1>
-        <p className="text-muted-foreground mt-1">Learn any language, one sentence at a time.</p>
-      </div>
+      <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight">Welcome back, {firstName}.</h1>
 
-      {/* Continue reading */}
+      {/* Continue reading: the book and its Resume, straight on the page */}
       {lastDocument && (
-        <section>
-          <h2 className="text-lg font-semibold mb-4">Pick up where you left off</h2>
-          <div className={`flex items-center gap-4 sm:gap-5 rounded-xl ${boxBorder} bg-card p-4 sm:p-5 shadow-sm`}>
-            <div className="h-[60px] w-11 shrink-0 rounded-l-[5px] rounded-r-lg bg-gradient-to-br from-primary to-[var(--book-edge)] shadow-[inset_5px_0_0_rgba(0,0,0,0.14),0_4px_10px_-4px_rgba(0,0,0,0.3)]" />
-            <div className="flex-1 min-w-0">
-              <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Continue reading</div>
-              <h3 className="font-serif text-lg font-semibold truncate mt-0.5">{lastDocument.title}</h3>
-            </div>
-            <Button onClick={() => navigate(`/r/read/${lastDocument.user_document_id}`)} className="shrink-0">
-              <Play className="h-4 w-4 mr-1.5" /> Resume
+        <section aria-label="Continue reading" className="flex gap-4 sm:gap-5">
+          <div aria-hidden="true" className="h-[60px] w-11 shrink-0 sm:h-14 sm:w-10 rounded-l-[5px] rounded-r-lg bg-gradient-to-br from-primary to-[var(--book-edge)] shadow-[inset_5px_0_0_rgba(0,0,0,0.14),0_4px_10px_-4px_rgba(0,0,0,0.3)]" />
+          {/* Title's capitals on the book's top edge, button on its bottom edge:
+              the negative margin takes up the line box's space above them. From sm up
+              the title's line and the button are both 28px tall. */}
+          <div className="flex min-w-0 flex-col items-start justify-between">
+            <h2 className="-mt-1 max-w-full truncate font-serif text-lg font-semibold leading-tight sm:-mt-1.5 sm:text-feature">{lastDocument.title}</h2>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => navigate(`/r/read/${lastDocument.user_document_id}`)}
+              className="bg-ui-button-secondary sm:h-7 sm:px-2.5 sm:text-support sm:[&_svg]:size-3.5 hover:bg-ui-button-secondary-hover"
+            >
+              <Play className="fill-current" /> Resume
             </Button>
           </div>
         </section>
       )}
 
-      {/* Start something */}
-      <section>
-        <h2 className="text-lg font-semibold mb-4">Start something</h2>
+      {/* Ways in */}
+      <section aria-label="Tools">
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
           {/* Assisted Reader */}
           <Link href="/r">
             <div className={cardClass}>
               <div className={headClass}>
                 <BookOpen className={iconClass} />
-                <h3 className="font-serif text-base font-semibold">Assisted Reader</h3>
+                <h2 className="font-serif text-base font-semibold">Assisted Reader</h2>
               </div>
               <p className="flex-1 text-sm text-muted-foreground leading-relaxed">Read your library with built-in translation, word-by-word definitions, and audio.</p>
               <span className={moreClass}>Open library <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" /></span>
@@ -87,7 +86,7 @@ export default function Dashboard() {
             <div className={cardClass}>
               <div className={headClass}>
                 <Languages className={iconClass} />
-                <h3 className="font-serif text-base font-semibold">Create from an article</h3>
+                <h2 className="font-serif text-base font-semibold">Create from an article</h2>
               </div>
               <p className="flex-1 text-sm text-muted-foreground leading-relaxed">Paste any article and we'll translate and grade it into reader-ready study material.</p>
               <span className={moreClass}>Translate content <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" /></span>
@@ -99,7 +98,7 @@ export default function Dashboard() {
             <div className={cardClass}>
               <div className={headClass}>
                 <Zap className={iconClass} />
-                <h3 className="font-serif text-base font-semibold">Quick Reader</h3>
+                <h2 className="font-serif text-base font-semibold">Quick Reader</h2>
               </div>
               <p className="flex-1 text-sm text-muted-foreground leading-relaxed">Drop in a snippet of text and start reading instantly — no upload required.</p>
               <span className={moreClass}>Open quick reader <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" /></span>
@@ -111,7 +110,7 @@ export default function Dashboard() {
             <div className={cardClass}>
               <div className={headClass}>
                 <Pickaxe className={iconClass} />
-                <h3 className="font-serif text-base font-semibold">Pre-Learn</h3>
+                <h2 className="font-serif text-base font-semibold">Pre-Learn</h2>
               </div>
               <p className="flex-1 text-sm text-muted-foreground leading-relaxed">Front-load the vocabulary of a document before you read it for smoother sessions.</p>
               <span className={moreClass}>Start pre-learning <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" /></span>

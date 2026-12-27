@@ -109,12 +109,13 @@ values.
 
 ## Type
 
-Seven steps on a 4px baseline. Use the `font` shorthand tokens in CSS, or the
+Eight steps on a 4px baseline. Use the `font` shorthand tokens in CSS, or the
 Tailwind sizes on the website.
 
 | Role | Token | Size / line | Weight | Face | Tailwind |
 |---|---|---|---|---|---|
 | Page title | `--ui-type-title` | 28 / 36 | 600 | Literata | `text-2xl` (`3xl` aliases it) |
+| Featured item (the dashboard's current book) | `--ui-type-feature` | 22 / 28 | 600 | Literata | `text-feature` |
 | Section heading | `--ui-type-section` | 20 / 28 | 600 | Literata | `text-xl` |
 | Component heading | `--ui-type-component` | 16 / 24 | 600 | Inter | `text-base` (`lg` aliases it) |
 | Body | `--ui-type-body` | 14 / 22 | 400 | Inter | `text-sm` |
@@ -145,7 +146,8 @@ Tailwind sizes on the website.
    none in Monochrome (nor do the popup's tiles); eReader - Contrast keeps theirs, because its surface and
    page are both white and tone cannot separate them.
    The signed-out page's three feature cards are `--ui-bg-secondary` too, matching
-   its "To Begin" card.
+   its "To Begin" card, and so are the dashboard's four; the dashboard's
+   continue-reading book sits on the page with no card.
    The word pages follow the same rule: the entries card is `--ui-bg-secondary`
    with no outline, and the dictionary search field is `--ui-bg-secondary` on a
    page or `--ui-bg-primary` in the signed-out header bar. That field is the one input without a border in Monochrome; the Comics pop-up's card, which

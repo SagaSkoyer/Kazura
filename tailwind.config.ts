@@ -5,7 +5,7 @@ const config: Config = {
   theme: {
     extend: {
       // The UI spec's type scale (extension/ui-tokens.css, docs/design-system.md).
-      // Every named size lands on one of its seven steps; 4xl/5xl are the
+      // Every named size lands on one of its eight steps; 4xl/5xl are the
       // signed-out hero's display sizes and nothing else.
       fontSize: {
         "2xs": ["11px", { lineHeight: "16px" }],   // eyebrow
@@ -15,6 +15,7 @@ const config: Config = {
         base: ["16px", { lineHeight: "24px" }],    // component heading
         lg: ["16px", { lineHeight: "24px" }],      // = base
         xl: ["20px", { lineHeight: "28px" }],      // section heading
+        feature: ["22px", { lineHeight: "28px" }], // featured item
         "2xl": ["28px", { lineHeight: "36px" }],   // page title
         "3xl": ["28px", { lineHeight: "36px" }],   // = 2xl
         "4xl": ["36px", { lineHeight: "44px" }],   // display (hero only)

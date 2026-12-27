@@ -232,8 +232,8 @@ h1, h2, h3, h4 {
   padding: 40px 24px 64px;
 }
 
-/* The dashboard opens with a serif h1 and one muted line under it
-   (pages/dashboard-simple.tsx). Same here, so the page has a head instead of a
+/* A serif h1, as the dashboard opens with (pages/dashboard-simple.tsx), and one
+   muted line under it, so the page has a head instead of a
    floating logo. */
 .splash__head {
   width: min(620px, 100%);
@@ -1140,7 +1140,8 @@ html.sntc-shift .subov__w:hover:not(.-open) { background: transparent; }
 }
 
 /* ---------- "Continue watching" card (piece 2) ----------
-   The dashboard's "Pick up where you left off" card, straight across: a
+   The dashboard's former "Pick up where you left off" card (the site now draws
+   the book and Resume straight on the page, with no card), straight across: a
    rounded-xl card washed with `bg-gradient-to-br from-card to-primary/5`, a
    gradient media block on the left, an uppercase label over a serif title, and
    the resume action on the right (pages/dashboard-simple.tsx). The book spine
