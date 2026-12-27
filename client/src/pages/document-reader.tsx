@@ -2417,6 +2417,7 @@ function DocumentReader() {
               }}
               placeholder="Paste text from the document…"
               rows={4}
+              className="border-ui-border-soft"
               autoFocus
               data-testid="input-jump-text"
             />
@@ -2426,11 +2427,12 @@ function DocumentReader() {
               </p>
             )}
             <DialogFooter>
-              <Button type="button" variant="ghost" onClick={() => setShowJump(false)}>
+              <Button type="button" variant="soft" onClick={() => setShowJump(false)}>
                 Cancel
               </Button>
               <Button
                 type="submit"
+                className="rounded-xl"
                 disabled={!jumpText.trim() || jumpMutation.isPending}
                 data-testid="button-jump-submit"
               >
@@ -2444,7 +2446,7 @@ function DocumentReader() {
       {/* Help Modal */}
       {showHelp && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50" onClick={() => setShowHelp(false)}>
-          <Card className="w-full max-w-2xl max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+          <Card className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl border-transparent bg-background shadow-ui-elevated" onClick={(e) => e.stopPropagation()}>
             <CardHeader className="flex flex-row items-center justify-end space-y-0 pb-2">
               <Button
                 variant="ghost"
@@ -2463,36 +2465,36 @@ function DocumentReader() {
                 </p>
                 <div className="grid grid-cols-2 gap-x-6 gap-y-2 text-sm text-muted-foreground">
                   <div className="flex items-center gap-2">
-                    <kbd className="px-1.5 py-0.5 text-xs bg-muted rounded border font-mono">Space</kbd>
+                    <kbd className="px-1.5 py-0.5 text-xs bg-ui-button-soft rounded-md font-mono">Space</kbd>
                     <span>/ </span>
-                    <kbd className="px-1.5 py-0.5 text-xs bg-muted rounded border font-mono">R</kbd>
+                    <kbd className="px-1.5 py-0.5 text-xs bg-ui-button-soft rounded-md font-mono">R</kbd>
                     <span>Play / pause sentence</span>
                   </div>
                   <div className="flex items-center gap-2">
-                    <kbd className="px-1.5 py-0.5 text-xs bg-muted rounded border font-mono">T</kbd>
+                    <kbd className="px-1.5 py-0.5 text-xs bg-ui-button-soft rounded-md font-mono">T</kbd>
                     <span>Toggle translation</span>
                   </div>
                   <div className="flex items-center gap-2">
-                    <kbd className="px-1.5 py-0.5 text-xs bg-muted rounded border font-mono">P</kbd>
+                    <kbd className="px-1.5 py-0.5 text-xs bg-ui-button-soft rounded-md font-mono">P</kbd>
                     <span>/ </span>
-                    <kbd className="px-1.5 py-0.5 text-xs bg-muted rounded border font-mono">A</kbd>
+                    <kbd className="px-1.5 py-0.5 text-xs bg-ui-button-soft rounded-md font-mono">A</kbd>
                     <span>Play hovered word audio</span>
                   </div>
                   <div className="flex items-center gap-2">
-                    <kbd className="px-1.5 py-0.5 text-xs bg-muted rounded border font-mono">↑ ↓</kbd>
+                    <kbd className="px-1.5 py-0.5 text-xs bg-ui-button-soft rounded-md font-mono">↑ ↓</kbd>
                     <span>Previous / next sentence</span>
                   </div>
                   <div className="flex items-center gap-2">
-                    <kbd className="px-1.5 py-0.5 text-xs bg-muted rounded border font-mono">← →</kbd>
+                    <kbd className="px-1.5 py-0.5 text-xs bg-ui-button-soft rounded-md font-mono">← →</kbd>
                     <span>Previous / next word (opens its pop-up)</span>
                   </div>
                   <div className="flex items-center gap-2">
-                    <kbd className="px-1.5 py-0.5 text-xs bg-muted rounded border font-mono">Space</kbd>
+                    <kbd className="px-1.5 py-0.5 text-xs bg-ui-button-soft rounded-md font-mono">Space</kbd>
                     <span>Play the open word, or the sentence</span>
                   </div>
                 </div>
               </div>
-              <div className="border-t pt-4 space-y-4">
+              <div className="pt-2 space-y-4">
                 <p className="text-sm font-medium">How to Use</p>
                 <p className="text-muted-foreground leading-relaxed">
                   Suggested study method for a beginner is below. Do not force yourself to memorize specific words while reading content: your brain is very good at picking up patterns overtime through volume of exposure and seeing the same word across varied contexts! Trust that you'll learn this language the same as your native language, through immersing yourself in information that you find genuinely interesting.

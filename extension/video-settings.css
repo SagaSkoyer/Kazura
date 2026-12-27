@@ -33,7 +33,7 @@
 .svs-backdrop.-fixed { position: fixed; }
 
 .svs {
-  --svs-panel: var(--ui-n800);         /* --popover    */
+  --svs-panel: var(--ui-bg-secondary);         /* --popover    */
   --svs-border: var(--ui-border);        /* --border     */
   --svs-text: var(--ui-n100);          /* --foreground */
   --svs-muted: color-mix(in srgb, var(--ui-n100) 58%, transparent);  /* --muted-foreground */
@@ -111,7 +111,7 @@
 .svs__section + .svs__section {
   margin-top: 14px;
   padding-top: 14px;
-  border-top: 1px solid var(--svs-border);
+  border-top: 1px solid var(--ui-surface-hover);
 }
 .svs__section-title {
   color: var(--svs-primary);
@@ -128,15 +128,16 @@
   width: 100%;
   min-height: 30px;
   padding: 6px 12px;
-  border: 1px solid var(--svs-border);
-  border-radius: 6px;
-  background: var(--svs-fill);
+  border-radius: var(--ui-radius-md);
+  background: var(--ui-surface-hover);
   color: var(--svs-text);
   font: inherit;
   font-size: 11px;
   cursor: pointer;
+  font-weight: 600;
+  border: 0;
 }
-.svs__button:hover { background: var(--svs-fill-hover); }
+.svs__button:hover { background: color-mix(in srgb, var(--ui-text-primary) 8%, var(--ui-surface-hover)); }
 
 /* One labelled segmented control. The Translated subtitle section stacks two of
    these — the default, and the one lines with no unknown words get — so each
@@ -152,14 +153,14 @@
   grid-auto-flow: column;
   gap: 4px;
   padding: 3px;
-  border: 1px solid var(--svs-border);
-  border-radius: 8px;
-  background: var(--svs-fill);
+  border-radius: var(--ui-radius-md);
+  background: var(--ui-surface-hover);
+  border: 0;
 }
 .svs__segbtn {
   min-height: 26px;
   border: 0;
-  border-radius: 5px;
+  border-radius: var(--ui-radius-sm);
   background: transparent;
   color: var(--svs-muted);
   font: inherit;
@@ -196,10 +197,10 @@
 .svs__stepper {
   display: flex;
   align-items: stretch;
-  border: 1px solid var(--svs-border);
-  border-radius: 6px;
-  background: var(--svs-fill);
+  border-radius: var(--ui-radius-md);
+  background: var(--ui-surface-hover);
   overflow: hidden;
+  border: 0;
 }
 .svs__stepbtn {
   width: 26px;
@@ -216,8 +217,8 @@
   width: 64px;
   min-width: 0;
   border: 0;
-  border-left: 1px solid var(--svs-border);
-  border-right: 1px solid var(--svs-border);
+  border-left: 1px solid var(--ui-bg-secondary);
+  border-right: 1px solid var(--ui-bg-secondary);
   background: transparent;
   color: var(--svs-text);
   font: inherit;
@@ -250,10 +251,10 @@
   position: relative;
   margin: 0;
   border-radius: 999px;
-  border: 1px solid var(--svs-border);
-  background: rgba(0, 0, 0, 0.25);
+  background: var(--ui-surface-hover);
   cursor: pointer;
   transition: background .15s, border-color .15s;
+  border: 1px solid transparent;
 }
 .svs__switch::after {
   content: "";

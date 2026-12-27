@@ -83,7 +83,7 @@ body {
   gap: 10px;
   padding: 12px 20px;
   background: var(--sidebar);
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--ui-border-soft);
 }
 
 .brandmark {
@@ -148,11 +148,11 @@ body {
   color: var(--muted);
 }
 
-/* `rounded-lg border bg-card/50` */
+/* the site's `.soft-panel` */
 .rows {
-  background: color-mix(in srgb, var(--card) 50%, transparent);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
+  background: var(--ui-bg-secondary);
+  border-radius: var(--ui-radius-soft);
+  border: 0;
 }
 
 /* `flex items-center justify-between gap-3 border-t border-border/60 px-3
@@ -163,7 +163,7 @@ body {
   justify-content: space-between;
   gap: 12px;
   padding: 10px 12px;
-  border-top: 1px solid var(--border-soft);
+  border-top: 1px solid var(--ui-surface-hover);
 }
 .row:first-child { border-top: 0; }
 
@@ -259,14 +259,15 @@ code {
 .input {
   height: 32px;
   color: var(--text);
-  background: var(--muted-bg);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
+  background: var(--ui-surface-hover);
+  border-radius: var(--ui-radius-md);
   padding: 0 8px;
   font: inherit;
   font-size: 12px;
   min-width: 0;
   flex-shrink: 0;
+  font-weight: 600;
+  border: 0;
 }
 
 .input--short { width: 92px; }     /* the Language hint field's w-[92px] */
@@ -283,10 +284,10 @@ code {
   position: relative;
   margin: 0;
   border-radius: 999px;
-  border: 1px solid var(--border);
-  background: var(--bg);
+  background: var(--ui-surface-hover);
   cursor: pointer;
   transition: background .15s, border-color .15s;
+  border: 1px solid transparent;
 }
 .switch-input::after {
   content: "";
@@ -315,10 +316,10 @@ code {
   position: relative;
   margin: 0;
   border-radius: 50%;
-  border: 1px solid var(--border);
-  background: var(--bg);
+  background: transparent;
   cursor: pointer;
   transition: border-color .15s;
+  border: 1px solid var(--ui-border-strong);
 }
 .radio-input:checked { border-color: var(--primary); }
 .radio-input:checked::after {
@@ -345,20 +346,20 @@ code {
 /* ---- Buttons: the site's primary, and the dictionary list's ghost ---- */
 
 .btn {
-  background: transparent;
+  background: var(--ui-button-soft);
   color: var(--text);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
+  border-radius: var(--ui-radius-soft);
   padding: 6px 12px;
   font-weight: 600;
-  box-shadow: inset 0 1px 0 var(--sheen);
+  box-shadow: none;
   white-space: nowrap;
   transition: background .15s, border-color .15s, color .15s;
+  border: 1px solid transparent;
 }
 
-.btn:hover { background: var(--muted-bg); }
+.btn:hover { background: var(--ui-button-soft-hover); }
 .btn:disabled { opacity: 0.5; cursor: default; }
-.btn:disabled:hover { background: transparent; }
+.btn:disabled:hover { background: var(--ui-button-soft); }
 
 .btn--primary {
   background: var(--primary);
@@ -391,11 +392,11 @@ code {
   gap: 7px;
   padding: 10px 11px;
   color: var(--text);
-  background: var(--primary-soft);
-  border: 1px solid color-mix(in srgb, var(--primary) 40%, transparent);
-  border-radius: var(--radius-md);
+  background: var(--ui-bg-secondary);
+  border-radius: var(--ui-radius-soft);
   font-size: 12px;
   line-height: 1.4;
+  border: 0;
 }
 .notice__text strong { display: block; font-size: 12.5px; }
 .notice__text span { display: block; margin-top: 1px; color: var(--muted); }
@@ -462,7 +463,7 @@ code {
 .results th, .results td {
   text-align: left;
   padding: 8px;
-  border-top: 1px solid var(--border-soft);
+  border-top: 1px solid var(--ui-surface-hover);
   font-weight: 400;
   vertical-align: top;
 }
@@ -541,9 +542,8 @@ code {
   margin: 8px 0 0;
   max-height: 240px;
   overflow: auto;
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
+  background: var(--ui-bg-secondary);
+  border-radius: var(--ui-radius-soft);
   padding: 8px 10px;
   font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
   font-size: 11px;
@@ -551,6 +551,7 @@ code {
   color: var(--muted);
   white-space: pre-wrap;
   word-break: break-word;
+  border: 0;
 }
 
 /* ---- Focus ----
@@ -565,3 +566,6 @@ code {
   outline: 2px solid var(--primary-strong);
   outline-offset: 2px;
 }
+
+/* A button sitting on a panel takes the next step up from the page's soft fill. */
+.rows .btn, .notice .btn { background: var(--ui-surface-hover); border-radius: var(--ui-radius-md); }

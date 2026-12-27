@@ -266,7 +266,7 @@ export function SavedSentencesExportDialog({
               </DialogDescription>
             </DialogHeader>
             <div className="flex justify-end pt-2">
-              <Button onClick={() => onOpenChange(false)}>Done</Button>
+              <Button className="rounded-xl" onClick={() => onOpenChange(false)}>Done</Button>
             </div>
           </>
         ) : (
@@ -281,7 +281,7 @@ export function SavedSentencesExportDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-4">
+        <div className="min-w-0 space-y-4">
           <div className="space-y-2">
             <Label htmlFor="saved-export-title">Title</Label>
             <Input
@@ -290,6 +290,7 @@ export function SavedSentencesExportDialog({
               onChange={(e) => setEditedTitle(e.target.value)}
               placeholder={initialTitle}
               disabled={exporting}
+              className="border-ui-border-soft"
             />
             <p className="text-xs text-muted-foreground">
               Used as the Anki deck name and as the basis for the downloaded filename.
@@ -369,21 +370,21 @@ export function SavedSentencesExportDialog({
 
           <div className="flex justify-end gap-2 pt-2">
             <Button
-              variant="outline"
+              variant="soft"
               onClick={() => onOpenChange(false)}
               disabled={exporting}
             >
               Cancel
             </Button>
-            <Button onClick={handleExport} disabled={exporting || rows.length === 0}>
+            <Button className="rounded-xl" onClick={handleExport} disabled={exporting || rows.length === 0}>
               {exporting ? (
                 <>
-                  <Pickaxe className="h-4 w-4 mr-2 animate-pickaxe-swing" />
+                  <Pickaxe className="h-4 w-4 animate-pickaxe-swing" />
                   Exporting…
                 </>
               ) : (
                 <>
-                  <Download className="h-4 w-4 mr-2" />
+                  <Download className="h-4 w-4" />
                   Export
                 </>
               )}
@@ -407,14 +408,14 @@ export function SavedSentencesExportDialog({
           readOnly
           value={errorDetails ?? ""}
           onFocus={(e) => e.currentTarget.select()}
-          className="w-full h-64 font-mono text-xs p-3 rounded-md border bg-muted text-foreground resize-y whitespace-pre overflow-auto"
+          className="w-full h-64 font-mono text-xs p-3 rounded-xl border border-ui-border-soft bg-transparent text-foreground resize-y whitespace-pre overflow-auto"
         />
         <div className="flex justify-end gap-2">
-          <Button variant="outline" onClick={() => setErrorDetails(null)}>
+          <Button variant="soft" onClick={() => setErrorDetails(null)}>
             Close
           </Button>
-          <Button onClick={copyError}>
-            <Copy className="h-4 w-4 mr-2" />
+          <Button className="rounded-xl" onClick={copyError}>
+            <Copy className="h-4 w-4" />
             {copied ? "Copied" : "Copy details"}
           </Button>
         </div>

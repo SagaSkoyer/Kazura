@@ -157,7 +157,7 @@ export function WordEntries({
 
   return (
     <section
-      className={`rounded-lg border p-4 space-y-3 ${
+      className={`rounded-2xl border p-4 sm:p-5 space-y-3 ${
         floating
           ? "bg-card"
           : "border-transparent bg-ui-bg-secondary [.color-scheme-contrast_&]:border-border"
@@ -193,7 +193,7 @@ export function WordEntries({
 
       {entry && (
         <>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-border/60 pt-3">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-ui-border-soft pt-3">
             <div className="flex min-w-0 items-center gap-1.5">
               <BookOpen className="h-3.5 w-3.5 shrink-0 text-foreground/40" />
               <BrowsePicker

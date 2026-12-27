@@ -56,7 +56,7 @@ export function WordSearchField({
         autoCapitalize="none"
         spellCheck={false}
         maxLength={maxLength}
-        className={`pl-9 text-foreground border-transparent [.color-scheme-contrast_&]:border-input ${
+        className={`rounded-xl pl-9 text-foreground border-transparent [.color-scheme-contrast_&]:border-input ${
           onPage ? "bg-ui-bg-secondary" : ""
         } ${trailing ? "pr-11" : ""}`}
       />
