@@ -1,6 +1,6 @@
 import { useMemo, useState, useRef } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -34,6 +34,11 @@ interface ParsedFileData {
   preview: string[][];
   totalRows: number;
 }
+
+/* Both lists' tables: the soft outline of the search boxes above them, on the
+ * rows too. eReader - Contrast keeps its light dividers between rows. */
+const SOFT_TABLE =
+  "overflow-hidden rounded-xl border border-ui-border-soft [&_tr]:border-ui-border-soft [.color-scheme-contrast_&_tr]:border-ui-border";
 
 type FileImportStep = 'idle' | 'parsing' | 'selecting' | 'importing';
 type ImportTab = 'paste' | 'file' | 'anki';
@@ -859,8 +864,10 @@ export default function Vocabulary() {
         <h1 className="text-2xl font-semibold leading-none tracking-tight">Your Vocabulary</h1>
       </div>
 
-      <Card className="border-none shadow-none">
-        <CardHeader>
+      {/* No card around either list: the soft controls are the card's own tone
+          and would vanish on one. */}
+      <section className="space-y-4">
+        <div>
           {/* The search field sits on this row rather than above the table:
               it acts on the same list the buttons beside it do, so it belongs
               in the same line of controls. The magnifying glass is inside the
@@ -874,25 +881,25 @@ export default function Vocabulary() {
                 placeholder="Search vocabulary..."
                 value={search}
                 onChange={(e) => handleSearchChange(e.target.value)}
-                className="h-9 pl-9"
+                className="h-9 pl-9 border-ui-border-soft"
               />
             </div>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <Button
-                variant="outline"
+                variant="soft"
                 size="sm"
                 onClick={() => setIsImportDialogOpen(true)}
-                className="flex items-center gap-2 h-9"
+                className="rounded-xl"
               >
                 <FileInput className="h-4 w-4" />
                 Import Vocabulary
               </Button>
               <Button
-                variant="outline"
+                variant="soft"
                 size="sm"
                 onClick={handleClearVocabulary}
                 disabled={clearVocabularyMutation.isPending}
-                className="flex items-center gap-2 h-9"
+                className="rounded-xl"
               >
                 {clearVocabularyMutation.isPending ? (
                   <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-current"></div>
@@ -903,7 +910,7 @@ export default function Vocabulary() {
               </Button>
               <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
                 <DialogTrigger asChild>
-                  <Button variant="outline" size="sm" className="flex items-center gap-2 h-9">
+                  <Button variant="soft" size="sm" className="rounded-xl">
                     <Plus className="h-4 w-4" />
                     Add Word
                   </Button>
@@ -985,8 +992,8 @@ export default function Vocabulary() {
               </Dialog>
             </div>
           </div>
-        </CardHeader>
-        <CardContent>
+        </div>
+        <div>
           <div className="space-y-4">
             {/* table-fixed, for the same reason the Pre-Learn results table is
                 (see the comment above its <Table> in pre-learn-results.tsx):
@@ -998,13 +1005,13 @@ export default function Vocabulary() {
                 reach. Fixed layout takes these header widths literally and
                 the truncation in the cell bites instead. Do not take the fixed
                 layout off without giving those cells a width some other way. */}
-            <div className="rounded-md border">
+            <div className={SOFT_TABLE}>
               <Table className="table-fixed">
                 <TableHeader>
                   <TableRow>
                     <TableHead className="w-[30%]">Word</TableHead>
-                    <TableHead className="w-[58%]">Definition</TableHead>
-                    <TableHead className="w-[12%] text-right">Actions</TableHead>
+                    <TableHead>Definition</TableHead>
+                    <TableHead className="w-24 text-right">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -1043,14 +1050,15 @@ export default function Vocabulary() {
 
             {/* Pagination Controls */}
             {filteredVocabulary.length > wordsPerPage && (
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="text-sm text-muted-foreground">
                   Showing {startIndex + 1}-{Math.min(endIndex, filteredVocabulary.length)} of {filteredVocabulary.length} words
                 </div>
                 <div className="flex items-center space-x-2">
                   <Button
-                    variant="outline"
+                    variant="soft"
                     size="sm"
+                    className="rounded-xl"
                     onClick={() => setCurrentPage(currentPage - 1)}
                     disabled={currentPage === 1}
                   >
@@ -1072,10 +1080,10 @@ export default function Vocabulary() {
                       return (
                         <Button
                           key={pageNumber}
-                          variant={currentPage === pageNumber ? "default" : "outline"}
+                          variant={currentPage === pageNumber ? "default" : "soft"}
                           size="sm"
                           onClick={() => setCurrentPage(pageNumber)}
-                          className="w-10"
+                          className="w-10 rounded-xl"
                         >
                           {pageNumber}
                         </Button>
@@ -1083,8 +1091,9 @@ export default function Vocabulary() {
                     })}
                   </div>
                   <Button
-                    variant="outline"
+                    variant="soft"
                     size="sm"
+                    className="rounded-xl"
                     onClick={() => setCurrentPage(currentPage + 1)}
                     disabled={currentPage === totalPages}
                   >
@@ -1098,16 +1107,16 @@ export default function Vocabulary() {
               Total vocabulary: {vocabulary.length} words
             </div>
           </div>
-        </CardContent>
-      </Card>
+        </div>
+      </section>
 
       {/* Blocked Words Section */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-xl text-destructive">Blocked Words</CardTitle>
+      <section className="space-y-4 pt-6">
+        <div className="space-y-1.5">
+          <h2 className="text-xl font-semibold leading-none tracking-tight">Blocked Words</h2>
           <p className="text-sm text-muted-foreground">Words you've blocked from appearing in recommendations</p>
-        </CardHeader>
-        <CardContent>
+        </div>
+        <div>
           {isBlockedLoading ? (
             <div className="animate-pulse space-y-4">
               <div className="h-8 bg-muted rounded w-1/3"></div>
@@ -1115,17 +1124,17 @@ export default function Vocabulary() {
             </div>
           ) : (
             <div className="space-y-4">
-              <div className="flex items-center space-x-2">
-                <Search className="h-4 w-4 text-muted-foreground" />
+              <div className="relative w-full sm:w-[18rem]">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
                   placeholder="Search blocked words..."
                   value={blockedSearch}
                   onChange={(e) => handleBlockedSearchChange(e.target.value)}
-                  className="max-w-sm"
+                  className="h-9 pl-9 border-ui-border-soft"
                 />
               </div>
 
-              <div className="rounded-md border">
+              <div className={SOFT_TABLE}>
                 <Table>
                   <TableHeader>
                     <TableRow>
@@ -1168,14 +1177,15 @@ export default function Vocabulary() {
 
               {/* Blocked Words Pagination Controls */}
               {filteredBlockedWords.length > wordsPerPage && (
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="text-sm text-muted-foreground">
                     Showing {blockedStartIndex + 1}-{Math.min(blockedEndIndex, filteredBlockedWords.length)} of {filteredBlockedWords.length} blocked words
                   </div>
                   <div className="flex items-center space-x-2">
                     <Button
-                      variant="outline"
+                      variant="soft"
                       size="sm"
+                      className="rounded-xl"
                       onClick={() => setBlockedCurrentPage(blockedCurrentPage - 1)}
                       disabled={blockedCurrentPage === 1}
                     >
@@ -1197,10 +1207,10 @@ export default function Vocabulary() {
                         return (
                           <Button
                             key={pageNumber}
-                            variant={blockedCurrentPage === pageNumber ? "default" : "outline"}
+                            variant={blockedCurrentPage === pageNumber ? "default" : "soft"}
                             size="sm"
                             onClick={() => setBlockedCurrentPage(pageNumber)}
-                            className="w-10"
+                            className="w-10 rounded-xl"
                           >
                             {pageNumber}
                           </Button>
@@ -1208,8 +1218,9 @@ export default function Vocabulary() {
                       })}
                     </div>
                     <Button
-                      variant="outline"
+                      variant="soft"
                       size="sm"
+                      className="rounded-xl"
                       onClick={() => setBlockedCurrentPage(blockedCurrentPage + 1)}
                       disabled={blockedCurrentPage === blockedTotalPages}
                     >
@@ -1224,8 +1235,8 @@ export default function Vocabulary() {
               </div>
             </div>
           )}
-        </CardContent>
-      </Card>
+        </div>
+      </section>
     </div>
   );
 }
