@@ -320,7 +320,6 @@ export default function AssistedReader() {
           <Button
             variant="soft"
             size="sm"
-            className="rounded-xl"
             onClick={() => setShowNewDocument(true)}
           >
             <Plus className="h-4 w-4" />
@@ -410,7 +409,7 @@ export default function AssistedReader() {
           placeholder="Enter document title (optional)"
           value={documentTitle}
           onChange={(e) => setDocumentTitle(e.target.value)}
-          className="w-full"
+          className="w-full border-ui-border-soft"
         />
       </div>
 
@@ -434,7 +433,7 @@ export default function AssistedReader() {
             onDrop={handleDrop}
             onClick={handleBrowseClick}
             className={cn(
-              "border-2 border-dashed rounded-lg p-6 text-center cursor-pointer transition-colors h-full flex flex-col justify-center",
+              "border-2 border-dashed rounded-xl p-6 text-center cursor-pointer transition-colors h-full flex flex-col justify-center",
               "hover:border-primary/50 hover:bg-muted/50",
               isDragOver 
                 ? "border-primary bg-primary/10" 
@@ -459,7 +458,7 @@ export default function AssistedReader() {
                   }}
                   disabled={isUploading}
                   size="sm"
-                  className="mt-2"
+                  className="mt-2 rounded-xl"
                 >
                   {isUploading ? (
                     <>
@@ -496,13 +495,13 @@ export default function AssistedReader() {
               placeholder="Paste text here"
               value={pastedText}
               onChange={(e) => setPastedText(e.target.value)}
-              className="min-h-[120px] resize-none"
+              className="min-h-[120px] resize-none border-ui-border-soft"
             />
             <Button
               onClick={handleTextUpload}
               disabled={isUploading || !pastedText.trim()}
               size="sm"
-              className="w-full"
+              className="w-full rounded-xl"
             >
               {isUploading ? (
                 <>
@@ -533,10 +532,10 @@ export default function AssistedReader() {
             </DialogDescription>
           </DialogHeader>
           <DialogFooter className="gap-2 sm:gap-2">
-            <Button variant="outline" onClick={() => setPendingDelete(null)}>
+            <Button variant="soft" onClick={() => setPendingDelete(null)}>
               Cancel
             </Button>
-            <Button variant="destructive" onClick={handleConfirmDelete}>
+            <Button variant="destructive" className="rounded-xl" onClick={handleConfirmDelete}>
               Delete
             </Button>
           </DialogFooter>
@@ -569,12 +568,13 @@ export default function AssistedReader() {
             {pendingMismatch?.kind === 'specific' && (
               <>
                 <Button
-                  variant="outline"
+                  variant="soft"
                   onClick={() => confirmLanguageMismatch(pendingMismatch.requested)}
                 >
                   Upload as {pendingMismatch.requested}
                 </Button>
                 <Button
+                  className="rounded-xl"
                   onClick={() => confirmLanguageMismatch(pendingMismatch.detected)}
                 >
                   Upload as {pendingMismatch.detected}
@@ -583,10 +583,10 @@ export default function AssistedReader() {
             )}
             {pendingMismatch?.kind === 'latin' && (
               <>
-                <Button variant="outline" onClick={() => setPendingMismatch(null)}>
+                <Button variant="soft" onClick={() => setPendingMismatch(null)}>
                   Back
                 </Button>
-                <Button onClick={() => confirmLanguageMismatch(pendingMismatch.requested)}>
+                <Button className="rounded-xl" onClick={() => confirmLanguageMismatch(pendingMismatch.requested)}>
                   Continue Uploading
                 </Button>
               </>

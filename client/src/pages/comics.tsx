@@ -212,7 +212,6 @@ export default function ComicsLibrary() {
           <Button
             variant="soft"
             size="sm"
-            className="rounded-xl"
             disabled={adding}
             onClick={() => {
               setAddError("");
@@ -295,10 +294,10 @@ export default function ComicsLibrary() {
             </DialogDescription>
           </DialogHeader>
           <DialogFooter className="gap-2 sm:gap-2">
-            <Button variant="outline" onClick={() => setPendingRemove(null)}>
+            <Button variant="soft" onClick={() => setPendingRemove(null)}>
               Cancel
             </Button>
-            <Button variant="destructive" onClick={() => void handleConfirmRemove()}>
+            <Button variant="destructive" className="rounded-xl" onClick={() => void handleConfirmRemove()}>
               Remove
             </Button>
           </DialogFooter>
@@ -327,18 +326,19 @@ export default function ComicsLibrary() {
               <Input
                 id="comic-title"
                 placeholder="Taken from the file or folder name if left empty"
+                className="border-ui-border-soft"
                 value={title}
                 onChange={(event) => setTitle(event.target.value)}
                 disabled={adding}
               />
             </div>
             <div className="flex flex-wrap gap-2">
-              <Button variant="outline" disabled={adding} onClick={() => void addFrom("files")}>
-                {adding ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <ImagePlus className="mr-2 h-4 w-4" />}
+              <Button variant="soft" disabled={adding} onClick={() => void addFrom("files")}>
+                {adding ? <Loader2 className="h-4 w-4 animate-spin" /> : <ImagePlus className="h-4 w-4" />}
                 {adding ? "Adding…" : ".zip/.cbz file"}
               </Button>
-              <Button variant="outline" disabled={adding} onClick={() => void addFrom("folder")}>
-                <FolderOpen className="mr-2 h-4 w-4" />
+              <Button variant="soft" disabled={adding} onClick={() => void addFrom("folder")}>
+                <FolderOpen className="h-4 w-4" />
                 Folder of images
               </Button>
             </div>

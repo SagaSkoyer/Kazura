@@ -74,7 +74,7 @@ input boundaries at 3:1, and `#484848` on a card is 1.7:1),
 
 The three `soft` tokens carry the signed-out hero's Discord / Get Started look
 into the app: Quick Reader, Create Material, the Stats range picker, the
-Library's New Document, Comics' Add Comic and the Vocabulary page. The fill is `--ui-surface`'s own
+Library, Comics and the Vocabulary page, and the windows those three open. The fill is `--ui-surface`'s own
 tone, so soft controls sit on the page's ground, never on a card. In the dark scheme `--ui-border-soft` is deliberately
 below 3:1, by the owner's choice; the focus ring still marks the active box.
 eReader - Contrast keeps the strong edge, because tone cannot carry it on white.

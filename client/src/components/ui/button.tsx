@@ -29,6 +29,8 @@ const buttonVariants = cva(
         icon: "h-10 w-10",
       },
     },
+    // After the size, so `sm` and `lg` do not square a soft button off.
+    compoundVariants: [{ variant: "soft", className: "rounded-xl" }],
     defaultVariants: {
       variant: "default",
       size: "default",
