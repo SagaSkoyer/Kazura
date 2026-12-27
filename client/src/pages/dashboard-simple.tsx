@@ -48,16 +48,17 @@ export default function Dashboard() {
       {/* Continue reading: the book and its Resume, straight on the page */}
       {lastDocument && (
         <section aria-label="Continue reading" className="flex gap-4 sm:gap-5">
-          <div aria-hidden="true" className="h-[60px] w-11 shrink-0 sm:h-[68px] sm:w-[49px] rounded-l-[5px] rounded-r-lg bg-gradient-to-br from-primary to-[var(--book-edge)] shadow-[inset_5px_0_0_rgba(0,0,0,0.14),0_4px_10px_-4px_rgba(0,0,0,0.3)]" />
+          <div aria-hidden="true" className="h-[60px] w-11 shrink-0 sm:h-14 sm:w-10 rounded-l-[5px] rounded-r-lg bg-gradient-to-br from-primary to-[var(--book-edge)] shadow-[inset_5px_0_0_rgba(0,0,0,0.14),0_4px_10px_-4px_rgba(0,0,0,0.3)]" />
           {/* Title's capitals on the book's top edge, button on its bottom edge:
-              the negative margin takes up the line box's space above them. */}
+              the negative margin takes up the line box's space above them. From sm up
+              the title's line and the button are both 28px tall. */}
           <div className="flex min-w-0 flex-col items-start justify-between">
-            <h2 className="-mt-1 max-w-full truncate font-serif text-lg font-semibold leading-tight sm:-mt-[7px] sm:text-feature sm:leading-tight">{lastDocument.title}</h2>
+            <h2 className="-mt-1 max-w-full truncate font-serif text-lg font-semibold leading-tight sm:-mt-1.5 sm:text-feature">{lastDocument.title}</h2>
             <Button
               variant="secondary"
               size="sm"
               onClick={() => navigate(`/r/read/${lastDocument.user_document_id}`)}
-              className="bg-ui-button-secondary hover:bg-ui-button-secondary-hover"
+              className="bg-ui-button-secondary sm:h-7 sm:px-2.5 sm:text-support sm:[&_svg]:size-3.5 hover:bg-ui-button-secondary-hover"
             >
               <Play className="fill-current" /> Resume
             </Button>

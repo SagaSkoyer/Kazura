@@ -67,7 +67,7 @@
      only; bold is retired. Reading text (subtitles, the reader, a pop-up
      headword) is content, not chrome, and sizes itself outside this scale. */
   --ui-type-title:     600 28px/36px var(--ui-font-head);  /* page title        */
-  --ui-type-feature:   600 24px/32px var(--ui-font-head);  /* featured item, under a page title */
+  --ui-type-feature:   600 22px/28px var(--ui-font-head);  /* featured item, under a page title */
   --ui-type-section:   600 20px/28px var(--ui-font-head);  /* section heading   */
   --ui-type-component: 600 16px/24px var(--ui-font-ui);    /* card/dialog title */
   --ui-type-body:      400 14px/22px var(--ui-font-ui);    /* body, controls    */

@@ -15,7 +15,7 @@ const config: Config = {
         base: ["16px", { lineHeight: "24px" }],    // component heading
         lg: ["16px", { lineHeight: "24px" }],      // = base
         xl: ["20px", { lineHeight: "28px" }],      // section heading
-        feature: ["24px", { lineHeight: "32px" }], // featured item
+        feature: ["22px", { lineHeight: "28px" }], // featured item
         "2xl": ["28px", { lineHeight: "36px" }],   // page title
         "3xl": ["28px", { lineHeight: "36px" }],   // = 2xl
         "4xl": ["36px", { lineHeight: "44px" }],   // display (hero only)

@@ -280,7 +280,7 @@ and the radius / spacing scale.
   Tailwind exposes the set as `ui-*` (`bg-ui-surface`, `text-ui-muted`).
 - **Type comes from the scale.** Tailwind's named sizes are remapped onto the
   eight steps (`text-2xs` 11, `xs` 12, `support` 13, `sm` 14 body, `base`/`lg`
-  16, `xl` 20, `feature` 24, `2xl`/`3xl` 28); weights are 400/500/600. Do not write a
+  16, `xl` 20, `feature` 22, `2xl`/`3xl` 28); weights are 400/500/600. Do not write a
   `text-[Npx]` arbitrary size or `font-bold`. `4xl`/`5xl` are the signed-out
   hero's display sizes only. Reading text (subtitles, the reader, a pop-up
   headword) is content and keeps its own sizing.
