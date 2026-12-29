@@ -1496,15 +1496,19 @@ async function renderSplash() {
   const fileInput = el("input", { type: "file", multiple: "", hidden: "", accept: acceptAttr(), onchange: (e) => { ingestFiles(e.target.files); e.target.value = ""; } });
   const dirInput = el("input", { type: "file", hidden: "", webkitdirectory: "", onchange: (e) => { ingestFiles(e.target.files); e.target.value = ""; } });
 
+  // `fileInput` has no button of its own: the Continue watching row opens it.
+  const formats = [...VIDEO_EXTS, ...SUB_EXTS].join(", ").toUpperCase();
   const zone = el("div", { class: "dropzone" }, [
-    el("div", { class: "dropzone__text" }, [
-      el("div", { class: "dropzone__title" }, "Drop a video and its subtitles"),
-      el("div", { class: "splash__cap" },
-        `Or a whole folder. ${VIDEO_EXTS.join(", ").toUpperCase()} · ${SUB_EXTS.join(", ").toUpperCase()}`),
-    ]),
-    el("div", { class: "dropzone__actions" }, [
-      el("button", { onclick: () => dirInput.click() }, "Choose folder"),
-      el("button", { class: "-primary", onclick: () => fileInput.click() }, "Choose files"),
+    el("div", { class: "dropzone__title" }, "Drag a video & subtitles"),
+    el("button", { class: "dropzone__pick", type: "button", onclick: () => dirInput.click() }, "Choose folder"),
+    el("div", { class: "dropzone__formats" }, [
+      "Supported formats",
+      // A button, so the list also opens on a tap and from the keyboard.
+      el("button", {
+        class: "dropzone__info", type: "button", html: ICON_INFO,
+        "aria-label": "Show supported formats", "aria-describedby": "dropzone-formats",
+      }),
+      el("span", { class: "dropzone__tip", id: "dropzone-formats", role: "tooltip" }, formats),
     ]),
     fileInput,
     dirInput,
@@ -1539,27 +1543,15 @@ async function renderSplash() {
   // Piece 2: "continue watching" for the most recent video. Local files have no
   // persistable handle, so we can't silently re-open the file — the row opens
   // the file picker; re-selecting the same file resumes playback.
-  const [last, queue] = await Promise.all([readLastPlayed(), readMineQueue()]);
+  const last = await readLastPlayed();
   if (last && last.time > RESUME_MIN) splash.appendChild(buildLastPlayedRow(last, fileInput));
 
-  // The mined backlog is here because exporting an .apkg shouldn't require
-  // re-opening the film it came from.
-  const rows = [];
-  if (queue.length) {
-    const waiting = queue.filter(isCardPending).length;
-    rows.push(el("div", { class: "splash__row" }, [
-      el("span", {}, "Mined cards"),
-      el("span", { class: "splash__cap" }, waiting ? `${waiting} waiting` : "All in Anki"),
-      el("button", { onclick: openMinePanel }, "Open"),
-    ]));
-  }
   if (!state.user) {
-    rows.push(el("div", { class: "splash__row" }, [
+    splash.appendChild(el("div", { class: "splash__row" }, [
       el("span", {}, "Sign in to underline the words you don't know yet"),
       el("button", { onclick: signIn }, "Sign in"),
     ]));
   }
-  if (rows.length) splash.appendChild(el("div", { class: "splash__rows" }, rows));
 }
 
 function buildLastPlayedRow(last, fileInput) {
@@ -2810,7 +2802,7 @@ function renderPlayer() {
     refreshBar();
     if (state.resumeTime > RESUME_MIN && state.resumeTime < video.duration - RESUME_END_PAD) {
       video.currentTime = state.resumeTime;
-      showResumeToast(stage, video, state.resumeTime);
+      showPlayerToast(stage, `Resumed at ${fmtTime(state.resumeTime)}`);
     }
     syncOverlay(true);
   });
@@ -3070,7 +3062,7 @@ function prevCueIndex(cues, t) {
  * Unlike the streaming card — which puts this in its toolbar because it is four
  * subtitle rows tall and `overflow: hidden` — the player has a whole stage, so
  * it gets the same pill every other one-off notice uses. It does NOT auto-fade:
- * `showPlayerToast` clears itself after ~4.5s, which is right for "Start over?"
+ * `showPlayerToast` clears itself after ~4.5s, which is right for "Resumed at"
  * and wrong for a download measured in tens of seconds. It is mounted in
  * `.player__stage` rather than <body> for the reason the word pop-up is: a
  * body-mounted node disappears when the stage goes fullscreen.
@@ -3834,6 +3826,9 @@ function toggleDisplayOptions() {
 // The queue is the safety net: every mined card lands there first, so Anki
 // being closed never costs a card. This panel is where the user sends the
 // backlog to Anki or exports the whole lot as one .apkg.
+// Nothing opens it at the moment: its row was taken off the Files page. In Chrome
+// the same queue is in the popup's mined-cards window; the two apps have no
+// other way to it.
 let minePanelEl = null;
 
 function closeMinePanel() {
@@ -3845,13 +3840,6 @@ function closeMinePanel() {
 // Still owed to Anki.
 function isCardPending(card) { return card.status !== "sent" && card.status !== "duplicate"; }
 
-// The user closing it, as opposed to a render tearing it down: the Files page
-// behind it counts the cards still waiting, so it is drawn again.
-function dismissMinePanel() {
-  closeMinePanel();
-  if (!currentVideo) renderSplash();
-}
-
 async function openMinePanel() {
   closeMinePanel();
   const body = el("div", { class: "minepanel__body" }, "Loading…");
@@ -3862,7 +3850,7 @@ async function openMinePanel() {
     el("div", { class: "minepanel__card", role: "dialog", "aria-label": "Mined cards" }, [
       el("div", { class: "minepanel__head" }, [
         el("h2", {}, "Mined cards"),
-        el("button", { class: "minepanel__x", title: "Close", "aria-label": "Close", html: ICON_X, onclick: dismissMinePanel }),
+        el("button", { class: "minepanel__x", title: "Close", "aria-label": "Close", html: ICON_X, onclick: closeMinePanel }),
       ]),
       body,
       status,
@@ -3870,7 +3858,7 @@ async function openMinePanel() {
     ]),
   ]);
   // Click the backdrop (but not the card) to dismiss.
-  panel.addEventListener("mousedown", (e) => { if (e.target === panel) dismissMinePanel(); });
+  panel.addEventListener("mousedown", (e) => { if (e.target === panel) closeMinePanel(); });
 
   ROOT.appendChild(panel);
   minePanelEl = panel;
@@ -4451,19 +4439,6 @@ async function signIn() {
     } catch (_) {}
   }
   alert("Open the Kazura toolbar popup to sign in with your username and password.");
-}
-
-function showResumeToast(stage, video, time) {
-  const old = stage.querySelector(".resume-toast");
-  if (old) old.remove();
-  const toast = el("div", { class: "resume-toast" }, [
-    el("span", {}, `Resumed at ${fmtTime(time)}`),
-    el("button", { class: "resume-toast__btn", onclick: () => { video.currentTime = 0; toast.remove(); } }, "Start over"),
-    el("button", { class: "resume-toast__x", title: "Dismiss", "aria-label": "Dismiss", html: ICON_X, onclick: () => toast.remove() }),
-  ]);
-  stage.appendChild(toast);
-  setTimeout(() => { if (toast.isConnected) toast.classList.add("-fade"); }, 5000);
-  setTimeout(() => { if (toast.isConnected) toast.remove(); }, 5600);
 }
 
 function showPlaybackError(stage, risky) {

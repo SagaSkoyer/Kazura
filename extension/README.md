@@ -500,7 +500,7 @@ Planned pieces:
 2. **Remember where the user left off** — *done*. Playback position is saved
    (throttled, plus on pause/back/tab-close) keyed by `filename::size` in
    `chrome.storage.local` (`kazura_player_progress`). Re-opening the same
-   file auto-seeks back with a "Resumed at m:ss / Start over" toast. The Files
+   file auto-seeks back with a "Resumed at m:ss" toast. The Files
    page shows a "Continue watching" row for the most recent video
    (`kazura_player_last`); clicking it opens the file picker to re-select
    (local files have no persistable handle, so we can't silently re-open them).
@@ -523,6 +523,9 @@ Planned pieces:
 - The local player's Files page (Watch Video) is laid out like the site's
   Library and is the only place the player's study language is picked. A dropped
   subtitle file is named by its language in the Primary and Secondary pickers.
+  Files are dragged in or picked as a folder; the Continue watching row
+  is the only thing that opens the single-file picker. The player's own Mined
+  cards panel (`openMinePanel`) currently has no way in.
 
 - Left/Right step one subtitle line at a time on every video surface — the
   local player and the streaming card alike. Right goes to the next line, and

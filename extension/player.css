@@ -225,21 +225,54 @@ h1, h2, h3, h4 {
   border-color: var(--primary);
   background: var(--card-hover);
 }
-.dropzone__text { flex: 1 1 260px; min-width: 0; }
-.dropzone__title { font: var(--ui-type-component); }
-.dropzone__actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.dropzone__title { flex: 1 1 240px; min-width: 0; font: var(--ui-type-component); }
+/* The last line of the box, whether or not the button wrapped above it. */
+.dropzone__formats {
+  position: relative;
+  flex: 1 0 100%;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  font: var(--ui-type-support);
+  color: var(--muted);
+}
+.dropzone__info {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+}
+.dropzone__info svg { display: block; width: 14px; height: 14px; }
+.dropzone__info:is(:hover, :focus) { background: transparent; color: var(--text); }
+.dropzone__tip {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 5;
+  max-width: 100%;
+  padding: 8px 12px;
+  border-radius: var(--ui-radius-soft);
+  background: var(--ui-surface-elevated);
+  box-shadow: var(--ui-shadow-elevated);
+  color: var(--text);
+  visibility: hidden;
+}
+.dropzone__info:is(:hover, :focus) + .dropzone__tip { visibility: visible; }
 
-/* Grouped rows, as on the Settings page. */
-.splash__rows { background: var(--ui-bg-secondary); border-radius: var(--ui-radius-soft); }
+/* A row of the Settings page. */
 .splash__row {
   display: flex;
   align-items: center;
   gap: 12px;
   min-height: 52px;
   padding: 8px 12px;
+  background: var(--ui-bg-secondary);
+  border-radius: var(--ui-radius-soft);
 }
 .splash__row > :first-child { flex: 1; min-width: 0; }
-.splash__row + .splash__row { border-top: 1px solid var(--ui-surface-hover); }
 .splash__row button { padding: 7px 14px; }
 
 /* components/ui/button.tsx: rounded-md h-10 px-4 text-sm font-medium, primary
@@ -446,7 +479,7 @@ input:focus-visible,
   height: 30px;
   padding: 0 9px;
   color: var(--s-bar-text);
-  background: color-mix(in srgb, var(--ui-n100) 10%, transparent);
+  background: var(--ui-surface);
   border-radius: var(--ui-radius-md);
   font: inherit;
   font-size: 12px;
@@ -455,7 +488,7 @@ input:focus-visible,
   font-weight: 600;
 }
 .player__dd-btn:hover {
-  background: color-mix(in srgb, var(--ui-n100) 16%, transparent);
+  background: var(--ui-surface-hover);
 }
 /* A track the picker committed to but hasn't finished loading yet — see
    fillEmbeddedTrackInBackground. */
@@ -463,7 +496,7 @@ input:focus-visible,
   opacity: 0.42;
   cursor: default;
 }
-.player__dd-btn:disabled:hover { background: color-mix(in srgb, var(--ui-n100) 10%, transparent); }
+.player__dd-btn:disabled:hover { background: var(--ui-surface); }
 .player__dd-label { flex: 0 0 auto; color: var(--s-bar-muted); white-space: nowrap; }
 .player__dd-value { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
 .player__dd-caret { display: inline-flex; flex: 0 0 auto; color: var(--s-bar-muted); }
@@ -946,7 +979,6 @@ html.sntc-shift .subov__w:hover:not(.-open) { background: transparent; }
   padding: 8px 8px 8px 16px;
   font: var(--ui-type-body);
   z-index: 8;
-  box-shadow: var(--ui-shadow-elevated);
   transition: opacity .5s;
 }
 /* Clear of the toolbar, which is drawn over the stage and would cover them. */
@@ -959,8 +991,6 @@ html.sntc-shift .subov__w:hover:not(.-open) { background: transparent; }
 /* Also used for one-off notices (a subtitle file attached, or one that couldn't
    be read) — same box, so the player only has one kind of transient message. */
 .resume-toast__msg { max-width: min(52ch, 70vw); line-height: 1.4; }
-.resume-toast__btn { padding: 7px 14px; background: var(--ui-button-secondary); white-space: nowrap; }
-.resume-toast__btn:hover { background: var(--ui-button-secondary-hover); }
 .resume-toast__x {
   display: grid;
   place-items: center;
@@ -989,7 +1019,6 @@ html.sntc-shift .subov__w:hover:not(.-open) { background: transparent; }
   padding: 10px 14px;
   font: var(--ui-type-support);
   z-index: 8;
-  box-shadow: var(--ui-shadow-elevated);
 }
 .analyzer-toast__bar {
   margin-top: 8px;
@@ -1130,9 +1159,9 @@ html.sntc-shift .subov__w:hover:not(.-open) { background: transparent; }
 .hidden { display: none !important; }
 
 /* On a panel the soft fill is one step up, as `.soft-panel` does on the site. */
-.dropzone button:not(.-primary),
+.dropzone__pick,
 .splash__row button,
 .minepanel__card button:not(.-primary):not(.minepanel__x) { background: var(--ui-surface-hover); }
-.dropzone button:not(.-primary):hover,
+.dropzone__pick:hover,
 .splash__row button:hover,
 .minepanel__card button:not(.-primary):not(.minepanel__x):hover { background: var(--ui-button-secondary-hover); }
