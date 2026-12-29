@@ -842,8 +842,9 @@ like the local player's, collapsible to a bare chevron) owns caption source and
 track selection: a Primary Subtitle dropdown (None, real tracks, or generate
 from audio — it opens on **None**, see the trap above), a Secondary Subtitle
 dropdown (None, or translate the primary text — greyed out until a primary is
-loaded, and itself on None until then), and a language flag mirroring the local
-player's. To the right of those dropdowns sit two controls,
+loaded, and itself on None until then), and a language flag. The
+local player has no flag in its bar: its study language is picked on its Files
+page, and a web video has no such page. To the right of those dropdowns sit two controls,
 in this order on both the card and the local player: the **robot**, which is the
 only way to ask for the line's full annotated parse and therefore the only thing
 that writes it to the database (lucide's `Bot`, the same glyph as the reader's
@@ -964,15 +965,22 @@ off: e-ink ghosts under anything that loops. If the treatment changes, move both
 `extension/video-settings.js` + `video-settings.css` are to the cog what
 `word-popup.js` is to a word click: one panel, opened identically by the
 streaming card (`content.js`) and the local player (`player.js`). It carries
-three sections, in this order — Translated subtitle, Video behavior (the two
-pause switches) and Subtitle display (sizes, plate opacity, reset position):
+three sections, in this order — Translation line, Playback (the two pause
+switches) and Subtitle display (sizes, plate opacity, the player's Timing,
+reset position):
 what appears on screen at all before how big it is. Each host passes
 accessors rather than values, because the same setting is stored differently on
 each: the card keys its subtitle sizes by site (`youtubeSubScale`,
 `netflixSubScale`…) while the player uses the bare names.
 
-Translated subtitle is *two* show/blur/hide controls, not one: `translationMode`
-is the default, and `translationModeNoUnknown` takes over on a line whose words
+It opens in the top right corner under the bar, **with nothing behind it dimmed
+or blurred**: most of what it changes is the subtitle, and a centred, blurred
+modal meant setting a size without seeing it. The backdrop is still there,
+invisible, to close the panel on an outside press and to keep that press from
+YouTube. Its rows are the site's Settings page's.
+
+Translation line is *two* show/blur/hide controls, not one: `translationMode`
+("Lines with new words") is the default, and `translationModeNoUnknown` takes over on a line whose words
 the user has already marked known or ignored. Which one a cue gets is decided
 per paint by the host, from `KazuraWordStates.hasUnknownWords(parsed)` —
 never from the parse's own booleans, for the reason the whole store exists (a
@@ -2116,6 +2124,18 @@ frame carries that 5 instead: above the film, below the drop target (9) and the
 pop-up (10). If a fixed-position child is ever added inside either container,
 the fix is another wrapper, not removing the container.
 
+### The player's fullscreen is the page root, never the `<video>`
+
+The native fullscreen button enlarges the `<video>` alone, and an element
+outside the fullscreen one is not drawn at all: the subtitles, the word pop-up
+and the toolbar all disappeared. So the `<video>` carries
+`controlslist="nofullscreen"`, `player.css` hides the greyed-out button that
+leaves, and `toggleFullscreen` in `player.js` (the bar's button, its copy beside
+the collapsed chevron, F, and a double-click on the film) enlarges
+`#player-root`. The root rather than `.player__stage`, because Settings and
+Mined cards mount on the root. Anything new that is appended to `<body>` has to
+use `document.fullscreenElement || document.body`, as `mining.js` does.
+
 ### One accent on video, on both surfaces
 
 `--primary-on-video` (player) and `--s-primary` (card) are the same
@@ -2229,37 +2249,30 @@ muted, primary — copied from the `#kazura-video-overlay` block at the top of
 `content.css`, and everything inside the bar reads those instead of the page
 tokens. Three details are load-bearing:
 
-- **The dropdown menus mirror the bar's glass; the flag menu does not.** Same
-  split as the card (`.s-dd-menu` vs `.s-flag-menu`): the subtitle pickers are
-  part of the bar's own row of controls, so a menu opening out of one should
-  read as the bar continuing, while the language menu is an ordinary popover and
-  takes the flat panel fill. "Takes the flat fill" means the fill *and* no
-  backdrop blur — `.player__bar .playerlang__menu` carried `--s-bar-panel` with
-  a 14px blur on top of it for a while, which is subtle enough to survive
-  review and is precisely the drift this bullet exists to prevent: same colour,
-  different transparency, on the one popover that opens on both surfaces.
+- **The dropdown menus mirror the bar's glass; the card's flag menu does not.**
+  The subtitle pickers are part of the bar's own row of controls, so a menu
+  opening out of one should read as the bar continuing, while the card's
+  language menu (`.s-flag-menu`) is an ordinary popover and takes the flat panel
+  fill, with no backdrop blur. The selected track is marked by a tick on both
+  surfaces (`.player__dd-tick`, `.s-dd-item::before`).
 - **The accent is the on-video tone** (`hsl(0,0%,80%)`), not the page's
   `--primary`, for the same reason `--primary-on-video` already exists in this
   file: the mid grey goes muddy against arbitrary film.
-- **The scoping is `.player__bar .x` for anything that also appears on the
-  splash.** The language control is drawn on the splash app bar, where the page
-  tokens are still right, so the bar overrides them for its own copy only. The
-  peek chevron is **not** in that group: `.player__peek` exists only inside
-  `.player` — in the open bar, and in `.player__peek-controls` over the bare
-  video when the bar is collapsed — so it is the card's `.s-btn` unscoped, and
+- **The peek chevron is unscoped.** `.player__peek` exists in the open bar and in
+  `.player__peek-controls` over the bare video when the bar is collapsed, so
   `.player__peek-controls` declares the `--s-bar-*` block alongside
-  `.player__bar` to reach it. It was scoped once, with a dimmed
+  `.player__bar` to reach it. It was scoped to the bar once, with a dimmed
   `rgba(255,255,255,0.5)` underneath for the collapsed case, and the result was
-  a chevron that changed colour when the bar opened — while the card, which
-  renders the collapsed chevron as a plain `.s-btn`, never dimmed it at all.
+  a chevron that changed colour when the bar opened. Every icon in either bar is
+  full-strength bar text; none is dimmed to mark it as secondary.
 
 Change one bar's colours and change the other in the same commit.
 
 **The local player's manual subtitle sync offset shifts lookups, never the cue
 objects.** `opts.subOffsetMs` (`player.js`) corrects a `.srt` that is out of
 sync with the video it was dropped alongside — Alt+Left/Alt+Right nudge it by
-100ms during playback, and the cog's Subtitle timing section (local player
-only; see `video-settings.js`) edits it directly. Cue `start`/`end` are never
+100ms during playback, and the cog's Timing row (local player only,
+in seconds; see `video-settings.js`) edits it directly. Cue `start`/`end` are never
 mutated: they are the identity used to key the translation cache
 (`startMs`/`endMs` in the `TRANSLATE_SUBTITLES` request) and the window ffmpeg
 cuts mining audio from, so shifting them would rewrite what a cue's own object

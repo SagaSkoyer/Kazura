@@ -7,6 +7,7 @@
      rather than a visually different kind of surface. */
   --s-bar-fill: color-mix(in srgb, var(--ui-n950) 72%, transparent);
   --s-bar-blur: 14px;
+  --s-tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
   --s-border: color-mix(in srgb, var(--ui-n100) 18%, transparent);
   --s-text: var(--ui-n100);
   --s-muted: color-mix(in srgb, var(--ui-n100) 58%, transparent);
@@ -287,13 +288,9 @@ body.kazura-captions-active #movie_player.kazura-overlay-active .ytp-caption-win
 #kazura-video-overlay button.s-btn:hover {  background: rgba(255,255,255,0.08); }
 #kazura-video-overlay button.s-btn:disabled { opacity: 0.4; cursor: default; }
 #kazura-video-overlay button.s-btn svg { width: 15px; height: 15px; display: block; }
-#kazura-video-overlay .s-cog-btn { color: var(--s-muted); }
-/* The manual-parse robot, immediately left of the cog. Muted like the cog
-   because neither is a primary action — the line is already readable, this only
-   adds the model's annotations. `-busy` pulses it exactly as the website
+/* The manual-parse robot, immediately left of the cog. `-busy` pulses it exactly as the website
    reader's re-parse control does (`animate-pulse` on <Bot>), so the two say the
    same thing the same way. */
-#kazura-video-overlay .s-parse-btn { color: var(--s-muted); }
 #kazura-video-overlay .s-parse-btn.-busy { opacity: 1; animation: s-parse-pulse 1.4s ease-in-out infinite; }
 @keyframes s-parse-pulse { 50% { opacity: 0.45; } }
 @media (prefers-reduced-motion: reduce) {
@@ -380,10 +377,19 @@ body.kazura-captions-active #movie_player.kazura-overlay-active .ytp-caption-win
   cursor: pointer;
 }
 #kazura-video-overlay .s-dd-item:hover { background: rgba(255,255,255,0.08); }
-#kazura-video-overlay .s-dd-item.-active { color: var(--s-primary); font-weight: 600; }
-/* Green marks the selected track only. Action items (Generate, Translate,
-   Regenerate) carry their sparkle instead, and go green only when the track
-   they produced is the one selected. */
+/* The tick marks the selected track, as in the local player's pickers
+   (`.player__dd-tick`); its slot is held on every row so the names line up. */
+#kazura-video-overlay .s-dd-item.-active { font-weight: 600; }
+#kazura-video-overlay .s-dd-item::before {
+  content: "";
+  flex: 0 0 14px;
+  height: 14px;
+}
+#kazura-video-overlay .s-dd-item.-active::before {
+  background: currentColor;
+  -webkit-mask: var(--s-tick) center / contain no-repeat;
+  mask: var(--s-tick) center / contain no-repeat;
+}
 #kazura-video-overlay .s-dd-item--disabled,
 #kazura-video-overlay .s-dd-item:disabled { opacity: 0.42; cursor: default; }
 #kazura-video-overlay .s-dd-item--disabled:hover,
@@ -467,7 +473,6 @@ body.kazura-captions-active #movie_player.kazura-overlay-active .ytp-caption-win
 /* The cog's own panel is the shared component in video-settings.css, which
    carries its own tokens and its own backdrop. Nothing about it is styled
    here. */
-#kazura-video-overlay .s-sparkle-icon svg { width: 14px; height: 14px; display: block; }
 
 #kazura-video-overlay .swp { z-index: 5; max-height: calc(100% - 16px); max-width: calc(100% - 16px); }
 

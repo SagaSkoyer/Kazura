@@ -177,13 +177,14 @@ Step by step, including pointing it at another backend:
   tokens and the lists are the same kind of thing. Loaded right after
   `tokenize-local.js`, since the others call it while rendering.
 - `video-settings.js` / `video-settings.css` — the cog's settings panel, shared
-  the same way, in this order: Translated subtitle (show / blur / hide, once for
-  the default and once for lines with no unknown words), Video behavior ("Pause
-  after each subtitle line plays" and "Pause on subtitle hover"), Subtitle
-  display (sizes, plate, position) and, local player only, Subtitle timing (the
-  manual sync offset Alt+Left/Alt+Right also nudge — see player.js). Both video
+  the same way, in this order: Translation line (show / blur / hide, once for
+  lines with new words and once for lines the reader fully knows), Playback
+  ("Pause after each line" and "Pause on subtitle hover") and Subtitle display
+  (sizes, plate, position and, local player only, Timing: the manual sync offset
+  Alt+Left/Alt+Right also nudge — see player.js). It opens beside the subtitle
+  with no dimming, so a change is seen as it is made. Both video
   surfaces open the identical panel; the streaming card's config never supplies
-  a `timing` accessor, which is what keeps that last section off its cog. The
+  a `timing` accessor, which is what keeps that row off its cog. The
   pause switches are the same account preferences the popup's Settings writes.
 - `watch-time.js` — the watch-time tracker, shared by the streaming card and the
   local player. Counts seconds of video that were actually *playing* (paused
@@ -499,8 +500,8 @@ Planned pieces:
 2. **Remember where the user left off** — *done*. Playback position is saved
    (throttled, plus on pause/back/tab-close) keyed by `filename::size` in
    `chrome.storage.local` (`kazura_player_progress`). Re-opening the same
-   file auto-seeks back with a "Resumed at m:ss / Start over" toast. The splash
-   shows a "Continue watching" card for the most recent video
+   file auto-seeks back with a "Resumed at m:ss / Start over" toast. The Files
+   page shows a "Continue watching" row for the most recent video
    (`kazura_player_last`); clicking it opens the file picker to re-select
    (local files have no persistable handle, so we can't silently re-open them).
 3. **Primary/secondary subtitle overlay** — *first cut done*. Cues render as
@@ -514,6 +515,14 @@ Planned pieces:
 7. Noto Sans for the overlay text.
 
 ## Notes
+
+- The local player goes fullscreen from its own button, F or a double-click on
+  the film. The browser's button is switched off because it leaves the subtitles
+  behind — see "The player's fullscreen is the page root" in
+  `docs/project-overview.md`.
+- The local player's Files page (Watch Video) is laid out like the site's
+  Library and is the only place the player's study language is picked. A dropped
+  subtitle file is named by its language in the Primary and Secondary pickers.
 
 - Left/Right step one subtitle line at a time on every video surface — the
   local player and the streaming card alike. Right goes to the next line, and

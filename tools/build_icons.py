@@ -4,9 +4,8 @@ The icons are the book/speech-bubble mark on transparency — the bare brand
 mark, with no tile, no gradient and no background of any kind. The extension's
 own icons are the TwoTone mark (Logos/TwoTone.png): black line work with the
 inside of the outline filled cream; `ICON_INK` / `ICON_FILL` say why. The
-same art in cream is `icons/logo-cream.png`, for the popup app bar and the
-player splash, and it is what `client/src/components/layout/header.tsx` and the
-signed-out splash draw. It also writes one asset that is *not* part of the
+same art in cream is `icons/logo-cream.png`, for the mined page, and it is
+what the site's signed-out word page draws. It also writes one asset that is *not* part of the
 extension: `store-assets/icon128-store.png`, the cream mark over a drop shadow,
 for the Chrome Web Store listing page — see `build_store_icon` — and the
 Android app's adaptive launcher icon under `Android/app/src/main/res/` — see
@@ -83,8 +82,8 @@ WHITE = (255, 255, 255)  # Logos/logo-white.png
 # manifest, so the pair of inks lives inside the one icon.
 #
 # This replaced a single mid-green ink (hsl(110,24%,46%), --sidebar-primary).
-# Everywhere else the mark is still bare cream — the popup app bar, the player
-# splash, the site header, the splash page — because the surface behind it is
+# Everywhere else the mark is still bare cream — the popup app bar, the
+# mined page, the signed-out word page — because the surface behind it is
 # one we draw ourselves, and dark. The toolbar is not ours.
 ICON_INK = BLACK
 ICON_FILL = CREAM
@@ -335,7 +334,7 @@ def build(size, core, text_lines, stroke, plan=None, ink=ICON_INK, fill=ICON_FIL
 def build_mark(core, text_lines, stroke, size=128):
     """The mark cropped to its own ink, for surfaces that place it themselves.
 
-    The popup's app bar and the player splash draw the brand tile in CSS from
+    The popup's app bar and the mined page draw the brand tile in CSS from
     the site's own gradient and radius tokens, so they want the art with no
     canvas padding of its own. 128px is 4x the largest place it is used (a 24px
     box inside a 36px tile), which covers any display scaling — so it keeps the
