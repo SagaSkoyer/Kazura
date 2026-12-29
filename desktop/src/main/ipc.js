@@ -27,7 +27,7 @@ const updates = require('./updates');
  * hand-edited settings.json is normalized on load, but a bad value there falls
  * back to the DEFAULT — so anything that fails here is dropped instead, and the
  * stored value stands. `siteUrl`, `debugDumpResponses`, `alwaysOnTop` (the
- * corner's pin) and the window's bounds are not on the list: the page is remote
+ * bar's pin) and the window's bounds are not on the list: the page is remote
  * content and has no business with them. */
 const isEngine = (value) => ocr.listEngines().some((engine) => engine.id === value);
 const PAGE_WRITABLE = {
@@ -93,7 +93,7 @@ const sendUpdateState = (state) => floatingWindow.sendToPage(HOST_MESSAGES.UPDAT
 function register({ onCapture = () => {}, onSettingsChanged = () => {}, onQuit = () => {} } = {}) {
   comicFiles.init(require('path').join(app.getPath('userData'), 'comics'));
 
-  /* ---- The window's corner controls ---- */
+  /* ---- The window's title bar ---- */
   ipcMain.on('shell:minimize', () => {
     const host = floatingWindow.get();
     if (host && !host.isDestroyed()) host.minimize();
@@ -107,6 +107,8 @@ function register({ onCapture = () => {}, onSettingsChanged = () => {}, onQuit =
   ipcMain.handle('shell:get-state', () => floatingWindow.state());
   /* The site's colour scheme, read off <html> by the site preload. */
   ipcMain.on('kazura:scheme', (_event, scheme) => floatingWindow.setScheme(scheme));
+  /* How wide its sidebar is, for the bar's two colours. */
+  ipcMain.on('kazura:sidebar-width', (_event, width) => floatingWindow.setSidebarWidth(width));
 
   /* ---- The embedded page ----
    *

@@ -7,7 +7,7 @@ import {
   setDesktopAlignerOverlay,
 } from "@/lib/desktop-companion";
 
-/* Align Subtitles, in the desktop companion.
+/* Bulk Align Subtitles, in the desktop companion.
  *
  * This page is an empty pane. The aligner is folder paths and a long local
  * process, and this is remote content, so the app draws it: a local view laid
@@ -64,7 +64,7 @@ export default function AlignSubtitles() {
   return (
     <div ref={slot}>
       {!desktop && (
-        <p className="text-sm text-muted-foreground">Align Subtitles is part of the Kazura desktop app.</p>
+        <p className="text-sm text-muted-foreground">Bulk Align Subtitles is part of the Kazura desktop app.</p>
       )}
     </div>
   );

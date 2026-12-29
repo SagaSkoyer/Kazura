@@ -11,7 +11,7 @@
       http-equiv="Content-Security-Policy"
       content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self' data:; font-src 'self';"
     />
-    <title>Align Subtitles</title>
+    <title>Bulk Align Subtitles</title>
     <!-- Inter + Literata, self-hosted — the extension's CHROME type, loaded
          from the copy electron-builder already ships as an extraResource
          (`../extension` in desktop/package.json), so nothing is duplicated into
@@ -28,7 +28,7 @@
     <link rel="stylesheet" href="aligner.css" />
   </head>
   <body>
-    <!-- The Align Subtitles view, drawn in the site's main pane beside its
+    <!-- The Bulk Align Subtitles view, drawn in the site's main pane beside its
          sidebar (src/main/aligner.js says why it is local all the same). A
          folder of videos and a folder of subtitles go in; each video leaves
          with its own subtitle identified by speech, retimed against that
@@ -39,7 +39,7 @@
          rows (client/src/components/desktop-app.tsx). -->
     <main class="page">
       <header class="head">
-        <h1>Align Subtitles</h1>
+        <h1>Bulk Align Subtitles</h1>
         <p class="lede">
           Point at a folder of videos and a folder of subtitles. Each video is
           listened to, matched to its own subtitle file, retimed against its

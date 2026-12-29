@@ -82,7 +82,7 @@ than a missing one because it gets trusted.
 - new file under `extension/` → `TOP` / `SANITY` in `tools/build_zip.py`, plus `extension/README.md`
 - colour, type, radius or spacing change → `extension/ui-tokens.css`, then `python tools/sync_ui_tokens.py`, and `docs/design-system.md`
 - desktop companion pipeline, OCR or bridge change → `docs/desktop-companion.md`, plus `client/src/lib/desktop-companion.ts` if the protocol moved
-- Align Subtitles matching, retiming or toolchain change → `docs/desktop-companion.md` ("Align Subtitles"), and `subs_retimer_fixed\code\retime.py` if the retiming half moved
+- Bulk Align Subtitles matching, retiming or toolchain change → `docs/desktop-companion.md` ("Bulk Align Subtitles"), and `subs_retimer_fixed\code\retime.py` if the retiming half moved
 - a `chrome.*` API newly used by the player, popup, `background.js` or `offscreen.js` → the adapter in `desktop/src/main/extension-host.js` + `preload/extension.js`, **and** the Android one in `Android/app/src/main/assets/kazura-host/host.js` + `chrome.js`
 - Android app tabs, WebView setup, signing or CI → `Android/README.md`
 - Comics OCR parse or relay change → `docs/project-overview.md` ("Comics"), `docs/desktop-companion.md`, `Android/README.md`, and both relays (`desktop/src/main/ocr/lens-relay.js`, `LensRelay.kt`) together
@@ -998,7 +998,7 @@ content area is a `WebContentsView` loading kazura.io's own
 `/quick-reader`, so the word pop-up, the dictionary lookups, the `user_words`
 store and the user's settings are all the site's (from the copy built into the
 app, see above). Do not put reading UI in `desktop/src/renderer/` — the only things
-that belong there are the window's corner controls and the region picker. Do
+that belong there are the window's title bar and the region picker. Do
 not add a "desktop mode" stylesheet to the site either: the sidebar already
 collapses to a 64px icon rail below the `md` breakpoint
 (`client/src/components/layout/header.tsx`), so a floating-window width gets a
@@ -1030,12 +1030,11 @@ Four rules hold it together:
   because `display.size` is a rounded derived number that disagrees with the
   window by a pixel or more on a scaled display, which silently offsets both
   the undimmed region and the crop.
-- **The site draws the desktop sidebar; the app does the work.** The window has
-  no bar: the site fills it, and the app's only view is the corner (pin, –, ×,
-  the capture notice) — which is also the window's **drag strip**, spanning the
-  top edge, so a press anywhere on it that is not an icon moves the window.
-  There is no grip glyph; its height is therefore the one thing kept minimal,
-  because a view blocks clicks and the wheel across its whole rectangle.
+- **The site draws the desktop sidebar; the app does the work.** The app's
+  only view is an opaque **title bar** (pin, –, ×, the capture notice); a press
+  anywhere on it that is not an icon moves the window. The page's rectangle
+  starts where the bar ends (`BAR_HEIGHT`, `floating-window.js`), so never lay
+  the bar over the page and never pad a page of the site to clear it.
   Inside the companion (`isDesktopCompanion()`) the
   site's sidebar grows **Watch Video** and **Parse Text / Word Lookup**, and its
   Settings page grows a "Desktop app" group (`components/desktop-app.tsx`).
@@ -1317,8 +1316,8 @@ separate profile here would mean no login and no dictionaries.
 pane.** The pane is a third of a window and the pop-up is 380px, so inside the
 pane alone it was cut off. The page watches for an open
 `.reader-word-popover` and sends `ocr-reader-split` with `overlay: true`; the
-host grows the site view up over the browse view (stopping at the desktop's
-corner strip, so the pop-up's close is never under the window's ×) and makes it
+host grows the site view up over the browse view (on the
+desktop, up to the title bar) and makes it
 see-through, and the page pads the stretch with a transparent spacer —
 `calc(100dvh - var(--ocr-reader-pane))`, the pane's height measured just before
 asking — so the divider, the chrome row and the passage do not move, in the
@@ -1496,10 +1495,10 @@ rather than the character, so a cell there can cover several characters; it need
 the OCR language pack for the script, and a missing one is reported as
 `no-language` too.
 
-## Align Subtitles is a port of the retimer, and the half that is not is why it exists
+## Bulk Align Subtitles is a port of the retimer, and the half that is not is why it exists
 
-Full runbook: `docs/desktop-companion.md`, "Align Subtitles". The sidebar's
-**Tools** section ends, on the desktop only, with **Align Subtitles**, which takes a folder of videos and a folder of
+Full runbook: `docs/desktop-companion.md`, "Bulk Align Subtitles". The sidebar's
+**Tools** section ends, on the desktop only, with **Bulk Align Subtitles**, which takes a folder of videos and a folder of
 subtitles, works out which subtitle belongs to which video by listening to the
 video, retimes it against that video's audio and muxes it back in.
 

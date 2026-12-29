@@ -1,19 +1,41 @@
-/* The floating corner: pin, minimise, close — and the notice.
+/* The title bar: pin, minimise, close — and the notice.
  *
- * The view is a transparent strip across the top of the window, as tall as the
- * icons and no taller (controls.js reports the height), so everything outside
- * the icons is the site showing through. The icons are bare, with no box behind
- * them at rest or on hover: they sit on the site's own page, and a tile there
- * would read as part of the page rather than as the window's controls. State
- * and hover are carried by ink strength alone.
+ * An opaque bar across the top of the window, in two colours: the sidebar's over
+ * the site's sidebar and the page's over the rest, so each column runs to the top
+ * of the window. The page starts below it (`layout` in
+ * floating-window.js); nothing of the site is ever underneath.
  *
- * `body` IS the drag handle — the whole strip, the way a title bar is — so it
- * fills the view and paints nothing. There is no visible affordance by design:
- * a bar that is only a grab surface should look like the page it floats over,
- * and the cursor is the feedback.
+ * `body` is the drag handle — everything but the icons, the way a title bar
+ * is. It stays transparent because the view is briefly taller than the bar
+ * while a notice too long for one line hangs below it.
  */
 
+/* BAR_HEIGHT in src/main/floating-window.js, which places the page by it. */
+:root { --bar-height: 36px; }
+
 html, body { background: transparent; overflow: hidden; }
+
+.bar {
+  position: absolute;
+  inset: 0 0 auto;
+  height: var(--bar-height);
+  background: var(--bg);
+}
+
+/* `--sidebar-width` is set by controls.js; no sidebar showing is 0. */
+.bar::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  box-sizing: border-box;
+  width: var(--sidebar-width, 0px);
+  background: var(--sidebar);
+}
+
+/* The edge `.site-sidebar` has in this scheme (client/src/index.css), whose two
+   grounds are both white. */
+:root[data-scheme='contrast'] .bar::before { border-right: 1px solid var(--border); }
+:root[data-scheme='contrast'] .bar[data-sidebar='false']::before { border: 0; }
 
 /* `body` is already the full height of the view and already `cursor: default`
    (tokens.css), which is what a title bar should be: no `grab`, because a bar
@@ -23,7 +45,7 @@ body[data-dragging='true'] { cursor: grabbing; }
 
 .chrome {
   position: absolute;
-  top: 6px;
+  top: 4px;
   right: 6px;
   width: max-content;
   display: flex;
@@ -32,7 +54,7 @@ body[data-dragging='true'] { cursor: grabbing; }
   gap: 6px;
 }
 
-.row { display: flex; align-items: center; gap: 2px; }
+.row { display: flex; align-items: flex-start; gap: 2px; }
 
 .icon {
   display: inline-flex;
@@ -59,7 +81,7 @@ body[data-dragging='true'] { cursor: grabbing; }
  *
  * A slim pill at the left end of the icon row: it pops in, stays as long as
  * the message takes to read, and fades by itself. There is nothing on it to
- * press — the corner is the window's controls, and a toast that wanted a click
+ * press — the bar holds the window's controls, and a toast that wanted a click
  * to go away would be one more control in it.
  */
 
@@ -69,6 +91,9 @@ body[data-dragging='true'] { cursor: grabbing; }
   gap: 7px;
   max-width: 320px; /* narrowed to the window by fitNotice() in controls.js */
   min-height: 24px;
+  /* The row is top-aligned, so a notice that wraps grows downwards and leaves
+     the icons where they are; this centres a one-line one on them. */
+  margin-top: 2px;
   margin-right: 4px;
   padding: 3px 10px 3px 9px;
   /* No outline: the shadow alone lifts it off the page. */

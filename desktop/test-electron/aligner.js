@@ -1,6 +1,6 @@
 'use strict';
 
-/* Integration test for the Align Subtitles view, run inside Electron.
+/* Integration test for the Bulk Align Subtitles view, run inside Electron.
  *
  *     npm run test:aligner        (needs a display; xvfb-run on CI)
  *
@@ -160,12 +160,14 @@ app.whenReady().then(async () => {
     'the aligner page',
   );
 
-  await check('it opens in the main pane of the same window, under the corner', () => {
+  await check('it opens in the main pane of the same window, below the title bar', () => {
     assert.equal(BrowserWindow.getAllWindows().length, windows, 'a new window was opened');
     assert.deepEqual(order(), [siteView, win, controls]);
     const { width, height } = host.getContentBounds();
     const left = Math.round(0.24 * width);
-    assert.deepEqual(win.getBounds(), { x: left, y: 0, width: width - left, height });
+    const bar = siteView.getBounds().y;
+    assert.ok(bar > 0);
+    assert.deepEqual(win.getBounds(), { x: left, y: bar, width: width - left, height: height - bar });
     assert.equal(siteView.getBounds().width, width, 'the site lost its sidebar');
   });
 

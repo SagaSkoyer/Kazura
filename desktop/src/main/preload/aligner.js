@@ -1,9 +1,9 @@
 'use strict';
 
-/* Preload for the Align Subtitles view.
+/* Preload for the Bulk Align Subtitles view.
  *
  * Local content, so it gets a real API — but a named one, the same rule the
- * corner controls follow (`preload/shell.js`). The page can ask for the
+ * title bar follows (`preload/shell.js`). The page can ask for the
  * handful of things the view does and nothing else: it cannot read a
  * directory, spawn anything, or name a path the user did not choose in the OS
  * picker, because `pickFolder` is the only thing that mints a path and every

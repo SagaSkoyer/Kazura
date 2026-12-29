@@ -1,7 +1,7 @@
 'use strict';
 
-/* The floating window: the real Quick Reader, edge to edge, with the window's
- * own controls floating in its top-right corner.
+/* The floating window: a title bar of our own, and the real Quick Reader below
+ * it.
  *
  * The reader is NOT reimplemented here. The window loads kazura.io's own
  * `/quick-reader` into a WebContentsView, so it is the same page, with the same
@@ -10,28 +10,27 @@
  * this version of the app (site-bundle.js), at the site's own address; only its
  * data comes from the server.
  *
- * There is no bar. Everything the companion adds to the page — Watch Video and
+ * Everything the companion adds to the page — Watch Video and
  * the Parse Text / Word Lookup buttons in the sidebar, the "Desktop app" group
  * on the Settings page — the SITE draws, when it sees it is inside the
  * companion (the user-agent suffix below). Each press reaches this side as a
  * page message (ipc.js), and this side answers with the app's state
  * (`desktop-state`) and a capture's progress (`desktop-status`). The one view
- * of our own is the corner: the pin, minimise and close, and the notice a
- * capture reports into — the window's controls, which must work whatever the
- * site is showing, or failing to show. That view is also the window's drag
- * strip, which is why it spans the full width of the top rather than hugging
- * the corner (`layout`).
+ * of our own is the bar: the pin, minimise and close, the notice a capture
+ * reports into, and the handle the window is dragged by — which must work
+ * whatever the site is showing, or failing to show. The site's rectangle starts
+ * where the bar ends (`layout`), so nothing of the page is ever under it.
  *
  * The window has a second arrangement, and only one: with the OCR Reader open
  * it is TWO PANES — a browse view of whatever site the reader is reading on
  * top, and the site view shrunk into the reader pane below it (`layout`,
  * `openBrowse`). The site view is resized rather than hidden or duplicated,
  * because there is one copy of kazura.io in this app and there has to be.
- * The corner controls stay on top of both, so the drag strip, the pin and the
- * close work whatever the browsed page does.
+ * The bar stays above both, so dragging, the pin and the close work whatever
+ * the browsed page does.
  *
  * And one thing can lie over the site's main pane, beside its sidebar: the
- * Align Subtitles view (`showPane`), which is local for the reason given in
+ * Bulk Align Subtitles view (`showPane`), which is local for the reason given in
  * aligner.js.
  *
  * The site's own layout does the compact rendering for free. Its sidebar
@@ -64,9 +63,10 @@ const CONTROLS_PAGE = path.join(__dirname, '..', 'renderer', 'controls.html');
  * resize does not flash white before the site paints. */
 const BACKGROUND = '#101010'; // --ui-bg-primary, extension/ui-tokens.css
 
-/* What the controls view reports once it has measured itself; this is only the
- * height it starts at. The width is the window's. */
-const DEFAULT_CONTROLS_HEIGHT = 40;
+/* The title bar's height, which the page starts below. The same number is
+ * `--bar-height` in renderer/controls.css; the smoke test holds them together.
+ * It is fixed: the page must not shift when a notice comes and goes. */
+const BAR_HEIGHT = 36;
 
 /* A last-resort flush. Text is normally posted the moment the page finishes
  * loading; this only fires if that event never arrives, so that a grab is
@@ -101,7 +101,7 @@ let overlay = false;
  * nothing else minds: the site paints its own ground everywhere else. */
 let siteTransparent = false;
 /* A local view of the app's own laid over the site's main pane, beside its
- * sidebar: Align Subtitles (aligner.js). Kept once made, and only hidden when
+ * sidebar: Bulk Align Subtitles (aligner.js). Kept once made, and only hidden when
  * the reader goes elsewhere, because a run in it outlives the visit. */
 let paneView = null;
 let paneShown = false;
@@ -110,7 +110,9 @@ let paneLeft = 0;
 /* Whether the site is stacked over the pane, for a menu of its own. */
 let paneOverlay = false;
 let controlsView = null;
-let controlsHeight = DEFAULT_CONTROLS_HEIGHT;
+/* The bar's view, which is BAR_HEIGHT except while a notice too long for one
+ * line hangs below the bar, over the page. */
+let controlsHeight = BAR_HEIGHT;
 let lastLayoutWidth = 0;
 let pending = null;
 let deliveryTimer = null;
@@ -121,9 +123,12 @@ let deliveryTimer = null;
 let controlsReady = false;
 let queuedStatus = null;
 
-/* The site's colour scheme, which the corner controls wear: they sit on its
- * page. Reported by the site preload. */
+/* The site's colour scheme, which the bar wears, so it reads as one window
+ * with the page. Reported by the site preload. */
 let scheme = 'mono';
+/* The site's sidebar, in DIP: where the bar changes from the sidebar's colour
+ * to the page's. Reported by the site preload; 0 with no sidebar showing. */
+let sidebarWidth = 0;
 
 /* Where each kind of capture is read. The value is the site route, and the
  * host message type the page listens for — see `src/shared/messages.js`. */
@@ -156,12 +161,19 @@ function isSiteUrl(url) {
  * Layout
  * ------------------------------------------------------------------ */
 
+/** The height below the bar, in DIP: what the site, or the two panes, share. */
+function paneAreaHeight() {
+  return Math.max(0, window.getContentBounds().height - BAR_HEIGHT);
+}
+
 /* Bounds are in DIP, the same units getContentBounds reports, so no scale
  * factor enters into it. */
 function layout() {
   if (!window || window.isDestroyed() || !siteView) return;
-  const { width, height } = window.getContentBounds();
-  /* With no browse view the site has the window, as it always has. With one,
+  const { width, height: windowContent } = window.getContentBounds();
+  /* Everything below the bar, which is all either pane may use. */
+  const height = paneAreaHeight();
+  /* With no browse view the site has that whole area. With one,
      the window is two panes: the site is the READER at the bottom and the
      browse view is the strip above it. They do not overlap and neither is
      hidden, so the strip scrolls with the reader pane live below it.
@@ -169,39 +181,33 @@ function layout() {
      The one exception is a word pop-up (`overlay`): while one is open the site
      view is stretched up over the browse view too, transparent there, so the
      pop-up can open over the strip. The page pads that stretch with a
-     see-through spacer, so nothing it draws moves. It stops short of the
-     corner strip, because the pop-up's own close button would otherwise land
-     under the window's ×. The browse view keeps its rectangle underneath:
+     see-through spacer, so nothing it draws moves. The browse view keeps its rectangle underneath:
      nothing about its page or its scroll changes. */
   const panes = browseView
     ? splitPanes(height, splitWant, MIN_READER_PX)
     : { reader: height, browse: 0, fraction: 1 };
   if (overlay && browseView && panes.browse > 0) {
-    const top = Math.min(controlsHeight, panes.browse);
-    siteView.setBounds({ x: 0, y: top, width, height: height - top });
+    siteView.setBounds({ x: 0, y: BAR_HEIGHT, width, height });
   } else {
-    siteView.setBounds({ x: 0, y: height - panes.reader, width, height: panes.reader });
+    siteView.setBounds({ x: 0, y: BAR_HEIGHT + panes.browse, width, height: panes.reader });
   }
   if (browseView) {
     /* A pane with no height is not given a zero-sized rectangle: the reader
        asked for the whole window, so the view steps out of the way entirely. */
     setViewVisible(browseView, panes.browse > 0);
-    browseView.setBounds({ x: 0, y: 0, width, height: Math.max(0, panes.browse) });
+    browseView.setBounds({ x: 0, y: BAR_HEIGHT, width, height: Math.max(0, panes.browse) });
   }
   if (paneView) {
     setViewVisible(paneView, paneShown);
     const left = Math.round(paneLeft * width);
-    paneView.setBounds({ x: left, y: 0, width: width - left, height });
+    paneView.setBounds({ x: left, y: BAR_HEIGHT, width: width - left, height });
   }
-  /* Full width, because the strip IS the window's drag handle and a handle
-     that stopped partway along the top would be a grip with no glyph on it.
-     Its HEIGHT is what is kept to the minimum instead: a view blocks clicks
-     and the wheel across its whole rectangle, transparent or not, so every
-     row of it is a row of the site that cannot be reached. The renderer
-     measures the icons and reports it. */
-  controlsView.setBounds({ x: 0, y: 0, width, height: Math.min(controlsHeight, height) });
+  /* A view blocks clicks and the wheel across its whole rectangle, transparent
+     or not, so this one is only ever taller than the bar while a long notice
+     needs it to be. */
+  controlsView.setBounds({ x: 0, y: 0, width, height: Math.min(controlsHeight, windowContent) });
   /* The notice sits left of the icons and grows the row leftwards along the
-     strip, so the controls need the window's width to keep it from running off
+     bar, so the controls need the window's width to keep it from running off
      the edge. */
   if (width !== lastLayoutWidth) {
     lastLayoutWidth = width;
@@ -221,9 +227,17 @@ function setScheme(value) {
   sendState();
 }
 
+function setSidebarWidth(value) {
+  if (!isNumber(value)) return;
+  const next = Math.max(0, Math.min(1000, Math.round(value)));
+  if (next === sidebarWidth) return;
+  sidebarWidth = next;
+  sendBarState();
+}
+
 function setControlsHeight(height) {
   if (!isNumber(height)) return;
-  controlsHeight = Math.max(24, Math.min(400, Math.ceil(height)));
+  controlsHeight = Math.max(BAR_HEIGHT, Math.min(400, Math.ceil(height)));
   layout();
 }
 
@@ -248,14 +262,17 @@ function sendStatus(status) {
   controlsView.webContents.send('shell:status', status);
 }
 
-/** Everything that shows the app's state, repainted: the corner, and the
+/** Everything that shows the app's state, repainted: the bar, and the
  *  page's sidebar labels and "Desktop app" settings. */
 function sendState() {
   if (!window || window.isDestroyed()) return;
-  if (controlsView && !controlsView.webContents.isDestroyed()) {
-    controlsView.webContents.send('shell:state', state());
-  }
+  sendBarState();
   sendPageState();
+}
+
+function sendBarState() {
+  if (!controlsView || controlsView.webContents.isDestroyed()) return;
+  controlsView.webContents.send('shell:state', state());
 }
 
 function sendPageState() {
@@ -287,6 +304,8 @@ function state() {
   return {
     alwaysOnTop: current.alwaysOnTop,
     scheme,
+    /* With the OCR Reader open, what is under the bar is the browsed site. */
+    sidebarWidth: browseView ? 0 : sidebarWidth,
     windowWidth: window && !window.isDestroyed() ? window.getContentBounds().width : 0,
   };
 }
@@ -298,7 +317,7 @@ function openSettings() {
   if (!siteView.webContents.getURL().startsWith(settingsUrl())) siteView.webContents.loadURL(settingsUrl());
 }
 
-/** The tray's "Align subtitles…": the site's page for it, which asks for the
+/** The tray's "Bulk align subtitles…": the site's page for it, which asks for the
  *  view (`open-aligner`) once it is on screen. */
 function openAligner() {
   if (!window || window.isDestroyed() || !siteView) return;
@@ -313,14 +332,14 @@ function openAligner() {
 
 /**
  * Show `view` over the site, from `left` (a fraction of the site's viewport)
- * to the right edge. The site keeps the whole window underneath, so its
+ * to the right edge, below the bar. The site keeps its full size underneath, so its
  * sidebar stays live beside the pane.
  */
 function showPane(view, left) {
   if (!window || window.isDestroyed()) return;
   if (paneView !== view) {
     paneView = view;
-    /* Over the site and under the corner controls, which are always last. */
+    /* Over the site and under the title bar, which is always last. */
     window.contentView.addChildView(view, window.contentView.children.indexOf(controlsView));
   }
   /* Never more than half: a pane narrower than that is a page whose layout
@@ -364,24 +383,28 @@ function makeSiteTransparent() {
 }
 
 /* ------------------------------------------------------------------ *
- * Moving the window by the controls' strip
+ * Moving the window by the bar
  * ------------------------------------------------------------------ */
 
-/* By hand rather than with `-webkit-app-region: drag`: the strip is a child
+/* By hand rather than with `-webkit-app-region: drag`: the bar is a child
  * view laid over another view, which is exactly where draggable regions have
  * been unreliable, and a drag region would also swallow the icons' own pointer
  * events. The renderer captures the pointer for the length of the drag; this
- * side follows the cursor. */
+ * side follows the cursor.
+ *
+ * `setBounds` with the size the drag STARTED at, not `setPosition`: on a
+ * fractionally scaled Windows display every move re-rounds the size, so a
+ * window moved by position alone grows as it is dragged. */
 let drag = null;
 
 function startDrag() {
   if (!window || window.isDestroyed() || drag) return;
   const cursor = screen.getCursorScreenPoint();
-  const [x, y] = window.getPosition();
+  const { x, y, width, height } = window.getBounds();
   const timer = setInterval(() => {
     if (!window || window.isDestroyed()) return endDrag();
     const now = screen.getCursorScreenPoint();
-    window.setPosition(x + now.x - cursor.x, y + now.y - cursor.y);
+    window.setBounds({ x: x + now.x - cursor.x, y: y + now.y - cursor.y, width, height });
   }, 16);
   /* A pointerup that never arrives must not leave the window glued to the
      cursor. */
@@ -427,6 +450,9 @@ function defaultBounds() {
 
 function rememberBounds() {
   if (!window || window.isDestroyed() || window.isMinimized()) return;
+  /* Once at the end of a drag (`endDrag`), not on each of its frames: a settings
+     write is a file write and a repaint of everything showing the app's state. */
+  if (drag) return;
   settings.update({ windowBounds: window.getBounds() });
 }
 
@@ -438,8 +464,8 @@ function chromeView(page) {
       nodeIntegration: false,
     },
   });
-  /* Transparent, so the site shows through everything the controls do not
-     paint. */
+  /* Transparent, so the page shows through beside a notice that hangs
+     below the bar. */
   view.setBackgroundColor('#00000000');
   view.webContents.loadFile(page);
   return view;
@@ -736,8 +762,8 @@ function openBrowse(url) {
         nodeIntegration: false,
       },
     });
-    /* Index 0: below the corner controls, so the window's drag strip, pin and
-       close stay reachable whatever the browsed page does. */
+    /* Index 0: below the bar's view, so dragging, the pin and the close
+       stay reachable whatever the browsed page does. */
     window.contentView.addChildView(browseView, 0);
     /* A link the page opens in a new window is not a second browser — send it
        to the real one, as the site view does. An app link is not a link to
@@ -764,6 +790,7 @@ function openBrowse(url) {
       });
     }
     layout();
+    sendBarState();
   }
   if (url) browseView.webContents.loadURL(url).catch(() => {});
   return browseView;
@@ -807,6 +834,7 @@ function closeBrowse() {
   }
   browseView = null;
   layout();
+  sendBarState();
 }
 
 /**
@@ -827,19 +855,20 @@ function setSplit(want) {
 function splitFraction() {
   if (!window || window.isDestroyed()) return DEFAULT_SPLIT;
   if (!browseView) return 1;
-  return splitPanes(window.getContentBounds().height, splitWant, MIN_READER_PX).fraction;
+  return splitPanes(paneAreaHeight(), splitWant, MIN_READER_PX).fraction;
 }
 
-/** The window's content height in DIP, which a divider drag is a share of. */
-function windowHeight() {
+/** The height the two panes share in DIP, which a divider drag is a share of.
+ *  The bar is not part of it. */
+function splitHeight() {
   if (!window || window.isDestroyed()) return 0;
-  return window.getContentBounds().height;
+  return paneAreaHeight();
 }
 
 /** The reader pane's height in DIP — the scale a drag's pointer is a share of. */
 function readerHeight() {
   if (!window || window.isDestroyed()) return 0;
-  const { height } = window.getContentBounds();
+  const height = paneAreaHeight();
   if (!browseView) return height;
   return splitPanes(height, splitWant, MIN_READER_PX).reader;
 }
@@ -847,7 +876,7 @@ function readerHeight() {
 /** The browse pane's height in DIP, the same scale for the pane above. */
 function browseHeight() {
   if (!window || window.isDestroyed() || !browseView) return 0;
-  return splitPanes(window.getContentBounds().height, splitWant, MIN_READER_PX).browse;
+  return splitPanes(paneAreaHeight(), splitWant, MIN_READER_PX).browse;
 }
 
 function setViewVisible(view, visible) {
@@ -877,7 +906,7 @@ module.exports = {
   splitFraction,
   readerHeight,
   browseHeight,
-  windowHeight,
+  splitHeight,
   browseContents,
   get,
   show,
@@ -885,6 +914,7 @@ module.exports = {
   toggle,
   layout,
   setScheme,
+  setSidebarWidth,
   setControlsHeight,
   startDrag,
   endDrag,

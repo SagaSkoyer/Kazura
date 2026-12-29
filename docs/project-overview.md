@@ -87,7 +87,7 @@ breakpoint (`components/layout/header.tsx`), so a floating-window width gets a
 compact layout for free, with every route still reachable — a second layout
 would be one more thing to keep in step for no gain. Second, do not add reading
 UI to `desktop/src/renderer/`; the only thing that belongs there is the frame
-(the corner controls and the region picker — the desktop sidebar and the app's settings are the site's own, see `docs/desktop-companion.md`). Full reasoning:
+(the title bar and the region picker — the desktop sidebar and the app's settings are the site's own, see `docs/desktop-companion.md`). Full reasoning:
 `docs/desktop-companion.md`.
 
 **The companion's video player is the extension's, on a `chrome.*` adapter.**
@@ -711,7 +711,7 @@ one glyph 180° instead of swapping two.
 
 **The sidebar's sections are Read, Tools and Progress, and the apps add to them.**
 Read is Library, Quick Reader, Create Material, with Comics and OCR Reader before
-Create Material in both apps. Tools is Pre-Learn and Dictionary, with Align
+Create Material in both apps. Tools is Pre-Learn and Dictionary, with Bulk Align
 Subtitles last on the desktop. Both apps also get a Watch section (Watch Video)
 above Read. A new row goes in the section for what the user does there, not for
 which host draws it.
@@ -2170,8 +2170,8 @@ redeclaring the same token names with `.color-scheme-mono` from
 | Surface | How |
 |---|---|
 | the local player's splash | `:root:has(.splashpage)` in `extension/player.css` |
-| the companion's corner controls | `desktop/src/renderer/site-schemes.css`, with `data-scheme` set from what the site page under them is showing |
-| the companion's Align Subtitles view | the same `site-schemes.css`, following the site it is drawn beside |
+| the companion's title bar | `desktop/src/renderer/site-schemes.css`, with `data-scheme` set from what the site page under it is showing |
+| the companion's Bulk Align Subtitles view | the same `site-schemes.css`, following the site it is drawn beside |
 
 The failure this prevents is not subtle and is easy to miss in isolation: on
 the warm block a page-shaped surface is visibly *brown*, and it only reads as
@@ -2519,8 +2519,7 @@ Nine things carry the design:
   pane.** A 380px pop-up does not fit a third of a window. The page watches for
   an open `.reader-word-popover` and sends `ocr-reader-split` with
   `overlay: true`; the host grows the site view up over the browse view (on the
-  desktop stopping at the corner strip, so the pop-up's close is never under
-  the window's ×) and makes it see-through, and the page pads the stretch with a
+  desktop, up to the title bar) and makes it see-through, and the page pads the stretch with a
   transparent spacer, `calc(100dvh - var(--ocr-reader-pane))`, so nothing it
   draws moves — in the same layout pass as the resize. `html.ocr-reader`
   leaves the document's ground transparent; the page paints its own. The pop-up

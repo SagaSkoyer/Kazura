@@ -1,4 +1,4 @@
-# Align Subtitles — the one-time dependency install.
+# Bulk Align Subtitles — the one-time dependency install.
 #
 # This list is the ONLY thing `src/main/python-env.js` installs, and it is
 # deliberately much shorter than `subs_retimer_fixed/code/requirements.txt`,

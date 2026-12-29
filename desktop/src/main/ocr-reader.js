@@ -118,7 +118,7 @@ function setSplit(message) {
 
 /* One event of a divider drag, from whichever pane the pointer is over. */
 function applyDividerPointer(pane, fy, paneHeight) {
-  const want = splitFromPointer(pane, fy, paneHeight, floatingWindow.windowHeight());
+  const want = splitFromPointer(pane, fy, paneHeight, floatingWindow.splitHeight());
   if (want === null) return;
   floatingWindow.setSplit(want);
   postState();
