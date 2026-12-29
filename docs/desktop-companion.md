@@ -12,15 +12,15 @@ a visual novel, a launcher, anything with no caption track and no DOM.
                                              ->  Word Lookup    (Word Lookup)
 
 Two more sidebar rows are the other half of the app. **Watch Video** sits under
-**Watch** (the Android app has it too) and **Align Subtitles** under **Tools**
+**Watch** (the Android app has it too) and **Bulk Align Subtitles** under **Tools**
 (desktop only):
 
 * **Watch Video** hosts the extension's **local video player** — the same
   `extension/player.html`, unchanged, also on the tray's *Open video player*.
   See [The video player](#the-video-player).
-* **Align Subtitles** assigns a folder of subtitle files to a folder of videos
+* **Bulk Align Subtitles** assigns a folder of subtitle files to a folder of videos
   by listening to them, retimes each one against its video's audio and muxes
-  the result back in. See [Align Subtitles](#align-subtitles).
+  the result back in. See [Bulk Align Subtitles](#bulk-align-subtitles).
 
 Downloads: the rolling `desktop-latest-prerelease` release, built by
 `.github/workflows/desktop-app.yml` on every push that touches `desktop/`,
@@ -34,7 +34,7 @@ reaches users, and the update pop-up, are in `docs/app-releases.md`.
 
 **The reader is not reimplemented.** The floating window is a `WebContentsView`
 that loads kazura.io's own `/quick-reader`, edge to edge, with a few small
-views of our own laid over it (see [The window](#the-window-no-bar)). It is the same page a browser gets: the same word pop-up, the
+views of our own laid over it (see [The window](#the-window-a-bar-and-the-page-below-it)). It is the same page a browser gets: the same word pop-up, the
 same dictionary lookups, the same `user_words` store, the same settings, the
 same everything. **Its files are built into the app** (`src/main/site-bundle.js`),
 answered at the site's own address, so the window draws from the disk and only
@@ -67,27 +67,30 @@ these pages should take rather than a desktop-only rule.
 
 ---
 
-## The window: no bar
+## The window: a bar, and the page below it
 
-The site fills the window edge to edge. The app's one view of its own is the
-**corner** (`renderer/controls.*`): the pin, minimise, close, and the notice a
-capture reports into. It is the window's controls, so it is the app's — they
-have to work whatever the site is showing, or failing to show.
+The app's one view of its own is the **title bar** (`renderer/controls.*`): the
+pin, minimise, close, and the notice a capture reports into. It is the window's
+controls, so it is the app's — they have to work whatever the site is showing,
+or failing to show. The site fills everything below it.
 
 **Everything else the companion adds, the site draws.** Inside the companion
 (`isDesktopCompanion()`, the user-agent suffix) the site's sidebar grows a
-**Watch** section above Read, holding **Watch Video**, plus **Align Subtitles**
-at the end of Tools and **Parse Text / Word Lookup** at its foot, and the Settings page grows a
+**Watch** section above Read, holding **Watch Video**, plus **Bulk Align Subtitles**
+at the end of Tools and **Parse Text / Word Lookup** at its foot, below the divider
+and above the language picker and Settings, and the Settings page grows a
 **Desktop app** group beside the site's own settings
 (`client/src/components/desktop-app.tsx`). The Watch section, heading
-included, is drawn only in the two apps and Align Subtitles only in the
-companion: both rows open a window of the app's own,
-and on the website there is nothing listening to either. One sidebar with a desktop
+included, is drawn only in the two apps and Bulk Align Subtitles only in the
+companion: Watch Video opens a window of the app's own, Bulk Align Subtitles is a
+route whose main pane the app fills with a view of its own, and on the website
+there is nothing listening to either. One sidebar with a desktop
 variant rather than two copies: the nav, the language picker and Resume are
 shared, and two copies would drift.
 
 Each press is a page message (`PAGE_MESSAGES` in `src/shared/messages.js`, the
-same protocol as captured text): `open-player`, `open-aligner`, `capture` with
+same protocol as captured text): `open-player`, `open-aligner` with a
+`left` and a `language`, `close-aligner`, `aligner-overlay` with `on`, `capture` with
 a `mode`, `desktop-state-request`, `desktop-settings-write` with a `patch`. The host
 answers with `desktop-state` — the settings the page shows, and the OCR engines
 available — on request and on every change, and with `desktop-status` so the
@@ -118,44 +121,48 @@ the window's bounds are not writable from the page, and `siteUrl` is not even
 sent to it. A capture the page starts only opens the region picker; nothing is
 grabbed until the user drags.
 
-**The corner wears the site's scheme.** It sits on the site's page, so the site
+**The bar wears the site's scheme.** It sits against the site's page, so the site
 preload reads the colour-scheme class off `<html>` and reports `mono` or
-`contrast` (`kazura:scheme`), and the corner takes its colours from
-`renderer/site-schemes.css` rather than from `tokens.css`. The Align Subtitles
-window loads that same file for a related reason — it is a page of app chrome
-rather than a strip of utility — but takes Monochrome only, having no site page
-to ask. Every view links `ui-tokens.css` first — the synced copy of
+`contrast` (`kazura:scheme`), and the bar takes its colours from
+`renderer/site-schemes.css` rather than from `tokens.css`. The Bulk Align Subtitles
+view sits beside the site's sidebar, so it loads that same file and follows the
+same report. Every view links `ui-tokens.css` first — the synced copy of
 `extension/ui-tokens.css`, the one UI spec (`docs/design-system.md`) — and
 `tokens.css` and `site-schemes.css` only alias its tokens under the names the
 views already use; neither carries a colour of its own.
 
-**The corner view IS the window's drag strip, and that is why it is full
-width.** There is no bar to drag, so the view that holds the controls is also
-the handle: it spans the top of the window, `body` fills it, and a press
-anywhere on it that is not one of the icons moves the window — a title bar in
-everything but appearance. The renderer captures the pointer and the main
-process follows the cursor (`startDrag` / `endDrag`) rather than relying on
-`-webkit-app-region: drag`, which is unreliable inside a child view laid over
-another view. There was a grip glyph here instead until it became clear that a
-22px target is a worse answer than the whole top edge.
+**The page starts where the bar ends, and nothing of it is ever underneath.**
+`BAR_HEIGHT` in `floating-window.js` is where every site and browse rectangle
+begins (`layout`), and `--bar-height` in `controls.css` is the same number; the
+smoke test holds the two together. The bar was once a transparent strip laid
+over a page that ran the full height of the window. The top rows of every page
+showed through it but could not be clicked, page content slid under the icons,
+and each page that noticed had to pad itself clear. Do not go back to that, and
+do not pad a page of the site for the bar: the page's viewport already excludes
+it.
 
-**Its height is what is kept to the minimum, because a view blocks clicks and
-the wheel across its whole rectangle,** transparent or not. So the renderer
-measures `.chrome`'s bottom edge and reports *only* the height (`shell:height`,
-`setControlsHeight`); the width is always the window's. The cost is real and
-accepted: the top ~34px of the site cannot be clicked or scrolled. That is what
-a title bar costs, and it is the reason nothing but the icons' own height may be added to
-the strip — do not pad it, and do not give it a background to make it look like
-a bar. The site leaves room for it in one place: inside the companion the sidebar
-starts 36px down (`pt-9` in `client/src/components/layout/header.tsx`) instead
-of 16, because its first row is a button (Resume, or Watch Video) and the strip
-took the upper half of it. If the strip grows, grow that with it. No other page
-content makes room, and none should.
+The bar's height is fixed. A notice too long for one line makes the VIEW taller
+for as long as it is up (`shell:height`, `setControlsHeight`), over the page;
+the page does not move.
+
+**The bar is two colours**, the sidebar's over the sidebar and the page's over
+the rest, so each column runs to the top of the window. The site preload measures
+`.site-sidebar` and reports only its width (`kazura:sidebar-width`); it is 0, and
+the bar one colour, when signed out, under a fullscreen comic and in the OCR
+Reader, whose browsed site is what the bar sits on.
+
+**A press anywhere on the bar that is not an icon moves the window.** The
+renderer captures the pointer and the main process follows the cursor
+(`startDrag` / `endDrag`) rather than relying on `-webkit-app-region: drag`,
+which is unreliable inside a child view. Each step sets the whole bounds, with
+the size the drag started at: `setPosition` re-rounds the size on a fractionally
+scaled Windows display, so the window grows as it is dragged. The bounds are
+saved once, when the drag ends.
 
 **A site older than this has no buttons.** Its sidebar has no capture buttons
 and no Watch Video, and its Settings is a dialog with no Desktop app group. The
 hotkeys and the tray still capture and open the player, and the window still
-moves by its top edge and closes from the corner. A packaged build carries its
+moves and closes by its bar. A packaged build carries its
 own copy of the site and cannot meet this; a `siteUrl` override still can.
 
 ---
@@ -522,6 +529,48 @@ the extension's own code paths. `test-electron/smoke.js` drives a message
 through the real `background.js`, a storage write, and a dictionary listing that
 has to stand up the offscreen document and OPFS.
 
+### The align button
+
+Left of the robot in the player's bar, on the desktop only: **Align selected
+primary subtitle track with video's audio track**. It runs the
+[Bulk Align Subtitles](#bulk-align-subtitles) engines on the one track being watched, adds
+`Aligned (method 1)` to `(method 3)` to the pickers and switches the primary to
+method 1 (or the first method that worked). There is no pairing step, so no
+speech model and no transcription. The icon is the state: the offer, a loading
+circle until the first track is ready, then a checkmark. Pressing the checkmark
+asks *Re-generate aligned subtitle tracks?* and replaces all three.
+
+**The first track does not wait for the others.** The script sends each one as
+it finishes. Until then methods 2 and 3 are in both pickers, disabled, as
+`Aligned (method 2) - generating...` with a loading circle, and when they arrive
+they only become selectable: they never move the primary slot.
+
+    player.js  --File + SRT text-->  window.KazuraDesktop (preload/extension.js)
+               -->  desktop.alignSubtitles (extension-host.js)
+               -->  alignSingle (aligner.js)  -->  align_subs.py single
+               <--  each retimed track, as text, when it is done
+
+* **`window.KazuraDesktop` is the feature test.** Chrome and the Android app have
+  no such global, and the button is not drawn there. It is not a `chrome.*` name
+  because both adapters answer for every one of those, real or not.
+* **The page never sees a path.** It passes the `File`, and the preload asks
+  `webUtils.getPathForFile`, which only knows files the user picked or dropped.
+* **Nothing is saved.** The tracks are entries in `state.subTracks` and go when
+  the video is closed. The extracted audio is in a temp folder deleted at the
+  end of the run, and the video itself is only read.
+* **Re-generating starts from the original track**, even with an aligned one
+  selected (`sourceTrackId`), so one engine's answer is never fed to another.
+* **The audio is the track being played** (`state.audioTypeIndex`). On a
+  dual-audio file, pick the audio the subtitles were written for first.
+* **The manual timing offset is reset to 0** when the new tracks land: it was
+  correcting the old timings.
+* It has its own process, apart from the batch run's, and leaving the video or
+  closing the player kills it. The first press runs the one-time install if that
+  has not finished, with its progress in the button's tooltip.
+
+`test-electron/smoke.js` presses the real button with stub engines behind the
+real `align_subs.py`.
+
 ### Rules the adapter keeps
 
 * **Chrome's semantics, not convenient ones.** Messages and storage values are
@@ -593,7 +642,7 @@ everything else here: the site draws it, the app does the work.
 |---|---|---|
 | The region selector | `src/shared/ocr-select.js` | leaves every gesture to the site until the host arms it, then turns one press into a box, reported as fractions of its own viewport. **Shared with the Android app**, which copies this exact file into its assets |
 | The preload | `src/main/preload/ocr-browse.js` | gives that script one channel out and two calls in (arming a selection; saying a divider drag is live), and runs it. Exposes nothing to the page; not sandboxed only so it can `require` the shared script |
-| The views | `floating-window.js` (`openBrowse`, `closeBrowse`, `setSplit`, `splitFraction`, `readerHeight`, `browseHeight`) | two panes that do not overlap, with the corner controls still on top so the drag strip stays reachable |
+| The views | `floating-window.js` (`openBrowse`, `closeBrowse`, `setSplit`, `splitFraction`, `readerHeight`, `browseHeight`) | two panes that do not overlap, both below the title bar |
 | The crop | `src/main/ocr-reader.js` | `capturePage()` and `NativeImage.crop`, then the `ocr-reader-region` message. `capturePage` reads the composited frame, so a reader that paints into a `<canvas>` is grabbed like any other — measured against Bilibili Manga, which has no page images at all |
 | The arithmetic | `src/shared/geometry.js` (`resolveFractionRect`, `splitPanes`, `splitFromPointer`) | pure, and pinned by `test/geometry.test.js` |
 | App links | `src/shared/web-links.js` (`isViewLoadable`, `webPageFor`) | what to do with a navigation the pane cannot load: stay on the site. Pure, pinned by `test/web-links.test.js`, twinned with Android's `WebLinks.kt` |
@@ -639,12 +688,10 @@ Nine things worth not re-deriving:
   `ocr-reader-split` with `overlay: true` (sent by the page while a
   `.reader-word-popover` is open, `false` the moment none is) makes
   `floatingWindow.setOverlay` stretch the site view from the bottom of the
-  corner strip to the bottom of the window, see-through
+  title bar to the bottom of the window, see-through
   (`setBackgroundColor('#00000000')`, set once and left), with the browse view
   untouched underneath. The page pads the stretch with a transparent spacer so
-  nothing it draws moves, and the pop-up opens upwards over the strip. Stopping
-  at the corner strip is deliberate: the pop-up's close button would otherwise
-  land under the window's ×. While it holds, a press on the strip dismisses the
+  nothing it draws moves, and the pop-up opens upwards over the strip. While it holds, a press on the strip dismisses the
   pop-up instead of scrolling — the accepted cost, and why the overlay is never
   left on. `pageMessageFor` names `overlay`, as it must every field.
 - **A crop reaches the Quick Reader as one run of text.** The page joins the
@@ -680,7 +727,7 @@ Nine things worth not re-deriving:
   (`ocr-divider-move` / `ocr-divider-end`). It is dormant whenever the reader
   pane keeps the pointer and it holds no state of its own, because two absolute
   answers cannot disagree. `buttons` is what either side checks before reporting
-  a move: a mouse released over the corner controls leaves nothing else behind.
+  a move: a mouse released over the title bar leaves nothing else behind.
 - **One chevron does the collapse, and its direction is the label.** `^^` while
   the reader pane is down to its chrome row — press to spring the parse section
   back out, to wherever the divider last was — and `vv` while it is showing;
@@ -734,13 +781,13 @@ returns null, which is reported as `no-language` so the page can say what to
 install rather than failing vaguely. A machine with no engine at all answers
 `no-engine`.
 
-## Align Subtitles
+## Bulk Align Subtitles
 
 The last row of the sidebar's Tools section, desktop only. A folder of videos and a folder of subtitles go
 in; each video comes out in the output folder with its own subtitle identified,
 retimed by up to three engines and muxed in as a selectable track.
 
-    videos\ + subs\  ->  listen to 5 min of each video   (faster-whisper)
+    videos\ + subs\  ->  listen to the whole of each video (faster-whisper)
                      ->  character-match the transcript against every subtitle
                      ->  retime the winner against the video's audio
                          (alass / ffsubsync / autosubsync)
@@ -750,11 +797,19 @@ retimed by up to three engines and muxed in as a selectable track.
 **It is a port of `subs_retimer_fixed\code\retime.py`, and the retiming half is
 a port on purpose.** `extract_audio_reference`, the three engine runners,
 `embed_video`, `make_condensed_audio` and `compute_shift_stats` in
-`desktop/python/align_subs.py` carry that script's ffmpeg arguments, its track
-labels (`Retimed-Alass`, `Retimed-ffsubsync`, `Retimed-autosubsync`,
-`Untimed-Original`), its `0`/`1`/`2` engine encoding and its default-track rule.
-A video aligned here and a video aligned by that `run.bat` are the same video.
-**Change one and change the other.**
+`desktop/python/align_subs.py` carry that script's ffmpeg and engine arguments
+and its `0`/`1`/`2` engine encoding, so a subtitle aligned here and one aligned
+by that `run.bat` get the same timings. **Change one and change the other.**
+
+The track names and their order are the app's own (`ENGINE_ORDER` and
+`ENGINE_LABELS`), and the video player's align button uses the same ones:
+
+| Track | Engine |
+|---|---|
+| `Aligned (method 1)` | ffsubsync |
+| `Aligned (method 2)` | alass |
+| `Aligned (method 3)` | autosubsync |
+| `Untimed-Original` | none; the file as supplied (batch only) |
 
 Two things are not ports, and they are why the file exists.
 
@@ -839,7 +894,8 @@ Four things about that are load-bearing:
   That redundancy is the point: a rule resting on one feature is one unusual
   show away from failing, and two earlier ones did exactly that.
   `TIE_NOTE_MARGIN` (20 pts) is higher than `MIN_MARGIN`, so there is a band
-  that is accepted *and* flagged to the user.
+  that is accepted *and* flagged to the user, as is one scoring under
+  `GOOD_SCORE` (20%). `is_confident` is that second rule.
 
   **Two earlier calibrations failed the same way: an absolute score depends on
   the show.** `MIN_SCORE = 40` with a 2.5×
@@ -920,7 +976,8 @@ has no tests because it is ffmpeg and three external binaries — and because it
 fails loudly, while a broken match finishes the batch and puts the wrong
 subtitles on the right videos.
 
-`npm run test:aligner` is the window's own test (`test-electron/aligner.js`). It
+`npm run test:aligner` is the view's own test (`test-electron/aligner.js`): where
+it is placed, the form, a run from its event stream, what goes over it, and that leaving keeps it. It
 fakes the toolchain rather than building one — an empty file where the venv's
 python goes is enough for `installNeeded()` to answer false, which is what stops
 the page starting a real 400 MB install as it loads — so it needs no venv, no
@@ -934,37 +991,61 @@ passes throughout that, which is why these read the style instead.
 `[hidden] { display: none !important }` in `aligner.css` is the fix; do not
 remove it.
 
-### The window is the app's own, and that is the one exception
+### It is drawn in the main pane, and it is still the app's own
 
-Everything else the companion adds to the UI, the site draws — and the rule in
-[The window](#the-window-no-bar) is that `renderer/` holds the window's controls
-and the region picker and nothing else. The aligner does not fit that rule: it
-is three folder paths, a process that runs for tens of minutes and gigabytes of
+The sidebar row is an ordinary route, `/align-subtitles`, and the aligner fills
+that page's main pane in the same window. But the site does not draw it.
+Everything else the companion adds to the UI, the site draws; the aligner is
+three folder paths, a process that runs for tens of minutes and gigabytes of
 file I/O, and the embedded page is **remote content**. Drawing it there would
-mean widening a bridge that today carries a capture mode and a settings patch,
-both re-checked against a fixed list, into one that accepts arbitrary
-filesystem paths and starts processes with them.
+mean widening the bridge into one that accepts arbitrary filesystem paths and
+starts processes with them.
 
-So the sidebar row is a page message whose whole payload is its own type,
-exactly like Watch Video, and the window it opens is local:
+So `client/src/pages/align-subtitles.tsx` is an empty pane, and what fills it is
+a local `WebContentsView` with its own preload, laid over the site and below the
+title bar (`showPane` in `floating-window.js`). Three messages, and none
+carries a path:
+
+* **`open-aligner`** with `left`, where the pane starts as a fraction of the
+  page's viewport, and `language`, the name of the language being studied, which
+  the language picker opens on. The page measures `left`, since the sidebar is a rail or a
+  column by width, and sends it again whenever it moves.
+* **`close-aligner`** when the page unmounts. A new document (a capture
+  delivered to the Quick Reader, a reload) never runs that, so the host also
+  hides the pane on `did-navigate`.
+* **`aligner-overlay`** while a menu, dialog or toast of the site's is open. A
+  view covers what is beneath it, so the pane goes to the bottom of the stack
+  and shows through the site, whose `html.aligner-pane` has no ground. A press on
+  the pane then dismisses the menu. The update card is left out on this page,
+  as on the OCR Reader: it stays until answered and would block the pane.
+
+**Leaving hides the view; it does not end the run.** One view is kept for the
+life of the window, so going to read something and coming back finds the
+folders, progress and results as they were. Cancel and closing the app are what
+stop a run.
 
 | File | What it is |
 |---|---|
-| `src/main/aligner.js` | the window, and the one place that talks to the worker |
+| `src/main/aligner.js` | the view, and the one place that talks to the worker |
 | `src/main/preload/aligner.js` | `window.aligner` — a named API, no `ipcRenderer` |
-| `src/renderer/aligner.*` | the form, the progress and the results table |
+| `src/renderer/aligner.*`, `flags.js` | the form, the run and what came of it |
+| `src/shared/align-view.js` | which audio track each video uses and which status it gets; pure, `test/align-view.test.js` |
 | `src/main/python-env.js` | the one-time toolchain install |
 | `python/align_subs.py` | the work |
 
-`pickFolder` is the only thing in that API that mints a path, and it is the OS
-picker — so every folder the worker touches is one the user pointed at. The
-worker refuses an output folder that is also an input folder, which would have
+`pickFolder` opens the OS picker, and it is the only thing in that API that
+reaches a path. The main process holds the three folders (`aligner` in
+`settings.json`, so they and the Advanced options outlive the app), tells the
+renderer what they are, and puts them into the job itself: **the renderer never
+sends a path**. The one path nobody picked is the default output, an `Aligned`
+folder inside the videos' own. Choosing a different video folder puts the other
+two back to their defaults, because they belonged to the last season. The worker refuses an output folder that is also an input folder, which would have
 ffmpeg reading and writing one path and would re-align an already-aligned copy
 on the next run.
 
 **stdout is the protocol.** `align_subs.py` writes one JSON object per line and
 nothing else — its own diagnostics and every library's go to stderr, which the
-window shows in its log pane. A line that does not parse is logged rather than
+view shows in its log pane. A line that does not parse is logged rather than
 thrown, because the one thing that must not happen is a batch dying twenty
 minutes in because a library printed a banner.
 
@@ -972,16 +1053,27 @@ minutes in because a library printed a banner.
 `child.kill()`: python has an ffmpeg (or an alass, which has its own ffmpeg)
 open as a grandchild, and terminating only the parent leaves a decode running
 against the user's video for another ten minutes with nothing listening to it.
-Closing the window cancels too.
+Closing the app cancels too.
 
 ### The toolchain installs itself, once
 
 Nothing Python is bundled. `src/main/python-env.js` builds a venv under
-`<userData>\align-tools\` on first use and installs
+`<userData>\align-tools\` and installs
 `desktop/python/requirements.txt` into it, then downloads the pinned
-`alass-windows64` release beside it. The window starts that as it opens, behind
-a *one-time required dependency install (this may take a while)…* bar, because
-nothing in it works until the install has finished.
+`alass-windows64` release beside it.
+
+**It starts in the background once someone is signed in.** The site's sidebar
+sends `warm-aligner` (nothing but its type) and `warm()` in `aligner.js` starts
+the install 20 seconds later, once per launch, on Windows only. A failure there,
+such as no Python on the machine, is only logged. The window does the same check
+as it opens, behind a *Setting up, one time only* bar, because nothing in it runs
+until the install has finished (the folders can be chosen meanwhile): it
+joins an install already running, and retries and reports one that failed.
+
+**An interrupted install is redone, not repaired.** Quitting kills it
+(`stop()` in `python-env.js`), and two files say whether it finished: the
+requirements snapshot is written last and removed before pip touches the venv,
+and the alass zip is deleted last. A venv with no snapshot is thrown away.
 
 | | |
 |---|---|
@@ -1028,65 +1120,64 @@ Five things here are deliberate:
 ffmpeg comes from PATH when the machine has it and from the alass release when
 it does not, so nothing else has to be installed by hand.
 
-### What the window offers
+### What the view shows
 
-* **Subtitles are in the same folder as the videos** — on by default. Unticking
-  it reveals a second folder picker.
-* **Audio track**, read from the first video and applied to every video by
-  position, preselected to the track tagged with the subtitle language. Many
-  releases put the English dub first *and* mark it default, and aligning
-  Japanese subtitles against an English dub gives wildly wrong timings — this
-  dropdown exists to prevent that, and it is the one setting worth checking
-  before a long run.
-* **Retiming methods**, each off / on / on-and-the-default-track — the
-  retimer's `0`/`1`/`2`, so `settings.txt` and this window describe a run the
-  same way. Every enabled method becomes its own track, so they can be compared
-  while watching and the best one kept. **ffsubsync holds the default track**:
-  it is the one the player opens on, and the one condensed audio is cut from.
-  The row order is the retimer's `ENGINE_ORDER` and says nothing about which is
-  primary — the radio does. Switching the primary off hands the default track
-  to the first method still enabled, which is what the worker would do anyway.
-* **Also write a loose `.srt` per method** — off. The tracks are embedded
-  either way.
-* **Condensed audio** — **off by default**, with its padding (0.5s). A
-  speech-only mp3 per video cut from the default retimed track, the Condenser
-  technique. It re-cuts and re-encodes the whole episode, so it roughly doubles
-  a run.
+One of three things at a time: the form, the run, and what came of it.
+
+**The form** needs one folder. Subtitles default to the videos' own folder and
+output to a new `Aligned` folder inside it.
+
+* **Language**, what the videos are spoken in: the language whisper listens for,
+  the audio track is found by, and the embedded subtitles are tagged with. It
+  opens on the language being studied.
+* **Audio track** shows what will be listened to. Many releases put the English
+  dub first *and* mark it default, and aligning Japanese subtitles against it
+  gives wildly wrong timings. **Every video is probed and each gets its own
+  track** (`audioPlan`), because a season put together from two releases has its
+  tracks in two orders: the row reads *Track 2 in 10 videos, track 1 in 2 videos*,
+  and the job carries that map (`audioTracks`, file name to position), so what is
+  shown is what is used. When no track is labelled with the language and there is
+  a choice to make, the row warns and Align waits for one. A lone unlabelled
+  track is simply used.
+* **Advanced: Timing method**, the track the player opens on and the one
+  condensed audio is cut from. ffsubsync, `Method 1`, is the default. **Include
+  the other methods** embeds the rest as extra tracks to compare while watching.
+  Sent as the retimer's own `0`/`1`/`2`; exactly two of three cannot be asked for.
+* **Advanced: Also save .srt files**, off. The tracks are embedded either way.
+* **Advanced: Condensed audio**, off, with its padding (0.5s). A speech-only mp3
+  per video cut from the default track, the Condenser technique. It re-cuts and
+  re-encodes the whole episode, so it roughly doubles a run.
 
 Finished videos go straight into the output folder; condensed audio and loose
 subtitles go into an `other\` folder beside them, so the output folder stays
 something a media player can be pointed at.
 
-The results table is four columns and stays that way: the video, the subtitle
-it was paired with, the match percentage, and one status — `waiting`, `done`,
-`done — some methods failed`, `skipped`, or the reason it failed. It is read
-down a column of twenty-six episodes, so the status cell holds a phrase and
-nothing else.
+**A run** replaces the form. The worker's `working` events (`phase`, `video`, `n`,
+`total`) say which video it is on, and it has two steps: every video is listened
+to, then each is retimed. One that ends with nothing to report, such as a folder
+with no subtitles in it, goes back to the form with the reason beside the button.
 
-How far the default track moved — median shift, its range, and the share of
-cues agreeing with it — is the other answer to *did this actually work*, and
-it goes to the **log pane** as a `[shift]` line per video rather than into the
-row. It used to be a second line of numbers under every status, which is a
-diagnostic wearing a status column's clothes. Do not move it back.
+**The result** lists the videos to look at first (*Check these*, red before
+yellow), then the rest. How far the default track moved (median shift, range,
+agreement) goes to the **log** as a `[shift]` line per video, never into the row.
 
-**The match percentage is banded, and that band is the one place in the
-product a hue appears outside the flag SVGs.** It is read as a traffic light
-rather than as a figure:
+**Each video gets one of three icons, and its match percentage only on hover or
+focus.** A percentage in the row misleads: only exact runs of dialogue count, so a
+correct file scores 24–57% and looks like a failure.
 
-| Band | Ink | Why there |
+| Icon | Means | When |
 |---|---|---|
-| 20% and over | green, `hsl(110, 32%, 62%)` | the confident regime — every correct pairing measured scored 15.4–47.3% |
-| 10–20% | amber, `hsl(36, 75%, 58%)` | plausible, worth a glance before trusting it |
-| under 10% | no hue: the loud ink, bold | at or below `MIN_SCORE` (8%), where every wrong pairing measured sat (1.0–3.6%) |
+| green check, `hsl(110, 32%, 62%)` | saved | 20% or more, and at least 20 points clear of the next best file |
+| yellow warning, `hsl(36, 75%, 58%)` | saved, worth a look | accepted under either of those, or a timing method failed |
+| red alert, `hsl(4, 75%, 72%)` | nothing saved | `accept` refused every file, or the video failed on the way |
 
-The thresholds live in `matchBand()` in `renderer/aligner.js` and the two inks
-in `renderer/aligner.css`, which carries the full reasoning. Both values are
-already in the product (`extension/player.css`'s `--amber`, and the brand green
-at the lighter step that file uses over video) and sit within 0.05 of each
-other's contrast on `#252525`, so neither band shouts louder than the other.
-Keep that pairing. There is deliberately **no third hue** for the bottom band —
-red was not asked for, and against two coloured bands the achromatic loud ink
-is already the most emphatic thing in the column.
+The line between yellow and red is whether a video was written. `verdict()` in
+`shared/align-view.js` applies it, but every threshold is the worker's (`accept`,
+`is_confident`). The inks are the product's second colour exception, scoped to
+this view in `renderer/aligner.css`, and sit within 1.0 of each other's contrast
+on the panel so none shouts loudest. **The shape is the status and the ink repeats
+it**, which is what makes it hold for a colour-blind reader and on eReader -
+Contrast. Do not swap the icons for coloured dots.
 
 The speech model is fixed at `small` rather than offered. The transcript is
 never shown, embedded or kept: it exists only to rank candidate subtitle files,
@@ -1094,37 +1185,26 @@ and a larger model would transcribe better and rank identically.
 
 ### It is local, and it still has to look like the site
 
-Being the app's own window is not licence to look like a utility. This is a
-page of app chrome standing beside the companion's embedded site view, so it
+Being the app's own is not licence to look like a utility. This is a page of
+app chrome beside the site's own sidebar, so it has no app bar, and it
 is assembled from the site's pieces and introduces none of its own:
 
 | Part | What it is a copy of |
 |---|---|
-| app bar | the brand block — bare cream mark, no tile, serif wordmark — exactly as the player's splash wears it (`.appbar`, `extension/player.css`) |
-| page head | the Settings page's `text-2xl` serif title over the dashboard's muted lede |
+| page head | a page title with its icon (`PageTitle`, `pages/settings.tsx`) over a muted lede |
 | a section | the Settings page's grouped rows: an uppercase sans label over a borderless `.soft-panel` box of hairline-separated rows (`client/src/components/desktop-app.tsx`, the site's own Desktop-app group) |
-| toggles | `components/ui/switch.tsx`, via `.switch-input` in `extension/popup.css` |
-| buttons | the site's primary, and the dictionary list's ghost (`.dictbtn`) |
-| install banner | the popup's analyzer-download notice (`.analyzer-setup`) — the same kind of message, that something this needs is not on the device yet |
+| toggles | `components/ui/switch.tsx` |
+| Advanced, Log | the Settings page's Advanced fold |
+| buttons, pickers | the site's primary and soft buttons. A picker is a button with a menu under its row, not a `<select>`, whose options hold neither a flag nor a second line |
 | progress bar | the dictionary row's bar (`.dictrow__bar`), 3px and pill-ended |
 
-**It wears the site's Monochrome inks, not the shared token block.**
-`renderer/tokens.css` carries the site's *retired* warm Dark scheme, which
-popup.css and player.css still share for a toolbar bezel and a surface over
-video. On that block this window read as brown beside the site's neutral grey,
-so it layers `renderer/site-schemes.css` over it — the same file and the same
-inks the corner controls take, and the same move the player's splash makes
-with `:root:has(.splashpage)`. The Contrast scheme is reachable only by the
-corner, which is told what the page under it is showing; the aligner has no
-page to ask and does not set `data-scheme`. `BACKGROUND` in
-`src/main/aligner.js` (and the floating window's) is `#101010`,
-`--ui-bg-primary`, so the window does not flash a different ground before it
-paints.
-
-**Neither scheme has an amber or a red**, so the results table marks a weak or
-missing match by weight and ink strength instead — `--primary-strong` and
-`font-weight: 600`. Do not reach for hue here; see the colour-scheme
-section of `CLAUDE.md`.
+**It wears the scheme the site is showing, not the shared token block.**
+`renderer/tokens.css` carries the site's *retired* warm Dark scheme, so the view
+layers `renderer/site-schemes.css` over it, the same file the title bar
+takes. The scheme it opens under is in its URL, so there is no flash, and a
+change arrives as `pane:scheme`. On eReader - Contrast the three status inks
+stand down to the text ink and the icons' shapes carry them. `BACKGROUND` in
+`src/main/aligner.js` is each scheme's `--ui-bg-primary`.
 
 **The UI faces are the extension's, not a copy.** `aligner.html` links
 `../../../extension/fonts/ui.css` — Inter and Literata, ~210 KB over six woff2
@@ -1149,7 +1229,7 @@ npm start                 # that UI, against the live server
 npm test                  # the pure modules: parser, joining, rects, settings
 npm run test:electron     # the three joins that need a real Electron
 npm run test:site         # the bundled UI, and what still reaches the server
-npm run test:aligner      # the Align Subtitles window, no toolchain needed
+npm run test:aligner      # the Bulk Align Subtitles view, no toolchain needed
 npm run dist              # the .exe, Windows only
 
 cd python && python -m unittest test_align_subs   # the subtitle matching
@@ -1157,7 +1237,7 @@ cd python && python -m unittest test_align_subs   # the subtitle matching
 
 The Python tests are separate because `npm test` is bare `node --test`. They
 need no venv and no model — the transcription is stubbed, and what is under
-test is the matching (see [Align Subtitles](#align-subtitles)).
+test is the matching (see [Bulk Align Subtitles](#bulk-align-subtitles)).
 
 `npm start` uses whatever is in `dist/app`, so rebuild it after a change to
 `client/`; with no `dist/app` the window loads the live site and says so in the
@@ -1305,20 +1385,21 @@ the site's own entry at the foot of the sidebar. Inside the companion the page
 shows a Desktop app group beside the site's settings — the site's follow the
 account, the app's follow the machine — drawn by the site from `desktop-state`
 and written back with `desktop-settings-write` (see
-[The window](#the-window-no-bar) for what the host accepts). Keep-on-top is the
-corner's pin, so it is not a row there. `siteUrl` and `debugDumpResponses` have
+[The window](#the-window-a-bar-and-the-page-below-it) for what the host accepts). Keep-on-top is the
+bar's pin, so it is not a row there. `siteUrl` and `debugDumpResponses` have
 no control at all; they are edited in `settings.json` by hand.
 
 **Every message fades by itself; nothing is dismissed by hand.** The notice is
-a slim pill at the left end of the corner's icon row, with no close button —
-a toast that wanted a click would be one more control in a corner that holds
+a slim pill at the left end of the bar's icon row, with no close button —
+a toast that wanted a click would be one more control in a bar that holds
 only the window's own. So the timing carries the weight instead
 (`LIFETIME` in `renderer/controls.js`): a lifetime scaled to the message's
 length, with a longer floor and ceiling for a failure than for a receipt, and a
 capture in progress staying until its result replaces it. The pill grows the
-icon row leftwards along the strip, so `fitNotice()` narrows it to the room the
+icon row leftwards along the bar, so `fitNotice()` narrows it to the room the
 window leaves (`windowWidth` in the shell state) and it wraps rather than
-running off the edge.
+running off the edge. A wrapped one hangs below the bar, over the page, until it
+fades.
 
 **The app quits when its window closes.** There is a tray icon, but a companion
 that keeps global hotkeys bound after its window is gone is a program the user

@@ -46,6 +46,7 @@ const { selectRegion } = require('./overlay');
 const floatingWindow = require('./floating-window');
 const ipc = require('./ipc');
 const ocr = require('./ocr');
+const pythonEnv = require('./python-env');
 const settings = require('./settings');
 const updates = require('./updates');
 
@@ -206,7 +207,7 @@ function refreshTrayMenu() {
       { label: 'Word lookup', accelerator: lookupHotkey || undefined, click: () => runCapture('lookup') },
       { label: 'Show / hide window', click: () => floatingWindow.toggle() },
       { label: 'Open video player', click: () => extensionHost.openPlayer() },
-      { label: 'Align subtitles…', click: () => aligner.open() },
+      { label: 'Bulk align subtitles…', click: () => floatingWindow.openAligner() },
       { type: 'separator' },
       { label: 'Settings…', click: () => floatingWindow.openSettings() },
       { label: 'Open Kazura in browser', click: () => shell.openExternal(settings.get().siteUrl) },
@@ -246,8 +247,8 @@ if (!app.requestSingleInstanceLock()) {
       onQuit: () => app.quit(),
     });
     /* The aligner's own channels. Registered next to ipc.register rather than
-       inside it: these are the aligner window's, not the embedded page's, and
-       the page cannot reach them — it can only ask for the window to open. */
+       inside it: these are the aligner view's, not the embedded page's, and
+       the page cannot reach them — it can only ask for the view to be shown. */
     aligner.register();
     floatingWindow.create({ icon: initialIconPath() });
     buildTray();
@@ -274,6 +275,7 @@ if (!app.requestSingleInstanceLock()) {
 
   app.on('will-quit', () => {
     globalShortcut.unregisterAll();
+    pythonEnv.stop();
     /* Bounds are written on a debounce; without this, a quit inside 400ms of
        the last move loses the position. */
     settings.flushNow();

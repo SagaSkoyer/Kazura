@@ -87,7 +87,7 @@ breakpoint (`components/layout/header.tsx`), so a floating-window width gets a
 compact layout for free, with every route still reachable — a second layout
 would be one more thing to keep in step for no gain. Second, do not add reading
 UI to `desktop/src/renderer/`; the only thing that belongs there is the frame
-(the corner controls and the region picker — the desktop sidebar and the app's settings are the site's own, see `docs/desktop-companion.md`). Full reasoning:
+(the title bar and the region picker — the desktop sidebar and the app's settings are the site's own, see `docs/desktop-companion.md`). Full reasoning:
 `docs/desktop-companion.md`.
 
 **The companion's video player is the extension's, on a `chrome.*` adapter.**
@@ -711,7 +711,7 @@ one glyph 180° instead of swapping two.
 
 **The sidebar's sections are Read, Tools and Progress, and the apps add to them.**
 Read is Library, Quick Reader, Create Material, with Comics and OCR Reader before
-Create Material in both apps. Tools is Pre-Learn and Dictionary, with Align
+Create Material in both apps. Tools is Pre-Learn and Dictionary, with Bulk Align
 Subtitles last on the desktop. Both apps also get a Watch section (Watch Video)
 above Read. A new row goes in the section for what the user does there, not for
 which host draws it.
@@ -816,13 +816,13 @@ That also retired the comic-page exemption that existed only to escape it.
 **The flag SVGs keep a half-strength hue on every scheme and every surface.**
 `.flag-svg` in `index.css` carries `filter: saturate(0.5)` and nothing else — no shadow, glow or ring — and
 the extension's four flag surfaces (`popup.css` `.lang-flag`, `mined.css`
-`.lang-flag`, `player.css` `.playerlang__flag`, `content.css` `.s-flag-icon`)
+`.lang-flag`, `player.css` `.playerlang__flag`, `content.css` `.s-flag-icon`) and the desktop aligner's `.flag`
 carry the same `saturate(0.5)` over their existing `opacity: 0.8`, where it
 replaced a `grayscale(1)`. The reasoning: a flag is a national mark and not UI
 accent — it is the one element on the page whose whole job is to be recognised
 at a glance — and the one hued graphic the chrome itself draws. Half saturation is what keeps the exception from becoming a licence:
 recognisable, but quiet enough to sit beside monochrome chrome. Three
-consequences. The value lives in five files and is one decision, so change
+consequences. The value lives in six files and is one decision, so change
 them together. `filter` does not compose across rules, so the site's dark
 variant (`.color-scheme-dark .flag-svg, .color-scheme-mono .flag-svg`) repeats
 the saturate alongside its glow rather than inheriting it, and eReader -
@@ -842,14 +842,17 @@ like the local player's, collapsible to a bare chevron) owns caption source and
 track selection: a Primary Subtitle dropdown (None, real tracks, or generate
 from audio — it opens on **None**, see the trap above), a Secondary Subtitle
 dropdown (None, or translate the primary text — greyed out until a primary is
-loaded, and itself on None until then), and a language flag mirroring the local
-player's. To the right of those dropdowns sit two controls,
+loaded, and itself on None until then), and a language flag. The
+local player has no flag in its bar: its study language is picked on its Files
+page, and a web video has no such page. To the right of those dropdowns sit two controls,
 in this order on both the card and the local player: the **robot**, which is the
 only way to ask for the line's full annotated parse and therefore the only thing
 that writes it to the database (lucide's `Bot`, the same glyph as the reader's
 re-parse control; disabled once the line is parsed, pulsing while it is in
 flight), and the **cog**, which opens the shared video settings panel — see
-below.
+below. In the desktop companion the player has one more, left of the robot: the
+**align button**, which retimes the primary track against the audio
+(`docs/desktop-companion.md`, "The align button").
 
 The exception is the settings that describe *how the reader reads*, which have
 to mean the same thing on all three surfaces. Those live in `user_preferences`
@@ -962,15 +965,22 @@ off: e-ink ghosts under anything that loops. If the treatment changes, move both
 `extension/video-settings.js` + `video-settings.css` are to the cog what
 `word-popup.js` is to a word click: one panel, opened identically by the
 streaming card (`content.js`) and the local player (`player.js`). It carries
-three sections, in this order — Translated subtitle, Video behavior (the two
-pause switches) and Subtitle display (sizes, plate opacity, reset position):
+three sections, in this order — Translation line, Playback (the two pause
+switches) and Subtitle display (sizes, plate opacity, the player's Timing,
+reset position):
 what appears on screen at all before how big it is. Each host passes
 accessors rather than values, because the same setting is stored differently on
 each: the card keys its subtitle sizes by site (`youtubeSubScale`,
 `netflixSubScale`…) while the player uses the bare names.
 
-Translated subtitle is *two* show/blur/hide controls, not one: `translationMode`
-is the default, and `translationModeNoUnknown` takes over on a line whose words
+It opens in the top right corner under the bar, **with nothing behind it dimmed
+or blurred**: most of what it changes is the subtitle, and a centred, blurred
+modal meant setting a size without seeing it. The backdrop is still there,
+invisible, to close the panel on an outside press and to keep that press from
+YouTube. Its rows are the site's Settings page's.
+
+Translation line is *two* show/blur/hide controls, not one: `translationMode`
+("Lines with new words") is the default, and `translationModeNoUnknown` takes over on a line whose words
 the user has already marked known or ignored. Which one a cue gets is decided
 per paint by the host, from `KazuraWordStates.hasUnknownWords(parsed)` —
 never from the parse's own booleans, for the reason the whole store exists (a
@@ -2114,6 +2124,18 @@ frame carries that 5 instead: above the film, below the drop target (9) and the
 pop-up (10). If a fixed-position child is ever added inside either container,
 the fix is another wrapper, not removing the container.
 
+### The player's fullscreen is the page root, never the `<video>`
+
+The native fullscreen button enlarges the `<video>` alone, and an element
+outside the fullscreen one is not drawn at all: the subtitles, the word pop-up
+and the toolbar all disappeared. So the `<video>` carries
+`controlslist="nofullscreen"`, `player.css` hides the greyed-out button that
+leaves, and `toggleFullscreen` in `player.js` (the bar's button, its copy beside
+the collapsed chevron, F, and a double-click on the film) enlarges
+`#player-root`. The root rather than `.player__stage`, because Settings and
+Mined cards mount on the root. Anything new that is appended to `<body>` has to
+use `document.fullscreenElement || document.body`, as `mining.js` does.
+
 ### One accent on video, on both surfaces
 
 `--primary-on-video` (player) and `--s-primary` (card) are the same
@@ -2168,8 +2190,8 @@ redeclaring the same token names with `.color-scheme-mono` from
 | Surface | How |
 |---|---|
 | the local player's splash | `:root:has(.splashpage)` in `extension/player.css` |
-| the companion's corner controls | `desktop/src/renderer/site-schemes.css`, with `data-scheme` set from what the site page under them is showing |
-| the companion's Align Subtitles window | the same `site-schemes.css`, Monochrome only — it has no site page to ask |
+| the companion's title bar | `desktop/src/renderer/site-schemes.css`, with `data-scheme` set from what the site page under it is showing |
+| the companion's Bulk Align Subtitles view | the same `site-schemes.css`, following the site it is drawn beside |
 
 The failure this prevents is not subtle and is easy to miss in isolation: on
 the warm block a page-shaped surface is visibly *brown*, and it only reads as
@@ -2187,18 +2209,16 @@ onto them loses any status it was marking by hue — worse, Monochrome's muted
 ink is the same `#CFCFCF` as its foreground, so "muted versus normal" is not a
 distinction either. What is left is `--faint`, the body ink, and
 `--primary-strong` with weight, and most statuses are fine on that: the
-aligner's own row states are drawn exactly that way.
+aligner's running states are drawn exactly that way.
 
 The one place it was not enough is recorded as the product's second
-colour exception, beside the flag SVGs: the aligner's **match percentage**
-takes a green at 20%+ and an amber at 10-20% (`--match-good` /
-`--match-fair`, scoped to `.results` in `aligner.css`). It is read as a
-traffic light down a column of episodes rather than as a figure, so it needs
-three distinguishable bands and the greys give two. That is the shape such an
-exception has to have to be grantable at all: a surface that **cannot** render
-inside kazura.io, tokens scoped so no scheme can see them, values already
-in the product, and the user asked for it. Anything that fails one of those is
-still the question in `CLAUDE.md`, not a precedent.
+colour exception, beside the flag SVGs: the aligner's **status icons** are green,
+yellow and red (`--status-*`, scoped to `.page` in `aligner.css`). They are read
+as a traffic light down a column of episodes. That is the shape such an
+exception has to have to be grantable at all: a surface kazura.io **never**
+renders, tokens scoped so no scheme can see them, a shape that says the same
+thing without the colour, and the user asked for it. Anything that fails one of
+those is still the question in `CLAUDE.md`, not a precedent.
 
 ### The player's top bar takes the overlay's palette, not the player's own
 
@@ -2227,37 +2247,30 @@ muted, primary — copied from the `#kazura-video-overlay` block at the top of
 `content.css`, and everything inside the bar reads those instead of the page
 tokens. Three details are load-bearing:
 
-- **The dropdown menus mirror the bar's glass; the flag menu does not.** Same
-  split as the card (`.s-dd-menu` vs `.s-flag-menu`): the subtitle pickers are
-  part of the bar's own row of controls, so a menu opening out of one should
-  read as the bar continuing, while the language menu is an ordinary popover and
-  takes the flat panel fill. "Takes the flat fill" means the fill *and* no
-  backdrop blur — `.player__bar .playerlang__menu` carried `--s-bar-panel` with
-  a 14px blur on top of it for a while, which is subtle enough to survive
-  review and is precisely the drift this bullet exists to prevent: same colour,
-  different transparency, on the one popover that opens on both surfaces.
+- **The dropdown menus mirror the bar's glass; the card's flag menu does not.**
+  The subtitle pickers are part of the bar's own row of controls, so a menu
+  opening out of one should read as the bar continuing, while the card's
+  language menu (`.s-flag-menu`) is an ordinary popover and takes the flat panel
+  fill, with no backdrop blur. The selected track is marked by a tick on both
+  surfaces (`.player__dd-tick`, `.s-dd-item::before`).
 - **The accent is the on-video tone** (`hsl(0,0%,80%)`), not the page's
   `--primary`, for the same reason `--primary-on-video` already exists in this
   file: the mid grey goes muddy against arbitrary film.
-- **The scoping is `.player__bar .x` for anything that also appears on the
-  splash.** The language control is drawn on the splash app bar, where the page
-  tokens are still right, so the bar overrides them for its own copy only. The
-  peek chevron is **not** in that group: `.player__peek` exists only inside
-  `.player` — in the open bar, and in `.player__peek-controls` over the bare
-  video when the bar is collapsed — so it is the card's `.s-btn` unscoped, and
+- **The peek chevron is unscoped.** `.player__peek` exists in the open bar and in
+  `.player__peek-controls` over the bare video when the bar is collapsed, so
   `.player__peek-controls` declares the `--s-bar-*` block alongside
-  `.player__bar` to reach it. It was scoped once, with a dimmed
+  `.player__bar` to reach it. It was scoped to the bar once, with a dimmed
   `rgba(255,255,255,0.5)` underneath for the collapsed case, and the result was
-  a chevron that changed colour when the bar opened — while the card, which
-  renders the collapsed chevron as a plain `.s-btn`, never dimmed it at all.
+  a chevron that changed colour when the bar opened. Every icon in either bar is
+  full-strength bar text; none is dimmed to mark it as secondary.
 
 Change one bar's colours and change the other in the same commit.
 
 **The local player's manual subtitle sync offset shifts lookups, never the cue
 objects.** `opts.subOffsetMs` (`player.js`) corrects a `.srt` that is out of
 sync with the video it was dropped alongside — Alt+Left/Alt+Right nudge it by
-100ms during playback, and the cog's Subtitle timing section (local player
-only; see `video-settings.js`) edits it directly. Cue `start`/`end` are never
+100ms during playback, and the cog's Timing row (local player only,
+in seconds; see `video-settings.js`) edits it directly. Cue `start`/`end` are never
 mutated: they are the identity used to key the translation cache
 (`startMs`/`endMs` in the `TRANSLATE_SUBTITLES` request) and the window ffmpeg
 cuts mining audio from, so shifting them would rewrite what a cue's own object
@@ -2517,8 +2530,7 @@ Nine things carry the design:
   pane.** A 380px pop-up does not fit a third of a window. The page watches for
   an open `.reader-word-popover` and sends `ocr-reader-split` with
   `overlay: true`; the host grows the site view up over the browse view (on the
-  desktop stopping at the corner strip, so the pop-up's close is never under
-  the window's ×) and makes it see-through, and the page pads the stretch with a
+  desktop, up to the title bar) and makes it see-through, and the page pads the stretch with a
   transparent spacer, `calc(100dvh - var(--ocr-reader-pane))`, so nothing it
   draws moves — in the same layout pass as the resize. `html.ocr-reader`
   leaves the document's ground transparent; the page paints its own. The pop-up

@@ -15,9 +15,9 @@
  * KEEP THIS IN SYNC WITH popup.css AND player.css. Those two already carry the
  * rule in their own headers; this is the third copy and moves with them.
  *
- * Fonts. No face is loaded for the corner strip, so the stack below is
+ * Fonts. No face is loaded for the title bar, so the stack below is
  * Segoe-first: Segoe UI Variable is what Windows draws its own chrome in, and
- * a strip of four words and three icons lands somewhere native rather than
+ * a bar of four words and three icons lands somewhere native rather than
  * somewhere wrong. aligner.html is the one view that does load the real faces
  * — it links the extension's own `fonts/ui.css` (Inter + Literata, ~210 KB
  * over six woff2 subsets) out of the copy electron-builder already ships as an

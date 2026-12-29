@@ -82,7 +82,7 @@ than a missing one because it gets trusted.
 - new file under `extension/` → `TOP` / `SANITY` in `tools/build_zip.py`, plus `extension/README.md`
 - colour, type, radius or spacing change → `extension/ui-tokens.css`, then `python tools/sync_ui_tokens.py`, and `docs/design-system.md`
 - desktop companion pipeline, OCR or bridge change → `docs/desktop-companion.md`, plus `client/src/lib/desktop-companion.ts` if the protocol moved
-- Align Subtitles matching, retiming or toolchain change → `docs/desktop-companion.md` ("Align Subtitles"), and `subs_retimer_fixed\code\retime.py` if the retiming half moved
+- Bulk Align Subtitles matching, retiming or toolchain change → `docs/desktop-companion.md` ("Bulk Align Subtitles"), and `subs_retimer_fixed\code\retime.py` if the retiming half moved
 - a `chrome.*` API newly used by the player, popup, `background.js` or `offscreen.js` → the adapter in `desktop/src/main/extension-host.js` + `preload/extension.js`, **and** the Android one in `Android/app/src/main/assets/kazura-host/host.js` + `chrome.js`
 - Android app tabs, WebView setup, signing or CI → `Android/README.md`
 - Comics OCR parse or relay change → `docs/project-overview.md` ("Comics"), `docs/desktop-companion.md`, `Android/README.md`, and both relays (`desktop/src/main/ocr/lens-relay.js`, `LensRelay.kt`) together
@@ -173,8 +173,8 @@ python tools/build_icons.py
 ```
 
 It also writes `extension/icons/logo-cream.png`, the same art cropped to its own
-ink rather than padded to a square, for the player splash's app bar and the
-mined page — both draw it bare, in a 36px box. The site's own sidebar carries no
+ink rather than padded to a square, for the mined page, which draws it bare in a
+36px box. The site's own sidebar carries no
 mark and no wordmark: its first row is Resume.
 
 The same run also writes the desktop companion's three icons, and they are the
@@ -205,8 +205,8 @@ The script lives outside `extension/` on purpose: everything under
 
 **The extension's and desktop app's icons, and the site's tab icon, are TwoTone and everything else is
 bare cream, and that split is the point.** The mark ships with no background, so its ink has to survive
-whatever is behind it. Everywhere cream is kept — the popup app bar, the player
-splash, the mined page, the signed-out word page — the surface behind it is one we
+whatever is behind it. Everywhere cream is kept — the popup app bar,
+the mined page, the signed-out word page — the surface behind it is one we
 draw ourselves, and dark. Chrome's toolbar is not: `#F1F3F4` in light mode and
 `#292A2D` in dark, with `chrome://extensions` drawing the 48 and 128 on a white
 card. Cream `#F7F4EE` is 1.01:1 against the light one, which is to say gone.
@@ -312,10 +312,11 @@ in sync. Reasoning in the traps section of `docs/project-overview.md`.
 
 When a surface needs a new component, copy the shape of the site's
 equivalent rather than inventing one — the popup's tile is the dashboard's
-feature card, its settings are the Settings page's grouped rows, and
-the splash's app bar is the brand block (the bare cream mark, no tile, beside
-the serif wordmark), which the site itself now draws only on the signed-out word
-page. Do not put it back on the sidebar: it was removed for simplicity.
+feature card, its settings and the cog's are the Settings page's
+grouped rows, and the local player's Files page is the Library. The brand block
+(the bare cream mark, no tile, beside the serif wordmark) is drawn by the site
+only on the signed-out word page. Do not put it back on the sidebar or on the
+player's Files page: it was removed from both for simplicity.
 
 ## The colour scheme is a deliberate constraint — ask before adding a colour
 
@@ -338,27 +339,24 @@ opening.**
 **One: the flag SVGs.**
 They keep their own hues at `filter: saturate(0.5)` on every surface — the
 site's `.flag-svg` rule in `client/src/index.css` and the extension's four flag surfaces, `popup.css`, `mined.css`,
-`player.css` and `content.css`, where the same filter replaced a
+`player.css` and `content.css`, and the aligner's language picker (`aligner.css`), where the same filter replaced a
 `grayscale(1)` and keeps its `opacity: 0.8`. A flag is a national mark rather
 than UI accent; the half strength is what keeps it a quiet mark beside monochrome chrome
-instead of a bold sticker. The five copies of that value are one decision —
+instead of a bold sticker. The six copies of that value are one decision —
 change them in the same commit. Nothing else on any surface gets this
 treatment: an accent that wants colour is still the question below.
 
-**Two: the desktop aligner's match percentage** — green at 20% and over, amber
-at 10–20%, declared as `--match-good` / `--match-fair` on `.results` in
-`desktop/src/renderer/aligner.css`. Asked for explicitly, and narrower than
-the flags: they keep their hues on five surfaces, these two inks exist on one.
-It holds because that number is read as a traffic light down a column of
-twenty-six episodes rather than as a figure, and three bands of one grey
-cannot carry it. **It cannot reach a colour scheme**: the
-aligner is a local window of the companion's own, never rendered inside
-kazura.io, so the tokens are scoped to that one table and nothing in
-`client/src`, the extension or the player may use them. The two values are
-already in the product (`player.css`'s `--amber`, and the brand green at the
-lighter step that file uses over video) and are matched on contrast against
-the page ground so neither band shouts louder. The bottom band deliberately has no
-third hue. Reasoning in full in the stylesheet and in
+**Two: the desktop aligner's status icons** — a green check, a yellow warning
+and a red alert, declared as `--status-good` / `--status-check` / `--status-bad`
+on `.page` in `desktop/src/renderer/aligner.css`. Asked for explicitly, red
+included, and narrower than the flags: these three inks exist on one surface.
+It holds because the status is read as a traffic light down a column of
+twenty-six episodes. The aligner is a local view of the companion's own, drawn
+beside the site's sidebar but never rendered by kazura.io, so the inks are
+scoped to it and nothing in `client/src`, the extension or the player may use
+them. **The shape carries the status and the ink repeats it**: on eReader -
+Contrast all three stand down to the text ink and it still reads, so never
+replace the icons with coloured dots. Reasoning in the stylesheet and in
 `docs/desktop-companion.md`.
 
 So do **not** introduce a new colour on your own — not a hex or hsl literal,
@@ -811,8 +809,9 @@ the streaming card and the local player open — same reasoning as the word pop-
 below, and the same failure mode if they are split again (the player grew a
 Translation line control the card never got; the card's toggles stayed
 checkboxes while the popup's became switches). Its three sections run
-Translated subtitle, Video behavior, Subtitle display — what appears on screen
-at all before how big it is. Its "Video behavior" switches are
+Translation line, Playback, Subtitle display — what appears on screen at all
+before how big it is. It opens in the corner with nothing dimmed, so the
+subtitle being changed stays in view. Its "Playback" switches are
 the *same* `user_preferences` rows the extension popup's Settings writes, so all
 three surfaces have to agree — including on which language row they write, which
 is the account's language and not the caption track's. See the traps section of
@@ -997,7 +996,7 @@ content area is a `WebContentsView` loading kazura.io's own
 `/quick-reader`, so the word pop-up, the dictionary lookups, the `user_words`
 store and the user's settings are all the site's (from the copy built into the
 app, see above). Do not put reading UI in `desktop/src/renderer/` — the only things
-that belong there are the window's corner controls and the region picker. Do
+that belong there are the window's title bar and the region picker. Do
 not add a "desktop mode" stylesheet to the site either: the sidebar already
 collapses to a 64px icon rail below the `md` breakpoint
 (`client/src/components/layout/header.tsx`), so a floating-window width gets a
@@ -1029,12 +1028,11 @@ Four rules hold it together:
   because `display.size` is a rounded derived number that disagrees with the
   window by a pixel or more on a scaled display, which silently offsets both
   the undimmed region and the crop.
-- **The site draws the desktop sidebar; the app does the work.** The window has
-  no bar: the site fills it, and the app's only view is the corner (pin, –, ×,
-  the capture notice) — which is also the window's **drag strip**, spanning the
-  top edge, so a press anywhere on it that is not an icon moves the window.
-  There is no grip glyph; its height is therefore the one thing kept minimal,
-  because a view blocks clicks and the wheel across its whole rectangle.
+- **The site draws the desktop sidebar; the app does the work.** The app's
+  only view is an opaque **title bar** (pin, –, ×, the capture notice); a press
+  anywhere on it that is not an icon moves the window. The page's rectangle
+  starts where the bar ends (`BAR_HEIGHT`, `floating-window.js`), so never lay
+  the bar over the page and never pad a page of the site to clear it.
   Inside the companion (`isDesktopCompanion()`) the
   site's sidebar grows **Watch Video** and **Parse Text / Word Lookup**, and its
   Settings page grows a "Desktop app" group (`components/desktop-app.tsx`).
@@ -1316,8 +1314,8 @@ separate profile here would mean no login and no dictionaries.
 pane.** The pane is a third of a window and the pop-up is 380px, so inside the
 pane alone it was cut off. The page watches for an open
 `.reader-word-popover` and sends `ocr-reader-split` with `overlay: true`; the
-host grows the site view up over the browse view (stopping at the desktop's
-corner strip, so the pop-up's close is never under the window's ×) and makes it
+host grows the site view up over the browse view (on the
+desktop, up to the title bar) and makes it
 see-through, and the page pads the stretch with a transparent spacer —
 `calc(100dvh - var(--ocr-reader-pane))`, the pane's height measured just before
 asking — so the divider, the chrome row and the passage do not move, in the
@@ -1495,21 +1493,34 @@ rather than the character, so a cell there can cover several characters; it need
 the OCR language pack for the script, and a missing one is reported as
 `no-language` too.
 
-## Align Subtitles is a port of the retimer, and the half that is not is why it exists
+## Bulk Align Subtitles is a port of the retimer, and the half that is not is why it exists
 
-Full runbook: `docs/desktop-companion.md`, "Align Subtitles". The sidebar's
-**Tools** section ends, on the desktop only, with **Align Subtitles**, which takes a folder of videos and a folder of
+Full runbook: `docs/desktop-companion.md`, "Bulk Align Subtitles". The sidebar's
+**Tools** section ends, on the desktop only, with **Bulk Align Subtitles**, which takes a folder of videos and a folder of
 subtitles, works out which subtitle belongs to which video by listening to the
 video, retimes it against that video's audio and muxes it back in.
 
 **`desktop/python/align_subs.py`'s retiming half is a port of
-`subs_retimer_fixed\code\retime.py` and must stay one.** Same ffmpeg arguments,
-same track labels (`Retimed-Alass`, `Retimed-ffsubsync`,
-`Retimed-autosubsync`, `Untimed-Original`), same `0`/`1`/`2` engine encoding,
-same default-track rule, same condensed-audio technique. A video aligned in the
-app and a video aligned by that `run.bat` are the same video — change one and
-change the other in the same commit. That repo is outside this one, so nothing
-enforces it.
+`subs_retimer_fixed\code\retime.py` and must stay one.** Same ffmpeg and engine
+arguments, same `0`/`1`/`2` engine encoding, same condensed-audio technique, so
+a subtitle aligned in the app and one aligned by that `run.bat` get the same
+timings — change one and change the other in the same commit. That repo is
+outside this one, so nothing enforces it.
+
+**The track names and their order are the app's own**, deliberately not the
+retimer's: `Aligned (method 1)` is ffsubsync, `(method 2)` alass, `(method 3)`
+autosubsync, plus `Untimed-Original`. `ENGINE_ORDER` / `ENGINE_LABELS` in
+`align_subs.py` are the one declaration; `METHODS` in `renderer/aligner.js`
+follows it.
+
+**The video player has an align button too, and only on the desktop.** Left of
+the robot, it aligns the primary track against the audio with all three methods
+(`single` mode of the same script) and switches to method 1. The player reaches
+it through `window.KazuraDesktop` (`preload/extension.js`), which is absent in
+Chrome and on Android, so the button is not drawn there: do not make it a
+`chrome.*` name, which the adapters answer for whether or not it exists. The
+page hands over the `File` it is playing and never sees a path. The tracks live
+in `state.subTracks` and nothing is written to the video or kept on disk.
 
 The pairing half is **not** a port, and that is the point: the retimer pairs the
 Nth subtitle with the Nth video by sort order, which is useless for a season
@@ -1546,10 +1557,10 @@ heard anywhere in the video. Four rules hold it together:
 - **The GAP decides acceptance, not the score, and the numbers are measured
   over two shows.** 18 Pokemon episodes × 117 candidates plus 3 Cautious Hero
   × 12, each also scored against a folder its own subtitle had been removed
-  from — 22 positives, 23 negatives. A correct pairing scored 15.4–47.3% and
-  stood 14.2–44.0 points and 7.5–23× clear of the runner-up; a wrong one scored
-  1.0–3.6% and stood 0.0–1.5 points and 1.02–2.55× clear. **Every axis separates
-  on its own**, so `MIN_SCORE` (8%), `MIN_MARGIN` (6) and `MIN_SCORE_RATIO` (4)
+  from — 22 positives, 23 negatives. A correct pairing scored 23.7–56.8% and
+  stood 22.1–55.6 points and 10.3–48× clear of the runner-up; a wrong one scored
+  0.3–3.4% and stood 0.0–0.6 points and 1.00–1.54× clear. **Every axis separates
+  on its own**, so `MIN_SCORE` (10%), `MIN_MARGIN` (8) and `MIN_SCORE_RATIO` (3)
   each sit between the regimes and all three must pass — a rule resting on one
   feature is one unusual show away from failing. **Do not reintroduce an
   "accept on a high enough score alone" route.** Two calibrations died that
@@ -1578,34 +1589,39 @@ Whisper and the retiming engines **share one audio extraction** — the WAV
 the retiming half fails loudly, while a broken match finishes the batch and
 puts the wrong subtitles on the right videos.
 
-**The window is local, and that is the exception to "the site draws it".**
-Everything else the companion adds to the UI, the site draws — but the aligner
-is folder paths, a process that runs for tens of minutes and gigabytes of file
-I/O, and the embedded page is remote content. Putting it there would widen a
-bridge that carries a capture mode and a settings patch into one that accepts
-arbitrary filesystem paths and starts processes with them. So `open-aligner`
-carries nothing but its own type, like `open-player`, and `src/main/aligner.js`
-opens a window with its own preload. **Do not move the aligner's controls onto
-the site, and do not add a page message that carries a path.** `pickFolder` (the
-OS picker) is the only thing that mints one.
+**It fills the main pane, and it is still local: the exception to "the site
+draws it".** The sidebar row is a route, `/align-subtitles`, but
+`client/src/pages/align-subtitles.tsx` is an empty pane. The aligner is folder
+paths, a process that runs for tens of minutes and gigabytes of file I/O, and
+the embedded page is remote content, so what fills the pane is a local view with
+its own preload (`src/main/aligner.js`, `showPane` in `floating-window.js`).
+**Do not move the aligner's controls onto the site, do not give it a window of
+its own again, and do not add a page message that carries a path.** The three
+there are say where the pane starts (`open-aligner`), that the page has gone
+(`close-aligner`), and that a menu of the site's needs to be on top
+(`aligner-overlay`). `pickFolder` (the OS picker) is the only thing that takes
+a path from the user; the main process holds the folders and adds the default
+`Aligned` one, and the renderer never sends a path at all. Leaving the page hides the view and a run carries on; only Cancel and
+closing the app stop it.
 
-Being local is not licence to look local. The window is built from the site's
-own pieces and nothing else: the brand block as an app bar, a serif
-page title, the Settings page's grouped rows
-(`client/src/components/desktop-app.tsx`) with the popup's switch, the
-dictionary row's progress bar, and the popup's analyzer-download banner for
-the one-time toolchain install. The one thing it does not take from the site
-is the match percentage's two band inks — see the colour section above, which
-is where that exception is recorded. It wears the site's Monochrome inks over
-`tokens.css` (see the token-block section above) and loads Inter and Literata
+Being local is not licence to look local. It is built from the site's own pieces
+and nothing else: a serif page title, the Settings page's grouped rows
+(`client/src/components/desktop-app.tsx`) with its switch and its Advanced fold,
+and the dictionary row's progress bar. It has no app bar, because the site's sidebar is
+beside it. The one thing it does not take from the site
+is the three status inks — see the colour section above, which
+is where that exception is recorded. It wears whichever scheme the site is showing,
+over `tokens.css`, and loads Inter and Literata
 from the extension's own `fonts/ui.css`, out of the copy electron-builder
 already ships as an extraResource — so no font is duplicated into `desktop/`.
 That last one needs `font-src 'self'` in `aligner.html`'s CSP; without it the
-faces are blocked silently and the window falls back to Georgia and Segoe UI.
+faces are blocked silently and the view falls back to Georgia and Segoe UI.
 
 **The aligner's Python dependencies are `desktop/python/requirements.txt`, and
 that file has nothing to do with `pyproject.toml`.** It is installed into a venv
-under `<userData>\align-tools\` on first use — the server's lists in
+under `<userData>\align-tools\`, in the background after sign-in (`warm-aligner`,
+a bare message; `warm` in `aligner.js`) or when the window opens, whichever is
+first; both share the one install in `python-env.js` — the server's lists in
 `pyproject.toml` / `python-server/requirements.txt` never see it, and it never
 reaches the Railway deploy. Two lines there are load-bearing: **no torch**
 (faster-whisper runs on CTranslate2, and leaving torch out is what makes the
@@ -1763,25 +1779,27 @@ not put a disabled "Working…" (or otherwise greyed) button back: for a 75 MB
 bundle it sits there for a minute looking pressable while saying in words what
 the bar is already saying in pixels.
 
-**The website installs the recommended dictionaries itself, but only into a
-browser that has none at all.** Shortly after load, `layout/header.tsx` runs
-`installRecommendedDictionaries` (`client/src/lib/dictionary-store.ts`) when
-`dictionaryPresence()` answers a definite false: no dictionary for any language,
-here or in the extension. That check is `hasAnyDictionary()` with its third
-answer kept: null means "could not tell" and does nothing. Unlike the
-extension's warm there is no seeded flag, by decision: removing the last
-dictionary means the next page load installs them again. Four rules:
+**The website installs missing recommended dictionaries itself.** Shortly after
+load with a signed-in user, `layout/header.tsx` runs
+`installRecommendedDictionaries` (`client/src/lib/dictionary-store.ts`), unless
+the extension is the store (it does this itself) or `dictionaryPresence()`
+answers null, "could not tell". Five rules:
 
 - It uses the account's own `lastLanguage`, never the header's
   `selectedLanguage`, whose Japanese default would download the wrong language
   for a new user who is still in onboarding.
-- An account that already has dictionaries gets those, not the recommended ones
-  on top; the button in the pop-up below adds the recommended ones too.
+- Two halves, as in the extension's warm: a dictionary on the account but not in
+  this browser is downloaded on every load; the recommended ones are *added to
+  the account* once per (user, language), behind `kazura_dictionary_seeded` in
+  `localStorage`, so a removed one stays removed.
+- The exception to that flag, by decision: a browser left with no dictionary at
+  all gets the recommended ones again on the next load.
 - Every install goes through `installDictionary`, which shares one in-flight
   promise per id, and Settings draws a download it did not start as installing.
 - One tab at a time, by a Web Lock; another tab answers `busy` and stays quiet.
 
-Only when that fails, or the language has nothing recommended, does it raise the
+Only when that fails, or the language has nothing recommended, and the browser
+has no dictionary for any language, does it raise the
 "No dictionaries installed" pop-up, with **Install recommended** (left out when
 there are none) and **Upload your own**, which opens Settings. Two flags keep it
 from nagging, `kazura_dictionary_nudge_shown` (sessionStorage, one per tab) and

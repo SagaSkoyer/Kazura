@@ -42,7 +42,7 @@
  * why it reports what it did to the console rather than failing quietly.
  */
 
-const { ipcRenderer } = require('electron');
+const { ipcRenderer, webFrame } = require('electron');
 
 const FLAG = '--kazura-protocol=';
 
@@ -84,6 +84,7 @@ if (!protocol) {
     ocrRequestType,
     comicTypes = [],
     ocrReaderTypes = [],
+    alignerTypes = [],
   } = protocol;
 
   /* Set the moment the page announces itself. Until then the page is assumed
@@ -270,6 +271,16 @@ if (!protocol) {
       if (typeof data.url === 'string' && data.url.length <= MAX_URL_CHARS) message.url = data.url;
       return message;
     }
+    /* The aligner's pane: where it starts, the language to open on, and
+       whether the page needs to be on top of it. Never a folder — see src/main/aligner.js. */
+    if (alignerTypes.includes(data.type)) {
+      if (Number.isFinite(data.left)) message.left = data.left;
+      if (typeof data.on === 'boolean') message.on = data.on;
+      if (typeof data.language === 'string' && data.language.length <= MAX_LANGUAGE_CHARS) {
+        message.language = data.language;
+      }
+      return message;
+    }
     if (data.mode === 'read' || data.mode === 'lookup') message.mode = data.mode;
     if (data.patch && typeof data.patch === 'object' && !Array.isArray(data.patch)) {
       const patch = {};
@@ -298,7 +309,7 @@ if (!protocol) {
 
 /* ---- The site's colour scheme ----
  *
- * The window's corner controls sit on the site's page, so they wear its
+ * The window's title bar sits against the site's page, so it wears its
  * colours. The page cannot be asked (it exposes nothing), so this reads the
  * class the site's own colour-scheme provider sets on <html> and reports
  * which of the two it is — one fixed word, never anything the page said.
@@ -314,5 +325,56 @@ if (!protocol) {
   window.addEventListener('DOMContentLoaded', () => {
     new MutationObserver(report).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
     report();
+  });
+})();
+
+/* ---- The sidebar's width ----
+ *
+ * The title bar is two colours: the sidebar's over the sidebar, the page's over
+ * the rest, so each column runs to the top of the window. This reports where
+ * they meet, 0 when no sidebar is showing (signed out, or a fullscreen comic
+ * over it). Only a number crosses.
+ *
+ * The mutation observer just notices the element coming and going; the width
+ * comes from a ResizeObserver, which costs the page no extra layout.
+ */
+(() => {
+  let last = -1;
+  let sidebar = null;
+  let width = 0;
+  let covered = false;
+  let queued = false;
+
+  function report() {
+    const next = sidebar && !covered ? Math.round(width * webFrame.getZoomFactor()) : 0;
+    if (next === last) return;
+    last = next;
+    ipcRenderer.send('kazura:sidebar-width', next);
+  }
+  const sizes = new ResizeObserver((entries) => {
+    width = entries[entries.length - 1].borderBoxSize[0].inlineSize;
+    report();
+  });
+  function find() {
+    queued = false;
+    covered = document.querySelector('.comic-immersive') !== null;
+    const found = document.querySelector('.site-sidebar');
+    if (found !== sidebar) {
+      sizes.disconnect();
+      sidebar = found;
+      /* The observer answers with the width straight away. */
+      if (found) return void sizes.observe(found);
+    }
+    report();
+  }
+  window.addEventListener('DOMContentLoaded', () => {
+    new MutationObserver(() => {
+      if (queued) return;
+      queued = true;
+      requestAnimationFrame(find);
+    }).observe(document.body, {
+      childList: true, subtree: true, attributes: true, attributeFilter: ['class'],
+    });
+    find();
   });
 })();

@@ -278,6 +278,39 @@ function dragScript(from, to) {
   `;
 }
 
+/* A Bulk Align Subtitles toolchain made of stubs, so the player's align button can be
+ * pressed without ~400 MB of wheels. align_subs.py itself is the real one. Each
+ * engine gives the first cue a start of its own, which is how the check tells
+ * whose answer it is looking at. Methods 2 and 3 wait for a file to appear, so
+ * the time while they are still running can be looked at; answers the function
+ * that lets them go, or holds them again. */
+function fakeAlignToolchain() {
+  const tools = path.join(userData, 'align-tools');
+  const bin = path.join(tools, 'venv', 'bin');
+  const alass = path.join(tools, 'alass', 'alass-windows64', 'bin');
+  const onPath = path.join(userData, 'stub-bin');
+  for (const dir of [bin, alass, onPath]) fs.mkdirSync(dir, { recursive: true });
+  const script = (file, body) => fs.writeFileSync(file, `#!/bin/sh\n${body}\n`, { mode: 0o755 });
+
+  const gate = path.join(userData, 'engines-may-finish');
+  const wait = `while [ ! -f '${gate}' ]; do sleep 0.05; done; `;
+
+  const { execFileSync } = require('node:child_process');
+  const python = execFileSync('python3', ['-c', 'import sys; print(sys.executable)']).toString().trim();
+  fs.symlinkSync(python, path.join(bin, 'python'));
+  script(path.join(bin, 'ffsubsync'), 'sed "s/00:00:01,100/00:00:01,200/" "$3" > "$5"');
+  script(path.join(alass, 'alass-cli.exe'), `${wait}sed "s/00:00:01,100/00:00:01,300/" "$2" > "$3"`);
+  script(path.join(bin, 'autosubsync'), `${wait}sed "s/00:00:01,100/00:00:01,400/" "$2" > "$3"`);
+  script(path.join(onPath, 'ffmpeg'), 'for last; do :; done; [ "$last" = -version ] || echo wav > "$last"');
+  script(path.join(onPath, 'ffprobe'), `echo '{"streams":[{"codec_type":"audio","index":1}]}'`);
+  process.env.PATH = `${onPath}${path.delimiter}${process.env.PATH}`;
+  fs.copyFileSync(
+    path.join(__dirname, '..', 'python', 'requirements.txt'),
+    path.join(tools, '.requirements.snapshot'),
+  );
+  return (go) => (go ? fs.writeFileSync(gate, '') : fs.rmSync(gate, { force: true }));
+}
+
 app.whenReady().then(async () => {
   settings.load();
   /* The real handlers, not a stand-in — the ready handshake that the bridge
@@ -450,6 +483,85 @@ app.whenReady().then(async () => {
     }
   });
 
+  /* The bar is a view of its own ABOVE the page, not a strip laid over it: the
+     page used to run underneath, where it could be seen but not clicked. */
+  await check('the page starts where the title bar ends, and never moves for a notice', async () => {
+    const host = floatingWindow.get();
+    const [site, controls] = host.contentView.children;
+    const bar = () =>
+      controls.webContents.executeJavaScript("document.getElementById('bar').getBoundingClientRect().height");
+    const { height } = host.getContentBounds();
+    const barHeight = await bar();
+    const below = () => assert.deepEqual(
+      [site.getBounds().y, site.getBounds().height],
+      [barHeight, height - barHeight],
+    );
+    assert.ok(barHeight > 0);
+    below();
+
+    await waitFor(() => controls.getBounds().height === barHeight, { label: 'the last notice to fade', timeout: 12000 });
+    floatingWindow.sendStatus({ kind: 'busy', text: 'A failure with a good deal to say. '.repeat(8) });
+    await waitFor(() => controls.getBounds().height > barHeight, { label: 'a long notice to hang below the bar' });
+    below();
+    floatingWindow.sendStatus({ kind: 'ok', text: '' });
+    await waitFor(() => controls.getBounds().height === barHeight, { label: 'the bar to shrink back' });
+
+    /* The OCR Reader's two panes share what is left, and so does its overlay. */
+    const browse = floatingWindow.openBrowse('about:blank');
+    try {
+      floatingWindow.setSplit(0.5);
+      assert.equal(browse.getBounds().y, barHeight);
+      assert.equal(site.getBounds().y, barHeight + browse.getBounds().height);
+      assert.equal(browse.getBounds().height + site.getBounds().height, height - barHeight);
+      floatingWindow.setOverlay(true);
+      below();
+    } finally {
+      floatingWindow.closeBrowse();
+    }
+    below();
+  });
+
+  await check('the bar takes the sidebar colour exactly over the sidebar', async () => {
+    const [site, controls] = floatingWindow.get().contentView.children;
+    const split = () => controls.webContents.executeJavaScript(
+      "getComputedStyle(document.getElementById('bar'), '::before').width");
+    const becomes = (want, label) => waitFor(async () => (await split()) === want, { label });
+    const run = (code) => site.webContents.executeJavaScript(`${code}; true`);
+
+    await becomes('0px', 'no sidebar');
+    await run(`document.body.insertAdjacentHTML('beforeend',
+      '<aside class="site-sidebar" style="width:64px;height:9px;padding:4px;box-sizing:border-box"></aside>')`);
+    await becomes('64px', 'the rail');
+    await run("document.querySelector('.site-sidebar').style.width = '240px'");
+    await becomes('240px', 'the full sidebar');
+    floatingWindow.openBrowse('about:blank');
+    await becomes('0px', 'the OCR Reader');
+    floatingWindow.closeBrowse();
+    await becomes('240px', 'the sidebar again');
+    await run("document.querySelector('.site-sidebar').remove()");
+    await becomes('0px', 'the sidebar gone');
+  });
+
+  await check('a drag moves the window without resizing it', async () => {
+    const host = floatingWindow.get();
+    const { screen } = require('electron');
+    const real = screen.getCursorScreenPoint;
+    let cursor = { x: 500, y: 100 };
+    screen.getCursorScreenPoint = () => cursor;
+    const before = host.getBounds();
+    try {
+      floatingWindow.startDrag();
+      cursor = { x: 440, y: 130 };
+      await waitFor(() => host.getBounds().x === before.x - 60, { label: 'the window to follow the cursor' });
+    } finally {
+      floatingWindow.endDrag();
+      screen.getCursorScreenPoint = real;
+    }
+    const after = { ...before, x: before.x - 60, y: before.y + 30 };
+    assert.deepEqual(host.getBounds(), after);
+    assert.deepEqual(settings.get().windowBounds, after);
+  });
+
   await check('the companion identifies itself in the user agent', async () => {
     const view = floatingWindow.get().contentView.children[0];
     const ua = await view.webContents.executeJavaScript('navigator.userAgent');
@@ -583,6 +695,132 @@ app.whenReady().then(async () => {
     player.win.close();
     await waitFor(() => extensionHost.contexts.size === 0, { label: 'the extension windows to close' });
   });
+
+  /* The stubs are shell scripts; the shipped toolchain is Windows' own. */
+  if (process.platform !== 'win32') {
+    await check('the player aligns its primary track and switches to method 1', async () => {
+      const release = fakeAlignToolchain();
+      const video = path.join(userData, 'film.mp4');
+      const subs = path.join(userData, 'film.ja.srt');
+      fs.writeFileSync(video, 'not really a video');
+      /* Long enough to cross a pipe's chunk size mid-character. */
+      const cues = Array.from({ length: 1500 }, (_, i) => {
+        const at = `00:${String(Math.floor(i / 60)).padStart(2, '0')}:${String(i % 60).padStart(2, '0')}`;
+        return `${i + 1}\n${at},100 --> ${at},900\nあ日本語の字幕${i}\n`;
+      }).slice(1);
+      fs.writeFileSync(subs, cues.join('\n'));
+      const before = fs.readdirSync(os.tmpdir()).filter((name) => name.startsWith('kazura-align-'));
+
+      const player = extensionHost.openPlayer();
+      await player.ready;
+      const run = (code) => player.wc.executeJavaScript(code);
+      const button = () => run(`(() => {
+        const btn = document.querySelector('.player__align');
+        return btn && { phase: btn.dataset.phase, title: btn.title, disabled: btn.disabled,
+                        next: btn.nextElementSibling.className };
+      })()`);
+
+      /* Through the real file input: only a File from there has a path. */
+      const cdp = player.wc.debugger;
+      cdp.attach();
+      await waitFor(() => run(`!!document.querySelector('input[type=file][multiple]')`), { label: 'the splash' });
+      const { root } = await cdp.sendCommand('DOM.getDocument');
+      const { nodeId } = await cdp.sendCommand('DOM.querySelector', {
+        nodeId: root.nodeId, selector: 'input[type=file][multiple]',
+      });
+      await cdp.sendCommand('DOM.setFileInputFiles', { nodeId, files: [video, subs] });
+      cdp.detach();
+      await waitFor(async () => Boolean(await button()), { label: 'the player bar' });
+
+      assert.equal((await button()).disabled, true, 'pressable with no primary track');
+      /* The pickers are greyed out until the file's own tracks are known. */
+      await waitFor(() => run('!subtitleTracksSettling()'), { timeout: 20000, label: 'the file probe' });
+      await run(`setPrimaryTrack('file:film.ja.srt')`);
+      assert.deepEqual(await button(), {
+        phase: 'idle',
+        title: "Align selected primary subtitle track with video's audio track",
+        disabled: false,
+        next: 'player__gear player__parse',
+      });
+
+      await run(`document.querySelector('.player__align').click()`);
+      assert.deepEqual([(await button()).phase, (await button()).disabled], ['busy', true]);
+      await waitFor(async () => (await button()).phase !== 'busy', { timeout: 20000, label: 'the alignment' });
+
+      /* Method 1 is in use while the other two are held back. */
+      const menu = (label) => run(`[...document.querySelector('.player__dd-btn[title="${label}"]')
+        .nextElementSibling.querySelectorAll('.player__dd-item')]
+        .filter((row) => row.textContent.startsWith('Aligned'))
+        .map((row) => [row.textContent, row.disabled, !!row.querySelector('.player__dd-spinner svg')])`);
+      const waiting = [
+        ['Aligned (method 2) - generating...', true, true],
+        ['Aligned (method 3) - generating...', true, true],
+      ];
+      assert.equal((await button()).phase, 'done');
+      assert.equal(await run('primaryTrack().label'), 'Aligned (method 1)');
+      assert.deepEqual(await menu('Primary'), [['Aligned (method 1)', false, false], ...waiting]);
+      assert.deepEqual(await menu('Secondary'), waiting);
+
+      /* With the menu open, and the reader gone back to the original track. */
+      await run(`setPrimaryTrack('file:film.ja.srt');
+        document.querySelector('.player__dd-btn[title="Primary"]').click()`);
+      release(true);
+      await waitFor(() => run('alignRun === null'), { timeout: 20000, label: 'methods 2 and 3' });
+      assert.deepEqual(await menu('Primary'),
+        [1, 2, 3].map((n) => [`Aligned (method ${n})`, false, false]));
+      assert.equal(await run(`!!document.querySelector('.player__dd-menu:not(.hidden)')`), true,
+        'the open menu closed when a track arrived');
+      assert.equal(await run('state.primaryId'), 'file:film.ja.srt', 'a later method took the slot');
+      await run(`setPrimaryTrack('aligned:FFSUBSYNC')`);
+
+      assert.equal(await run('state.subtitleError'), '');
+      const done = await button();
+      assert.deepEqual([done.phase, done.title, done.disabled],
+        ['done', 'Aligned subtitle tracks generated', false]);
+      assert.deepEqual(
+        await run(`state.subTracks.filter((t) => t.kind === 'aligned').map((t) => [t.label, t.cues[0].start])`),
+        [['Aligned (method 1)', 1.2], ['Aligned (method 2)', 1.3], ['Aligned (method 3)', 1.4]],
+      );
+      assert.equal(await run('primaryTrack().label'), 'Aligned (method 1)');
+      assert.equal(
+        await run(`trackById('aligned:FFSUBSYNC').cues.every((c, i) => c.text === 'あ日本語の字幕' + (i + 1))`),
+        true, 'the text did not survive the pipe',
+      );
+
+      /* Again: declined does nothing; accepted starts from the original track,
+         not from the aligned one that is now selected. */
+      await run(`window.confirm = (text) => { window.__asked = text; return false; };
+        document.querySelector('.player__align').click()`);
+      assert.equal(await run('window.__asked'), 'Re-generate aligned subtitle tracks?');
+      assert.equal((await button()).phase, 'done');
+      await run(`window.confirm = () => true; document.querySelector('.player__align').click()`);
+      assert.equal((await button()).phase, 'busy');
+      await waitFor(() => run('alignRun === null'), { timeout: 20000, label: 'the second alignment' });
+      assert.deepEqual(
+        await run(`state.subTracks.filter((t) => t.kind === 'aligned').map((t) => [t.cues[0].start, t.sourceTrackId])`),
+        [1.2, 1.3, 1.4].map((start) => [start, 'file:film.ja.srt']),
+      );
+
+      /* Pressing again before the run is over replaces it. */
+      release(false);
+      await run(`document.querySelector('.player__align').click()`);
+      await waitFor(async () => (await button()).phase === 'done', { timeout: 20000, label: 'method 1' });
+      await run(`document.querySelector('.player__align').click()`);
+      assert.equal(await run('state.subTracks.some((t) => t.generating)'), false);
+      await waitFor(async () => (await button()).phase === 'done', { timeout: 20000, label: 'method 1 again' });
+      assert.deepEqual(await menu('Secondary'), waiting);
+
+      /* Leaving the video abandons a run, and nothing is left on disk. */
+      await run('backToSplash()');
+      assert.equal(await run('state.aligning'), false);
+      assert.equal(fs.readFileSync(video, 'utf8'), 'not really a video');
+      await waitFor(
+        () => fs.readdirSync(os.tmpdir()).filter((name) => name.startsWith('kazura-align-')).length === before.length,
+        { label: 'the work folders to be deleted' },
+      );
+      player.win.close();
+    });
+  }
 
   server.close();
 

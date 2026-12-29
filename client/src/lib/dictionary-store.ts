@@ -214,8 +214,8 @@ export function getRememberedInstalledIds(): number[] {
 
 /* ---------- "No dictionaries installed" pop-up ----------
  *
- * `layout/header.tsx` installs the recommended dictionaries by itself in a
- * browser that has none, and raises this pop-up only when that did not work.
+ * `layout/header.tsx` installs missing recommended dictionaries by itself, and
+ * raises this pop-up only when that leaves the browser with none at all.
  * These two flags stop it becoming a nag; neither one stops the install.
  *
  * Two of them, because a toast cannot tell "closed it deliberately" from "timed
@@ -656,9 +656,31 @@ export function installDictionary(payload: InstallPayload): Promise<InstallResul
 /* ---------- Recommended dictionaries ----------
  *
  * The website's counterpart of `warmRecommendedDictionaries` in the extension's
- * background.js, run by the header only for a browser with no dictionaries at
- * all, and by the pop-up's "Install recommended".
+ * background.js, run by the header on load and by the pop-up's "Install
+ * recommended". The same two halves: a dictionary on the account but not in this
+ * browser is downloaded every time, while adding the recommended ones to the
+ * account happens once per (user, language) in a browser. Removing one deletes
+ * its row, so without that flag every load would undo the removal.
  */
+const SEEDED_KEY = 'kazura_dictionary_seeded';
+
+function readSeeded(): string[] {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(SEEDED_KEY) ?? '[]');
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function markSeeded(key: string): void {
+  try {
+    const seeded = readSeeded();
+    if (!seeded.includes(key)) localStorage.setItem(SEEDED_KEY, JSON.stringify([...seeded, key]));
+  } catch {
+    /* private mode / quota: the next load checks again */
+  }
+}
 
 /** `none`: this language has nothing to install. `busy`: another tab is on it. */
 export type RecommendedOutcome = 'installed' | 'none' | 'failed' | 'busy';
@@ -682,13 +704,16 @@ async function runRecommendedInstall(
     const mine: any[] = (await mineRes.json()).dictionaries ?? [];
     rememberDictionaryNames([...catalog, ...mine]);
 
-    // The account's own list is what this user chose, on some other device, so
-    // it is what a new browser gets. The recommended ones are added to it only
-    // when it is empty, or when they were asked for by name.
-    const queue = mine.filter((d) => d.bundleUrl);
+    const installedHere = await listInstalledDictionaries();
+    rememberInstalledIds(installedHere);
+
+    const queue = mine.filter((d) => d.bundleUrl && !installedHere.includes(d.dictionaryId));
     const order: number[] = mine.map((d) => d.dictionaryId);
     let attachFailed = false;
-    if (pressed || queue.length === 0) {
+    const seedKey = `${userId}:${language}`;
+    // A browser left with nothing at all is filled again, seeded or not.
+    const nothingToUse = installedHere.length === 0 && queue.length === 0;
+    if (pressed || nothingToUse || !readSeeded().includes(seedKey)) {
       const wanted = catalog.filter(
         (d) => d.recommendedRank != null && d.bundleUrl && !order.includes(d.dictionaryId),
       );
@@ -703,8 +728,11 @@ async function runRecommendedInstall(
           continue;
         }
         order.push(dict.dictionaryId);
-        queue.push(dict);
+        if (!installedHere.includes(dict.dictionaryId)) queue.push(dict);
       }
+      // Not marked for a language with nothing recommended yet, so it still
+      // gets its first one.
+      if (!attachFailed && catalog.some((d) => d.recommendedRank != null)) markSeeded(seedKey);
     }
     // Remembering an order also makes its language the studied one, which would
     // be wrong if the reader has switched since. Let the switch back re-sync.

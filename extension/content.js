@@ -138,7 +138,6 @@ function languageByName(name) { return LANG_DATA.find((l) => l.name === name) ||
 
 const COG_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>`;
 const INFO_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 10v6"/><path d="M12 7h.01"/></svg>`;
-const SPARKLE_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.582a.5.5 0 0 1 0 .962L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/><path d="M20 3v4"/><path d="M22 5h-4"/><path d="M4 17v2"/><path d="M5 18H3"/></svg>`;
 const REPLAY_SVG  = `<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>`;
 const DOUBLE_CHEVRON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 13 5 5 5-5"/><path d="m7 6 5 5 5-5"/></svg>`;
 // lucide's `bot` — the same glyph the website reader's re-parse control uses
@@ -1844,7 +1843,7 @@ class KazuraOverlay {
     });
     return KazuraVideoSettings.build({
       onClose: () => { this.cogOpen = false; this.render(); },
-      // Both of the cog's Translated subtitle controls write the shared
+      // Both of the cog's Translation line controls write the shared
       // `kazura_player_opts` keys the local player reads.
       translation: {
         default: translationOption("translationMode"),
@@ -2300,7 +2299,7 @@ class KazuraOverlay {
         menu.classList.add("hidden");
         this.generateCaptions();
       },
-    }, [el("span", { class: "s-sparkle-icon", html: SPARKLE_SVG }), ` Generate ${this.selectedLanguage || "Captions"}`]);
+    }, `Generate ${this.selectedLanguage || "Captions"}`);
     generateItem.disabled = !this.canGenerateCaptions;
     menu.appendChild(generateItem);
     control.append(btn, menu);
@@ -2337,9 +2336,9 @@ class KazuraOverlay {
     // because there the static choices are the common case and here, once a
     // translation exists, re-picking it is.
     let translateLabel;
-    if (this.translatingSubtitles) translateLabel = " Translating...";
-    else if (this.secondaryTranslationCached) translateLabel = ` ${targetLanguage} - Translated`;
-    else translateLabel = ` Translate to ${targetLanguage}`;
+    if (this.translatingSubtitles) translateLabel = "Translating...";
+    else if (this.secondaryTranslationCached) translateLabel = `${targetLanguage} - Translated`;
+    else translateLabel = `Translate to ${targetLanguage}`;
     const translateItem = el("button", {
       class: "s-dd-item s-dd-item--action" + (this.secondaryMode === "llm" ? " -active" : "") + (hasPrimary ? "" : " s-dd-item--disabled"),
       type: "button",
@@ -2354,7 +2353,7 @@ class KazuraOverlay {
         menu.classList.add("hidden");
         this.translateCurrentSubtitles();
       },
-    }, [el("span", { class: "s-sparkle-icon", html: SPARKLE_SVG }), translateLabel]);
+    }, translateLabel);
     if (!hasPrimary) translateItem.disabled = true;
     menu.appendChild(translateItem);
     if (this.secondaryTranslationCached) {

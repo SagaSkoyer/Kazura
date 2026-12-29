@@ -4,17 +4,13 @@
  * rather than a strip of utility, so they take the site's palette instead of
  * the retired warm Dark block in tokens.css.
  *
- *   controls.html  lies ON the site's own page, so it takes whichever scheme
+ *   controls.html  sits against the site's own page, so it takes whichever scheme
  *                  that page is showing. The site preload reports it
  *                  (`kazura:scheme`) and controls.js sets `data-scheme` on
  *                  its <html>.
- *   aligner.html   is a page of app chrome of our own — app bar, serif
- *                  heading, grouped settings rows — exactly like the local
- *                  player's splash, which overrides the same shared block with
- *                  the same inks (`:root:has(.splashpage)` in
- *                  extension/player.css). It has no site page to ask, so it
- *                  takes Monochrome, the scheme the site paints with, and does
- *                  not set `data-scheme`.
+ *   aligner.html   is a page of app chrome drawn in the site's main pane,
+ *                  beside its sidebar, so it takes the same reported scheme;
+ *                  aligner.js sets `data-scheme`.
  *
  * Only those schemes' inks appear below — `.color-scheme-mono` and
  * `.color-scheme-contrast` in client/src/index.css — mapped onto the token
@@ -42,9 +38,9 @@
   --danger: var(--ui-text-primary);        /* --destructive                    */
   /* Neither scheme has an amber, so the warning pair flattens to the same
      grey the player's splash gives `--amber`. A surface that used hue to mark
-     a status has to mark it by weight or inversion instead — the aligner's row
-     states are drawn that way. Its match percentage is NOT: that is the
-     product's second colour exception and declares its own two inks locally,
+     a status has to mark it by weight or inversion instead — the aligner's
+     running states are drawn that way. Its status icons are NOT: they are the
+     product's second colour exception and declare their own three inks locally,
      deliberately outside this file so no scheme can see them. Reasoning in
      aligner.css and in the colour section of CLAUDE.md. */
   --warning: var(--ui-text-secondary);
@@ -60,9 +56,8 @@
   --rim: transparent;
 }
 
-/* eReader - Contrast: white, black and #7D7D7D as the one grey. Reached only
-   by the corner controls, which are told which scheme the page under them is
-   showing; the aligner never sets `data-scheme`. */
+/* eReader - Contrast: white, black and #7D7D7D as the one grey. Both views
+   are told which scheme the site is showing. */
 :root[data-scheme='contrast'] {
   color-scheme: light;
   --bg: var(--ui-bg-primary);

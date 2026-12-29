@@ -1,28 +1,23 @@
 'use strict';
 
-/* Align Subtitles — the window, and the Python run behind it.
+/* Bulk Align Subtitles — the view, and the Python run behind it.
  *
- * The sidebar's second Video row. A folder of videos and a folder of subtitles
- * go in; each video comes out with its own subtitle identified, retimed by up
- * to three engines and muxed back in. The work itself is
- * `desktop/python/align_subs.py`; this file is the window around it and the
- * only thing that talks to it.
+ * A folder of videos and a folder of subtitles go in; each video comes out
+ * with its own subtitle identified, retimed by up to three engines and muxed
+ * back in. The work itself is `desktop/python/align_subs.py`; this file is the
+ * view around it and the only thing that talks to it.
  *
- * WHY THIS IS A WINDOW OF OURS AND NOT A PAGE ON THE SITE.
+ * WHY THIS IS A VIEW OF OURS AND NOT A PAGE ON THE SITE.
  *
- * Every other thing the companion adds to the UI, the site draws — the sidebar
- * rows, the Settings group — and `CLAUDE.md` is firm that the renderer holds
- * the window's own controls and the region picker and nothing else. This is
- * the case that genuinely does not fit: the aligner is three folder paths, a
- * long-running local process and a few gigabytes of file I/O, and the site is
- * REMOTE CONTENT. Drawing it there would mean widening the page bridge — which
- * today carries a capture mode and a settings patch, both re-checked against a
- * fixed list — into one that accepts arbitrary filesystem paths and starts
- * processes with them. That is not a reading surface being reimplemented; it
- * is a file tool that has no business behind a remote origin. So the sidebar
- * row is a message whose whole payload is its own type, exactly like Watch
- * Video, and the window it opens is local, with a preload that exposes a
- * named API and no `ipcRenderer`.
+ * It looks like one: the sidebar row is a route (`/align-subtitles`), and this
+ * is drawn in that route's main pane, in the same window. But every other
+ * thing the companion adds to the UI the site draws itself, and this is the
+ * case that does not fit. The aligner is three folder paths, a long-running
+ * local process and a few gigabytes of file I/O, and the site is REMOTE
+ * CONTENT. Drawing it there would mean widening the page bridge into one that
+ * accepts arbitrary filesystem paths and starts processes with them. So the
+ * page only says where its empty pane starts, and what fills the pane is local,
+ * with a preload that exposes a named API and no `ipcRenderer`.
  *
  * The run is a child process rather than work in this process on purpose: a
  * batch is tens of minutes of ffmpeg and speech recognition, and the main
@@ -32,75 +27,139 @@
  */
 
 const { spawn } = require('child_process');
+const fs = require('fs');
+const os = require('os');
 const path = require('path');
-const { BrowserWindow, dialog, ipcMain, shell } = require('electron');
+const { WebContentsView, dialog, ipcMain, shell } = require('electron');
 
+const floatingWindow = require('./floating-window');
 const pythonEnv = require('./python-env');
 const settings = require('./settings');
+const { languageCode } = require('../shared/align-view');
 
 const PRELOAD = path.join(__dirname, 'preload', 'aligner.js');
 const PAGE = path.join(__dirname, '..', 'renderer', 'aligner.html');
-const ICON = path.join(__dirname, '..', 'assets', 'app.ico');
-/* `--bg` in site-schemes.css — the site's Monochrome ground, which is what
- * aligner.html paints with (it is a page of app chrome, not a strip of
- * utility; see that file's header). Set so the window does not flash white
- * before it paints, and not the warm `#201C18` of tokens.css, which would
- * flash brown instead. */
-const BACKGROUND = '#101010'; // --ui-bg-primary, extension/ui-tokens.css
+/* `--ui-bg-primary` in each of the site's schemes, so the pane does not flash
+ * white before it paints. */
+const BACKGROUND = { mono: '#101010', contrast: '#FFFFFF' };
 
-let win = null;
+let view = null;
 let child = null;
+/* The code of the language the site says is being studied; what the view's
+ * language picker opens on. */
+let studied = null;
 
 /* ------------------------------------------------------------------ *
- * The window
+ * The view
  * ------------------------------------------------------------------ */
 
 function send(channel, payload) {
-  if (win && !win.isDestroyed()) win.webContents.send(channel, payload);
+  if (view && !view.webContents.isDestroyed()) view.webContents.send(channel, payload);
 }
 
-/** The sidebar's "Align Subtitles" and the tray item: one window of it. */
-function open() {
-  if (win && !win.isDestroyed()) {
-    if (win.isMinimized()) win.restore();
-    win.focus();
-    return win;
+/**
+ * Show the aligner in the site's main pane, which starts at `left` (a fraction
+ * of the site's viewport). Sent again when that moves, so this must be cheap
+ * and must not reload anything. `language` is the studied language's name.
+ *
+ * There is one view, kept for the life of the window: leaving the page hides it
+ * (`floatingWindow.hidePane`) and a run carries on, so coming back finds the
+ * folders, the progress and the results as they were.
+ */
+function open(left, language) {
+  const host = floatingWindow.get();
+  if (!host || host.isDestroyed()) return null;
+  const code = languageCode(language);
+  if (code && code !== studied) {
+    studied = code;
+    send('aligner:language', code);
   }
+  if (!view) {
+    const { scheme } = floatingWindow.state();
+    view = new WebContentsView({
+      webPreferences: {
+        preload: PRELOAD,
+        contextIsolation: true,
+        nodeIntegration: false,
+        sandbox: true,
+      },
+    });
+    view.setBackgroundColor(BACKGROUND[scheme]);
+    view.webContents.setWindowOpenHandler(({ url }) => {
+      if (/^https?:/.test(url)) shell.openExternal(url);
+      return { action: 'deny' };
+    });
+    /* It is one page. A file dropped on it would otherwise replace it, and
+       there is no way back short of restarting the app. */
+    view.webContents.on('will-navigate', (event) => event.preventDefault());
+    /* A muxing ffmpeg with nowhere to report is a few hundred megabytes written
+       into a folder the user has stopped watching, so the app closing is what
+       ends a run. */
+    host.once('closed', () => {
+      cancel();
+      view = null;
+    });
+    view.webContents.loadFile(PAGE, { query: { scheme } });
+  }
+  floatingWindow.showPane(view, left);
+  return view;
+}
 
-  win = new BrowserWindow({
-    width: 920,
-    height: 760,
-    minWidth: 680,
-    minHeight: 560,
-    useContentSize: true,
-    autoHideMenuBar: true,
-    backgroundColor: BACKGROUND,
-    icon: ICON,
-    title: 'Align Subtitles',
-    show: false,
-    webPreferences: {
-      preload: PRELOAD,
-      contextIsolation: true,
-      nodeIntegration: false,
-      sandbox: true,
-    },
-  });
+/* ------------------------------------------------------------------ *
+ * The folders and options
+ *
+ * Held here and in settings.json, never by the renderer: it asks for a folder to
+ * be picked and is told what the folders now are, and a job it starts carries no
+ * path at all.
+ * ------------------------------------------------------------------ */
 
-  win.once('ready-to-show', () => win.show());
-  /* A run outlives its window only if we let it, and a muxing ffmpeg with
-     nowhere to report is a few hundred megabytes written into a folder the
-     user has stopped watching. */
-  win.on('closed', () => {
-    cancel();
-    win = null;
-  });
-  win.webContents.setWindowOpenHandler(({ url }) => {
-    if (/^https?:/.test(url)) shell.openExternal(url);
-    return { action: 'deny' };
-  });
+const FOLDERS = {
+  videoDir: 'Choose the folder with your videos',
+  subsDir: 'Choose the folder with your subtitles',
+  outputDir: 'Choose where the finished videos should go',
+};
+const OPTIONS = ['method', 'otherMethods', 'saveSubtitles', 'condensedAudio', 'condensedPadding'];
 
-  win.loadFile(PAGE);
-  return win;
+/* Where the last run wrote, for "Open folder". */
+let lastOutput = null;
+
+function remember(patch) {
+  settings.update({ aligner: { ...settings.get().aligner, ...patch } });
+}
+
+/** The folders as a run would use them. `null` subtitles are with the videos. */
+function folders() {
+  const { videoDir, subsDir, outputDir } = settings.get().aligner;
+  return {
+    videoDir,
+    subsDir,
+    outputDir: outputDir || (videoDir && path.join(videoDir, 'Aligned')),
+  };
+}
+
+/* A remembered folder can be gone by the next launch: a drive unplugged, a season
+ * deleted. Without the videos the other two mean nothing. */
+function forgetMissing() {
+  const { videoDir, subsDir, outputDir } = settings.get().aligner;
+  if (videoDir && !fs.existsSync(videoDir)) {
+    remember({ videoDir: null, subsDir: null, outputDir: null });
+    return;
+  }
+  if (subsDir && !fs.existsSync(subsDir)) remember({ subsDir: null });
+  if (outputDir && !fs.existsSync(outputDir)) remember({ outputDir: null });
+}
+
+function choose(which, folder) {
+  const { videoDir } = settings.get().aligner;
+  if (which === 'videoDir') {
+    /* Another season's subtitles and output belong to that season. */
+    const moved = videoDir && videoDir !== folder;
+    remember({ videoDir: folder, ...(moved ? { subsDir: null, outputDir: null } : {}) });
+  } else if (which === 'subsDir') {
+    remember({ subsDir: folder === videoDir ? null : folder });
+  } else {
+    remember({ outputDir: folder });
+  }
 }
 
 /* ------------------------------------------------------------------ *
@@ -130,14 +189,17 @@ function cancel() {
 }
 
 /**
- * Run align_subs.py in one of its two modes and deliver its events.
+ * Run align_subs.py in one of its modes and deliver its events.
  *
  * The script's stdout is newline-delimited JSON and nothing else (see its
  * header), so this is a line splitter and a `JSON.parse`. A line that does not
  * parse is logged rather than thrown: the one thing that must not happen is a
  * batch dying twenty minutes in because a library wrote a banner.
+ *
+ * `onSpawn` hands over the process, for a caller that keeps its own way to
+ * stop it.
  */
-function runPython(mode, job, { onEvent }) {
+function runPython(mode, job, { onEvent, onSpawn }) {
   return new Promise((resolve) => {
     const { python, script } = job._env;
     const proc = spawn(python, ['-u', script, mode], {
@@ -153,15 +215,21 @@ function runPython(mode, job, { onEvent }) {
       },
     });
     if (mode === 'run') child = proc;
+    if (onSpawn) onSpawn(proc);
 
     const payload = { ...job };
     delete payload._env;
     proc.stdin.write(JSON.stringify(payload));
     proc.stdin.end();
 
+    /* Decoded by the stream, not per chunk: `single` answers with whole
+       subtitle files, and a chunk ends in the middle of a character. */
+    proc.stdout.setEncoding('utf8');
+    proc.stderr.setEncoding('utf8');
+
     let tail = '';
     proc.stdout.on('data', (chunk) => {
-      tail += chunk.toString('utf8');
+      tail += chunk;
       const lines = tail.split('\n');
       tail = lines.pop() || '';
       for (const line of lines) {
@@ -176,7 +244,7 @@ function runPython(mode, job, { onEvent }) {
     /* stderr is the script's own diagnostics plus whatever ffmpeg and the
        engines say. It is not the protocol, so it goes to the log pane. */
     proc.stderr.on('data', (chunk) => {
-      for (const line of chunk.toString('utf8').split(/\r?\n/)) {
+      for (const line of chunk.split(/\r?\n/)) {
         if (line.trim()) onEvent({ event: 'log', level: 'debug', message: line.trim() });
       }
     });
@@ -201,27 +269,140 @@ async function prepare(report) {
 }
 
 /* ------------------------------------------------------------------ *
+ * One subtitle, one video — the video player's align button
+ * ------------------------------------------------------------------ */
+
+/* At most one run per player window, keyed by its webContents id. Separate from
+ * `child`: a batch in the main window and a track in the player are two jobs,
+ * and cancelling either must leave the other alone. */
+const singles = new Map();
+
+function cancelSingle(owner) {
+  const run = singles.get(owner);
+  if (!run) return false;
+  singles.delete(owner);
+  run.cancelled = true;
+  killTree(run.proc);
+  return true;
+}
+
+/**
+ * Retime `srt` against the video at `video` with every method. The video is only
+ * read: the work happens in a temp folder that is deleted at the end.
+ *
+ * `onProgress` gets the script's `methods`, `stage` and `track` events as they
+ * happen. The answer repeats the tracks, because an event and the reply to a
+ * call are not promised to reach the page in the order they were sent.
+ *
+ * @param {number} owner webContents id of the player asking
+ * @returns {Promise<{cancelled: true} | {tracks: object[]}>}
+ */
+async function alignSingle(owner, { video, srt, audioTrack, subLang }, onProgress) {
+  cancelSingle(owner);
+  const run = { cancelled: false, proc: null };
+  singles.set(owner, run);
+  let workDir = null;
+  try {
+    const env = await prepare(({ message }) => {
+      if (run.cancelled) return;
+      onProgress({ event: 'stage', message: `Installing the aligner (one time): ${message}` });
+    });
+    if (run.cancelled) return { cancelled: true };
+
+    workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kazura-align-'));
+    const tracks = [];
+    let fatal = null;
+    const { code } = await runPython(
+      'single',
+      { video, srt, audioTrack, subLang, workDir, tools: env.tools, _env: env },
+      {
+        onSpawn: (proc) => { run.proc = proc; },
+        onEvent: (event) => {
+          if (run.cancelled) return;
+          if (event.event === 'track') tracks.push(event);
+          if (['methods', 'stage', 'track'].includes(event.event)) onProgress(event);
+          else if (event.event === 'fatal') fatal = event.message;
+          else if (event.level === 'warn') console.warn('[aligner] %s', event.message);
+        },
+      },
+    );
+    if (run.cancelled) return { cancelled: true };
+    if (code !== 0) throw new Error(fatal || 'The alignment did not finish.');
+    return { tracks };
+  } finally {
+    if (singles.get(owner) === run) singles.delete(owner);
+    /* Async, and a failure is swallowed: a killed tree can hold the audio file
+       open for a moment on Windows. */
+    if (workDir) {
+      fs.promises
+        .rm(workDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 })
+        .catch(() => {});
+    }
+  }
+}
+
+/* Long enough for the page's own first downloads (the analyzer, the
+ * dictionaries) to get going ahead of ~400 MB of wheels. */
+const WARM_DELAY_MS = 20000;
+let warmed = false;
+
+/**
+ * Start the one-time install in the background. The page asks on every load
+ * with a signed-in user; it runs once per launch.
+ *
+ * A failure is only logged. Most users have not asked for the aligner yet, and
+ * opening it tries again and says what went wrong. Windows only, because alass
+ * is a Windows build and the install cannot finish anywhere else.
+ */
+function warm() {
+  if (warmed || process.platform !== 'win32') return;
+  warmed = true;
+  setTimeout(() => {
+    if (!pythonEnv.installNeeded()) return;
+    pythonEnv.ensure().catch((error) => {
+      console.warn('[aligner] background install did not finish: %s', error.message);
+    });
+  }, WARM_DELAY_MS);
+}
+
+/* ------------------------------------------------------------------ *
  * IPC — the renderer's whole vocabulary
  * ------------------------------------------------------------------ */
 
 function register() {
-  /* A folder, chosen by the user in the OS picker. The renderer never sends a
-     path it made up: every path in a job came back from here. */
-  ipcMain.handle('aligner:pick-folder', async (_event, { title, defaultPath } = {}) => {
-    const result = await dialog.showOpenDialog(win || undefined, {
-      title: title || 'Choose a folder',
-      defaultPath: defaultPath || undefined,
+  /* A folder, chosen by the user in the OS picker. The renderer names which one
+     it wants and is answered with all three as they now stand, or null when the
+     picker was cancelled. */
+  ipcMain.handle('aligner:pick-folder', async (_event, which) => {
+    if (!Object.hasOwn(FOLDERS, which)) return null;
+    const current = settings.get().aligner;
+    const result = await dialog.showOpenDialog(floatingWindow.get(), {
+      title: FOLDERS[which],
+      defaultPath: current[which] || current.videoDir || undefined,
       properties: ['openDirectory', 'createDirectory'],
     });
-    return result.canceled ? null : result.filePaths[0];
+    if (result.canceled || !result.filePaths[0]) return null;
+    choose(which, result.filePaths[0]);
+    return folders();
   });
 
-  /* Does the one-time install still have to happen? Asked as the window
+  ipcMain.on('aligner:set-options', (_event, patch) => {
+    if (!patch || typeof patch !== 'object') return;
+    remember(Object.fromEntries(OPTIONS.filter((key) => key in patch).map((key) => [key, patch[key]])));
+  });
+
+  /* Does the one-time install still have to happen? Asked as the view
      paints, so the Install panel is up before the user presses anything. */
-  ipcMain.handle('aligner:status', () => ({
-    installNeeded: pythonEnv.installNeeded(),
-    subLang: settings.get().ocrLanguage || 'ja',
-  }));
+  ipcMain.handle('aligner:status', () => {
+    forgetMissing();
+    const current = settings.get().aligner;
+    return {
+      installNeeded: pythonEnv.installNeeded(),
+      language: studied || 'ja',
+      folders: folders(),
+      options: Object.fromEntries(OPTIONS.map((key) => [key, current[key]])),
+    };
+  });
 
   ipcMain.handle('aligner:install', async () => {
     try {
@@ -232,22 +413,21 @@ function register() {
     }
   });
 
-  /* The first video's audio tracks, for the track dropdown. Runs the install
-     first if it has not happened — picking a track is the first thing the user
-     does, so it is also the natural moment to pay for the toolchain. */
-  ipcMain.handle('aligner:probe', async (_event, job) => {
+  /* Every video's audio tracks, for the track picker. Joins the install when it
+     has not finished: ffprobe may come with it. */
+  ipcMain.handle('aligner:probe', async () => {
     try {
       const env = await prepare((progress) => send('aligner:install-progress', progress));
       let answer = null;
-      await runPython('probe', { ...job, tools: env.tools, _env: env }, {
+      await runPython('probe', { videoDir: folders().videoDir, tools: env.tools, _env: env }, {
         onEvent: (message) => {
           if (message.event === 'probe') answer = message;
           else send('aligner:event', message);
         },
       });
-      return answer || { tracks: [], videos: 0 };
+      return answer || { error: 'The videos could not be read.' };
     } catch (error) {
-      return { tracks: [], videos: 0, error: error.message };
+      return { error: error.message };
     }
   });
 
@@ -255,10 +435,12 @@ function register() {
     if (child) return { ok: false, message: 'A run is already in progress.' };
     try {
       const env = await prepare((progress) => send('aligner:install-progress', progress));
-      send('aligner:event', { event: 'started' });
+      const chosen = folders();
+      lastOutput = chosen.outputDir;
+      send('aligner:event', { event: 'started', outputDir: lastOutput });
       const { code, cancelled } = await runPython(
         'run',
-        { ...job, tools: env.tools, modelDir: env.modelDir, _env: env },
+        { ...job, ...chosen, tools: env.tools, modelDir: env.modelDir, _env: env },
         { onEvent: (message) => send('aligner:event', message) },
       );
       send('aligner:event', { event: 'finished', code, cancelled: Boolean(cancelled) });
@@ -272,13 +454,12 @@ function register() {
 
   ipcMain.handle('aligner:cancel', () => cancel());
 
-  /* "Open output folder". `openPath` on a directory is Explorer; a file would
-     launch whatever is registered for it, which is why only folders get here. */
-  ipcMain.handle('aligner:reveal', async (_event, target) => {
-    if (typeof target !== 'string' || !target) return false;
-    await shell.openPath(target);
+  /* "Open folder": the last run's, in Explorer. */
+  ipcMain.handle('aligner:reveal', async () => {
+    if (!lastOutput) return false;
+    await shell.openPath(lastOutput);
     return true;
   });
 }
 
-module.exports = { open, register, cancel };
+module.exports = { open, register, cancel, warm, alignSingle, cancelSingle };

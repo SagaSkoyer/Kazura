@@ -118,7 +118,7 @@ Images, video and canvas are shown as drawn: the `#mono-quantize` /
 so there is nothing for an image to clash with.
 
 What keeps a hue, as recorded in `CLAUDE.md`: the flag SVGs at
-`saturate(0.5)`, and the desktop aligner's two match-percentage bands. Content
+`saturate(0.5)`, and the desktop aligner's three status icons. Content
 over video — subtitle type, the subtitle plate, `--primary-on-video` — is sized
 and coloured for legibility over moving pictures and keeps its own white-based
 values.

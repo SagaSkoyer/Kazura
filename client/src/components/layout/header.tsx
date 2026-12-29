@@ -19,12 +19,17 @@ import {
   dictionaryNudgeSuppressed,
   dictionaryPresence,
   dismissDictionaryNudge,
+  getDictionarySource,
   installRecommendedDictionaries,
   markDictionaryNudgeShown,
   syncDictionaryOrder,
 } from "@/lib/dictionary-store";
 import { SELECTABLE_LANGUAGE_NAMES } from "@/lib/languages";
-import { isDesktopCompanion, openDesktopAligner, openDesktopPlayer } from "@/lib/desktop-companion";
+import {
+  isDesktopCompanion,
+  openDesktopPlayer,
+  warmDesktopAligner,
+} from "@/lib/desktop-companion";
 import { androidBridgeAvailable, openAndroidPlayer } from "@/lib/android-app";
 import { comicOcrAvailable } from "@/lib/comic-ocr";
 import { ocrReaderAvailable } from "@/lib/ocr-reader";
@@ -98,7 +103,7 @@ export default function Header() {
   const { user, updateUser } = useAuth();
   const { toast } = useToast();
   // Inside the Desktop Companion the sidebar grows its entries: Watch Video,
-  // Align Subtitles (under Tools) and the capture buttons. Fixed for
+  // Bulk Align Subtitles (under Tools) and the capture buttons. Fixed for
   // the life of the page: it is the user agent.
   const desktop = isDesktopCompanion();
   /* The Android app hosts the same player — extension/player.html, served from
@@ -157,21 +162,26 @@ export default function Header() {
     void warmAnalyzer(selectedLanguage);
   }, [user?.id, selectedLanguage]);
 
-  /* Install the recommended dictionaries in a browser that has none at all.
+  // Give Bulk Align Subtitles' one-time install a head start on its first press.
+  useEffect(() => {
+    if (user?.id && desktop) warmDesktopAligner();
+  }, [user?.id, desktop]);
+
+  /* Install whatever recommended dictionaries this browser is missing.
    *
    * Without one, word pop-ups have no Dictionary block and nothing on the page
    * says why. Here because the header is the one component every page has.
    *
-   * `dictionaryPresence()` is the lookup path's own check, so it asks the
-   * extension first: a user whose dictionaries live there needs no copy here.
-   * Its null is "could not tell", and is left alone rather than read as empty.
+   * When the extension holds the dictionaries it does this itself, and no copy
+   * is needed here. `dictionaryPresence()` answering null is "could not tell",
+   * and is left alone rather than read as empty.
    *
    * Keyed on the account's own language, never `selectedLanguage`, whose
    * "Japanese" default would download Japanese for a new user who is still
    * choosing a language.
    *
-   * The pop-up is only for when that did not work: the download failed, or the
-   * language has no recommended dictionary to offer.
+   * The pop-up is only for a browser with no dictionary at all where that did
+   * not work: the download failed, or the language has none to offer.
    */
   const accountLanguage = user?.lastLanguage;
   useEffect(() => {
@@ -193,9 +203,10 @@ export default function Header() {
     };
 
     const timer = setTimeout(async () => {
-      if ((await dictionaryPresence()) !== false || cancelled) return;
+      const presence = await dictionaryPresence();
+      if (presence === null || (await getDictionarySource()) === "extension" || cancelled) return;
       const outcome = await installRecommendedDictionaries(userId, accountLanguage);
-      if (cancelled || outcome === "installed" || outcome === "busy") return;
+      if (presence || cancelled || outcome === "installed" || outcome === "busy") return;
       if (dictionaryNudgeSuppressed(userId)) return;
       markDictionaryNudgeShown(userId);
       toast({
@@ -339,14 +350,10 @@ export default function Header() {
 
   return (
     <>
-    {/* `pt-9` in the companion: its window is dragged by an invisible 34px strip
-        across the top, which takes every press on it, so the first row starts
-        below (docs/desktop-companion.md). */}
+    {/* `site-sidebar` is also what the desktop app measures, to colour its title
+        bar to match (desktop/src/main/preload/site.js). */}
     <aside
-      className={cn(
-        "site-sidebar sticky top-0 z-30 flex h-screen w-16 md:w-60 shrink-0 flex-col gap-0.5 overflow-y-auto sidebar-scroll bg-sidebar px-2 md:px-3 py-4 text-sidebar-foreground",
-        desktop && "pt-9",
-      )}
+      className="site-sidebar sticky top-0 z-30 flex h-screen w-16 md:w-60 shrink-0 flex-col gap-0.5 overflow-y-auto sidebar-scroll bg-sidebar px-2 md:px-3 py-4 text-sidebar-foreground"
     >
       {/* Resume, the rail's first row. Its slot is held (one nav row tall) while
           the last-document lookup is in flight, so the nav below does not shift
@@ -452,14 +459,17 @@ export default function Header() {
         </button>
       </Link>
 
-      {/* Align Subtitles — the desktop companion alone, since it is folder paths
+      {/* Bulk Align Subtitles — the desktop companion alone, since it is folder paths
           and a long local process. A tool rather than a Watch row: it prepares
-          files, and nothing is watched there. */}
+          files, and nothing is watched there. A route like the others, whose
+          pane the app fills (`@/pages/align-subtitles`). */}
       {desktop && (
-        <button className={navItem()} title="Align Subtitles" onClick={() => openDesktopAligner()}>
-          <Captions className="h-[18px] w-[18px] shrink-0" />
-          <span className="hidden md:inline">Align Subtitles</span>
-        </button>
+        <Link href="/align-subtitles">
+          <button className={navItem(location.startsWith("/align-subtitles"))} title="Bulk Align Subtitles">
+            <Captions className="h-[18px] w-[18px] shrink-0" />
+            <span className="hidden md:inline">Bulk Align Subtitles</span>
+          </button>
+        </Link>
       )}
 
       <div className="hidden md:block px-3 pb-1 pt-4 text-2xs font-semibold uppercase tracking-wider text-sidebar-foreground/40">Progress</div>
@@ -548,18 +558,20 @@ export default function Header() {
           )}
         </div>
 
-        {/* Inside the Desktop Companion: Parse Text and Word Lookup. Drawn
-            here, run by the app — each press is a message to it. */}
-        {desktop && <DesktopCaptureButtons itemClassName={navItem()} />}
-
-        {/* Footer: language selector + Settings at the bottom (Info + account merged in)
+        {/* Footer: the companion's capture buttons, then language selector +
+            Settings at the bottom (Info + account merged in)
 
             `flex flex-col gap-0.5`, matching the rail above it, rather than the
-            plain block this used to be. The block gave these two rows the only
+            plain block this used to be. The block gave the last two rows the only
             flush pair of hover pills in the sidebar, and left the Settings
             `<Link>` as an inline box wrapping a flex button instead of the
             blockified flex item every other row's link is. */}
         <div className="flex flex-col gap-0.5 border-t border-sidebar-border pt-3">
+          {/* Inside the Desktop Companion: Parse Text and Word Lookup, first in
+              this group. Drawn here, run by the app — each press is a message
+              to it. */}
+          {desktop && <DesktopCaptureButtons itemClassName={navItem()} />}
+
           {/* Language selector */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>

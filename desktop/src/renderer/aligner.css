@@ -1,571 +1,320 @@
-/* Align Subtitles — the window's own stylesheet.
+/* Bulk Align Subtitles — the view's own stylesheet.
  *
- * Nothing here introduces a value. Every colour, radius, shadow and face comes
- * from `tokens.css` with the site's Monochrome inks over it (`site-schemes.css`),
- * and every component is the shape of the site's own equivalent rather than an
- * invention:
+ * Every colour, radius and type step is a token of `ui-tokens.css`, in whichever
+ * scheme the site beside it is showing (`data-scheme`, set by aligner.js), and
+ * every component is the shape of the site's own:
  *
- *   app bar   -> the sidebar brand block, worn as a bar exactly as the local
- *                player's splash wears it (`.appbar` in extension/player.css,
- *                from components/layout/header.tsx)
- *   head      -> the Settings page's title + the dashboard's muted lede
- *                (pages/settings.tsx `PageTitle`, pages/dashboard-simple.tsx)
- *   group     -> the Settings page's grouped rows: an uppercase sans label
- *                over a `rounded-lg border bg-card/50` box of hairline-
- *                separated rows. The site's copy of this is
- *                components/desktop-app.tsx, which is the companion's own
- *                settings group — the closest sibling this window has.
- *   switch    -> components/ui/switch.tsx, via `.switch-input` in popup.css
- *   buttons   -> the site's primary and the dictionary list's ghost
- *                (`.dictbtn` / `.dictbtn.-ghost`, popup.css)
- *   notice    -> the popup's analyzer-download banner (`.analyzer-setup`)
- *   bar       -> the dictionary row's progress bar (`.dictrow__bar`)
+ *   h1, lede   -> a page title with its icon (pages/settings.tsx `PageTitle`)
+ *   .rows      -> the Settings page's grouped rows on a `.soft-panel`
+ *   .fold      -> the Settings page's Advanced disclosure
+ *   .switch    -> components/ui/switch.tsx
+ *   .bar       -> the dictionary row's progress bar (`.dictrow__bar`, popup.css)
  *
- * WHY THE SITE'S SCHEME AND NOT THE SHARED BLOCK. tokens.css carries the
- * retired warm Dark palette, which popup.css and player.css still share for a
- * toolbar bezel and a surface over video. This window is neither: it is a page
- * of app chrome standing beside the companion's embedded site view, and on the
- * warm block it read as brown next to the site's neutral grey. The player's
- * splash faced the same thing and made the same move — see
- * `:root:has(.splashpage)` in extension/player.css and the header of
- * site-schemes.css.
- *
- * There is no colour in either scheme to reach for, so a status that would
- * have been amber or red is marked by weight and ink strength instead; see the
- * results table at the bottom. Reasoning: the colour-scheme section of
- * CLAUDE.md.
- *
- * Two things tokens.css sets for the corner controls have to come back off
- * here, and both are because this is a document-shaped window rather than a
- * strip of chrome: it scrolls, and its paths and log have to be selectable so
- * they can be copied into a bug report.
+ * The three status inks (`.page`, below) are the one exception.
  */
 
-/* tokens.css pins both to the viewport height for the corner strip, which
-   would make <body> its own scroll container here and put a second scrollbar
-   inside the window's. This window is a document: the document scrolls. */
+/* tokens.css is written for a strip of chrome: it pins html and body to the
+   viewport and turns selection off. This is a document, whose paths and log
+   have to be selectable. */
 html, body { overflow: auto; height: auto; }
 html { min-height: 100%; }
 body {
   min-height: 100%;
   user-select: text;
-  /* The site's own UI size (14px / text-sm), not the 13px tokens.css sets for
-     a 40px-tall strip of icons. */
-  font-size: 14px;
   /* Inter and Literata are really loaded here (aligner.html links the
-     extension's fonts/ui.css), so the stacks are popup.css's rather than
-     tokens.css's Segoe-first one — that stack is right for the corner
-     controls, which load no faces at all. */
+     extension's fonts/ui.css), unlike in the title bar. */
   --sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --serif: "Literata", Georgia, "Times New Roman", serif;
   font-family: var(--sans);
+  font-size: 14px;
+  line-height: 20px;
   -webkit-font-smoothing: antialiased;
 }
 
-/* `hidden` is only a UA rule of `display: none`, and ANY display declaration in
-   an author stylesheet outranks it. Four of this window's conditional sections
-   are rows, notices or groups with a display of their own, so without this the
-   one-time install notice, the subtitle folder picker and the condensed-audio
-   padding are all on screen at once from the moment the page paints, and the
-   JavaScript toggling `hidden` has no visible effect whatsoever. */
+/* ANY author `display` outranks the UA's `[hidden] { display: none }`, and
+   nearly everything `hidden` is toggled on here has one. Without this the
+   JavaScript toggling it has no visible effect whatsoever. */
 [hidden] { display: none !important; }
 
-/* ---- App bar ----
-   player.css's `.appbar`: the bare cream mark with no tile behind it, beside
-   the serif wordmark, on the sidebar ground a step below the page so it reads
-   as chrome over it. The site draws the source PNG, which carries ~10%
-   transparent padding that icons/logo-cream.png has cropped away, so 32px here
-   lands the ink at the same optical size as the site's 36px box. */
-
-.appbar {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 12px 20px;
-  background: var(--sidebar);
-  border-bottom: 1px solid var(--ui-border-soft);
-}
-
-.brandmark {
-  display: block;
-  width: 32px;
-  height: 32px;
-  flex-shrink: 0;
-  object-fit: contain;
-}
-
-.appbar__name {
-  font-family: var(--serif);
-  font-size: 18px;   /* text-lg, matching the sidebar wordmark */
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  color: #fff;
-}
-
-/* ---- Page ---- */
-
+/* ---- The three status inks ----
+ *
+ * A DELIBERATE EXCEPTION TO THE GREYSCALE RULE, asked for by the user: green,
+ * yellow and red on this view's status icons, and nowhere else in the product.
+ * Read the colour-scheme section of CLAUDE.md before touching it. They stay
+ * here rather than in ui-tokens.css so that no other surface can reach them.
+ *
+ * The icon's SHAPE carries the status and the ink only repeats it, so it holds
+ * for a colour-blind reader and on eReader - Contrast, where all three stand
+ * down to the text ink. Never draw a status by colour alone. */
 .page {
+  --status-good: hsl(110, 32%, 62%);
+  --status-check: hsl(36, 75%, 58%);
+  --status-bad: hsl(4, 75%, 72%);
+
   max-width: 820px;
   margin: 0 auto;
-  padding: 22px 24px 40px;
+  padding: 32px 24px 40px;
   display: flex;
   flex-direction: column;
-  /* space-y-5, the gap between the site's settings sections. */
   gap: 20px;
 }
+:root[data-scheme='contrast'] .page {
+  --status-good: var(--text);
+  --status-check: var(--text);
+  --status-bad: var(--text);
+}
 
-/* ---- Head ---- */
+.view { display: flex; flex-direction: column; gap: 20px; }
 
-.head h1 {
+.icon {
+  flex-shrink: 0;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+h1 {
   margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: var(--ui-type-title);
   font-family: var(--serif);
-  font-size: 24px;   /* text-2xl, the Settings page's title */
-  font-weight: 600;
   letter-spacing: -0.01em;
 }
+.lede { margin: 8px 0 0; color: var(--muted); font-size: 14px; line-height: 22px; }
 
-.lede {
-  margin: 6px 0 0;
-  max-width: 62ch;
-  color: var(--muted);
-  font-size: 13px;
-}
-
-/* ---- Groups: the Settings page's label + boxed rows ---- */
+/* ---- Groups ---- */
 
 .group { display: flex; flex-direction: column; gap: 4px; }
-
-/* `text-xs font-semibold uppercase tracking-wider text-muted-foreground`, and
-   explicitly the sans face: tokens.css sends headings to the serif, which is
-   right for a page title and wrong for a label. */
-.group h2 {
+.group h2, .fold summary {
   margin: 0;
   font-family: var(--sans);
   font-size: 12px;
+  line-height: 16px;
   font-weight: 600;
   letter-spacing: 0.05em;
   text-transform: uppercase;
   color: var(--muted);
 }
 
-/* the site's `.soft-panel` */
-.rows {
-  background: var(--ui-bg-secondary);
-  border-radius: var(--ui-radius-soft);
-  border: 0;
-}
+.rows { background: var(--ui-bg-secondary); border-radius: var(--ui-radius-soft); }
+/* Tone cannot separate a panel from white paper. */
+:root[data-scheme='contrast'] .rows { box-shadow: 0 0 0 1px var(--border); }
 
-/* `flex items-center justify-between gap-3 border-t border-border/60 px-3
-   py-2.5 first:border-t-0` */
 .row {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 12px;
   padding: 10px 12px;
   border-top: 1px solid var(--ui-surface-hover);
 }
 .row:first-child { border-top: 0; }
+.row--sub { border-top: 0; padding-top: 0; padding-left: 28px; }
+.row--video { padding-top: 8px; padding-bottom: 8px; }
 
-/* A control too wide to sit beside its label — the audio-track dropdown, whose
-   option text is a whole sentence. */
-.row--stacked { flex-direction: column; align-items: stretch; }
+.row__label { display: flex; flex-direction: column; flex: 1; min-width: 0; gap: 2px; }
+label.row__label { cursor: pointer; }
+.row__name { overflow-wrap: anywhere; }
+.row__state { flex-shrink: 0; font-size: 12px; line-height: 16px; color: var(--faint); }
+.row__state.-heard { color: var(--muted); }
+.row__state.-now { color: var(--text); font-weight: 600; }
 
-/* A row that qualifies the switch above it: indented and hairline-free, the
-   same treatment `.setting-row--sub` gets in popup.css. */
-.row--sub { border-top: 0; padding-top: 0; padding-left: 26px; }
+.hint { display: block; color: var(--muted); font-size: 12px; line-height: 16px; overflow-wrap: anywhere; }
 
-/* The engines table's column heads. A header row rather than a <thead>,
-   because the rows underneath are settings rows and not data. */
-.row--head { padding-bottom: 6px; }
-.row--head .row__label { cursor: default; }
-.row--head .row__label > span,
-.engines__heads > span {
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: var(--faint);
-}
-
-/* `flex min-w-0 flex-col` with `text-sm` over `text-xs text-muted-foreground`.
-   The two are told apart by size, which is how the site tells them apart —
-   Monochrome's muted ink is the same #CFCFCF as its foreground. */
-.row__label {
-  display: flex;
-  flex-direction: column;
+/* A path can be any length and its last folder is the part worth reading, so
+   the ellipsis goes at the START: `rtl` with the text isolated. */
+.hint--path { display: flex; white-space: pre; }
+.path {
   min-width: 0;
-  gap: 1px;
-  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  direction: rtl;
+  text-align: left;
 }
-.row__label > span:first-child { font-size: 14px; }
-.row__hint {
-  color: var(--muted);
-  font-size: 12px;
-  line-height: 1.4;
-  max-width: 54ch;
+.path > bdi { direction: ltr; }
+
+/* A panel holding one message rather than rows. */
+.box { display: flex; flex-direction: column; gap: 12px; padding: 12px; }
+.box__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.box__title { display: block; font-weight: 600; }
+.box > .btn { align-self: flex-start; }
+
+.aside { margin: 0; color: var(--muted); font-size: 13px; line-height: 18px; }
+
+/* ---- Buttons and pickers ---- */
+
+.btn {
+  flex-shrink: 0;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: var(--ui-radius-soft);
+  background: var(--ui-surface-hover);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background .15s;
 }
-.row--stacked .row__label { margin-bottom: 8px; cursor: default; }
+/* One step up, as the site's `.soft-panel` does for its own buttons. */
+.btn:hover { background: var(--ui-n600); }
+:root[data-scheme='contrast'] .btn:hover { background: var(--ui-button-soft-hover); }
+.btn:disabled { opacity: 0.5; cursor: default; }
+.btn--primary, .btn--tall { height: 36px; padding: 0 16px; font-size: 14px; }
+.btn--primary, :root[data-scheme='contrast'] .btn--primary { background: var(--primary); color: var(--primary-text); }
+.btn--primary:hover:enabled, :root[data-scheme='contrast'] .btn--primary:hover:enabled { background: var(--primary-strong); }
 
-.hint {
-  margin: 6px 2px 0;
-  color: var(--muted);
-  font-size: 12px;
-  max-width: 68ch;
+.select { width: 172px; display: flex; align-items: center; gap: 8px; text-align: left; }
+.select__text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.flag { display: flex; flex-shrink: 0; width: 18px; }
+/* The same half strength as every other flag; see CLAUDE.md. */
+.flag svg { width: 18px; height: 12px; border-radius: 2px; filter: saturate(0.5); }
+
+/* Opens in the panel, under its row, so the edge of the view cannot clip it. */
+.menu {
+  margin: 0 12px 12px;
+  padding: 4px;
+  max-height: 280px;
+  overflow: auto;
+  background: var(--ui-surface);
+  border-radius: var(--ui-radius-soft);
+  box-shadow: var(--ui-shadow-elevated);
 }
-
-/* Bare, as on the site: `<code>` in a settings hint there
-   (components/desktop-app.tsx) carries nothing but the monospace face. The
-   chip this used to draw was `--muted-bg`, which on Monochrome is the same
-   #545454 as an input, so a two-letter code in a sentence read as a control. */
-code {
-  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
-  font-size: 0.92em;
-}
-
-/* ---- A folder row: label, picker, chosen path ---- */
-
-.field__label { font-size: 14px; flex-shrink: 0; }
-
-.field__control {
+.option {
   display: flex;
   align-items: center;
-  gap: 10px;
-  min-width: 0;
-  flex: 1;
-  justify-content: flex-end;
-}
-
-/* A chosen path is the one thing in this window that can be arbitrarily long,
-   and the interesting end of it is the last folder. `direction: rtl` with the
-   text isolated keeps the ellipsis at the START, so "…\Season 1\Subs" stays
-   readable where a normal truncation would show "C:\Users\J\Videos\Anim…". */
-.field__path {
-  min-width: 0;
-  color: var(--text);
-  font-size: 12px;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  direction: rtl;
-  unicode-bidi: plaintext;
-  text-align: right;
-}
-
-.field__path.-empty { color: var(--faint); font-style: italic; }
-
-/* ---- Inputs: `h-8 rounded-md border bg-muted px-2 text-xs` ---- */
-
-.input {
-  height: 32px;
-  color: var(--text);
-  background: var(--ui-surface-hover);
-  border-radius: var(--ui-radius-md);
-  padding: 0 8px;
-  font: inherit;
-  font-size: 12px;
-  min-width: 0;
-  flex-shrink: 0;
+  gap: 8px;
+  width: 100%;
+  padding: 8px;
+  border-radius: var(--ui-radius-sm);
+  text-align: left;
+  font-size: 13px;
+  line-height: 18px;
   font-weight: 600;
-  border: 0;
 }
-
-.input--short { width: 92px; }     /* the Language hint field's w-[92px] */
-.input--wide { width: 100%; }
-
-/* ---- Switches: components/ui/switch.tsx, via popup.css's `.switch-input` ---- */
+.option:hover, .option:focus-visible, .option[aria-selected='true'] { background: var(--ui-surface-hover); }
+.option .hint { font-weight: 400; }
+.option > .icon { width: 16px; }
+.option[aria-selected='false'] > .icon { visibility: hidden; }
 
 .switch-input {
-  width: 38px;
-  height: 22px;
-  flex-shrink: 0;
   appearance: none;
-  -webkit-appearance: none;
   position: relative;
+  flex-shrink: 0;
+  width: 44px;
+  height: 24px;
   margin: 0;
   border-radius: 999px;
   background: var(--ui-surface-hover);
   cursor: pointer;
-  transition: background .15s, border-color .15s;
-  border: 1px solid transparent;
+  transition: background .15s;
 }
 .switch-input::after {
   content: "";
   position: absolute;
   top: 2px;
   left: 2px;
-  width: 16px;
-  height: 16px;
+  width: 20px;
+  height: 20px;
   border-radius: 50%;
-  background: var(--muted);
-  transition: transform .15s, background .15s;
+  background: var(--bg);
+  transition: transform .15s;
 }
-.switch-input:checked { background: var(--primary); border-color: var(--primary); }
-.switch-input:checked::after { transform: translateX(16px); background: var(--primary-text); }
+:root[data-scheme='contrast'] .switch-input { background: var(--ui-text-muted); }
+.switch-input:checked, :root[data-scheme='contrast'] .switch-input:checked { background: var(--primary); }
+.switch-input:checked::after { transform: translateX(20px); }
 
-/* The default-track radio. A radio group is the right control for "one of
-   these three", but the native widget is the only un-themed thing left on the
-   surface, so it takes the switch's material: the page ground inside the
-   border token, filling with the primary when it is chosen. */
-.radio-input {
-  width: 18px;
-  height: 18px;
-  flex-shrink: 0;
-  appearance: none;
-  -webkit-appearance: none;
-  position: relative;
-  margin: 0;
-  border-radius: 50%;
-  background: transparent;
-  cursor: pointer;
-  transition: border-color .15s;
-  border: 1px solid var(--ui-border-strong);
-}
-.radio-input:checked { border-color: var(--primary); }
-.radio-input:checked::after {
-  content: "";
-  position: absolute;
-  inset: 4px;
-  border-radius: 50%;
-  background: var(--primary);
-}
-.radio-input:disabled { opacity: 0.4; cursor: default; }
+.actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.status { color: var(--muted); font-size: 13px; line-height: 18px; }
+.status.-error { color: var(--text); font-weight: 600; }
 
-/* The two engine columns, aligned under their heads. */
-.engines__cells,
-.engines__heads {
-  display: grid;
-  grid-template-columns: 76px 100px;
-  align-items: center;
-  justify-items: center;
-  gap: 8px;
-  flex-shrink: 0;
-}
-.engines__heads > span { text-align: center; }
+/* ---- Progress ---- */
 
-/* ---- Buttons: the site's primary, and the dictionary list's ghost ---- */
+.bar { height: 3px; border-radius: 999px; background: var(--ui-n600); overflow: hidden; }
+:root[data-scheme='contrast'] .bar { background: var(--border); }
+.bar__fill { height: 100%; width: 0; border-radius: 999px; background: var(--primary); transition: width .2s linear; }
 
-.btn {
-  background: var(--ui-button-soft);
-  color: var(--text);
-  border-radius: var(--ui-radius-soft);
-  padding: 6px 12px;
-  font-weight: 600;
-  box-shadow: none;
-  white-space: nowrap;
-  transition: background .15s, border-color .15s, color .15s;
-  border: 1px solid transparent;
-}
-
-.btn:hover { background: var(--ui-button-soft-hover); }
-.btn:disabled { opacity: 0.5; cursor: default; }
-.btn:disabled:hover { background: var(--ui-button-soft); }
-
-.btn--primary {
-  background: var(--primary);
-  color: var(--primary-text);
-  border-color: var(--primary);
-}
-.btn--primary:hover { background: var(--primary-strong); border-color: var(--primary-strong); }
-.btn--primary:disabled:hover { background: var(--primary); }
-
-/* `.dictbtn`'s size — the small button the site puts at the end of a row. */
-.btn--sm { padding: 4px 11px; font-size: 11.5px; }
-
-.actions {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 2px;
-}
-
-.actions__status { color: var(--muted); font-size: 12px; }
-/* No hue: see the header. An error is the loud ink and the only bold thing on
-   the line. */
-.actions__status.-error { color: var(--primary-strong); font-weight: 600; }
-
-/* ---- The one-time install notice: popup.css's `.analyzer-setup` ---- */
-
-.notice {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-  padding: 10px 11px;
-  color: var(--text);
-  background: var(--ui-bg-secondary);
-  border-radius: var(--ui-radius-soft);
-  font-size: 12px;
-  line-height: 1.4;
-  border: 0;
-}
-.notice__text strong { display: block; font-size: 12.5px; }
-.notice__text span { display: block; margin-top: 1px; color: var(--muted); }
-.notice__text span:empty { display: none; }
-.notice .btn { align-self: flex-start; }
-
-/* pip's lines are long and arrive several a second; without this the notice
-   reflows on every one of them. */
-#install-note {
-  height: 1.4em;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
-  font-size: 11.5px;
-}
-
-/* ---- Progress: the dictionary row's bar (`.dictrow__bar`, popup.css) ---- */
-
-.bar {
-  height: 3px;
-  border-radius: 999px;
-  background: var(--border);
-  overflow: hidden;
-}
-
-.bar--run { margin-bottom: 4px; }
-
-.bar__fill {
-  display: block;
-  height: 100%;
-  width: 0;
-  border-radius: 999px;
-  background: var(--primary-strong);
-  transition: width 0.2s linear;
-}
-
-/* Nothing here knows how many wheels pip will download or how long a decode
-   takes, so an honest bar for those phases is one that says "working" rather
-   than one that invents a percentage. The dictionary row never needs this —
-   a 75 MB download reports its own total. */
-.bar.-indeterminate .bar__fill {
-  width: 35%;
-  animation: slide 1.5s ease-in-out infinite;
-}
-
+/* For the steps that have no total to count against. */
+.bar.-indeterminate .bar__fill { width: 35%; animation: slide 1.5s ease-in-out infinite; }
 @keyframes slide {
   0% { transform: translateX(-100%); }
   100% { transform: translateX(286%); }
 }
-
 @media (prefers-reduced-motion: reduce) {
   .bar.-indeterminate .bar__fill { animation: none; width: 100%; opacity: 0.5; }
 }
 
-/* ---- Results ----
-   Data, so this one is a real table, boxed in the same `.rows` shell as the
-   settings rows above it. */
+/* ---- Statuses: an icon, and its scores on hover or focus ---- */
 
-.rows--table { padding: 2px 4px; }
+.mark.-good { color: var(--status-good); }
+.mark.-check { color: var(--status-check); }
+.mark.-bad { color: var(--status-bad); }
 
-.results { width: 100%; border-collapse: collapse; font-size: 12px; }
-
-.results th, .results td {
-  text-align: left;
-  padding: 8px;
-  border-top: 1px solid var(--ui-surface-hover);
-  font-weight: 400;
-  vertical-align: top;
-}
-
-.results thead th {
-  border-top: 0;
-  color: var(--faint);
-  font-size: 11px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-}
-
-.results .num { text-align: right; width: 82px; }
-.results td.num { font-variant-numeric: tabular-nums; }
-
-/* ---- The match percentage, and the one place hue is allowed ----
- *
- * THIS IS A DELIBERATE EXCEPTION TO THE GREYSCALE RULE, and it was asked for
- * explicitly. It is the second such exception in the product, after the flag
- * SVGs, and it is narrower than they are: those keep their hues on five
- * surfaces, these two inks exist on this one. Read the colour-scheme section
- * of CLAUDE.md before touching it, and do not take it as an opening — an
- * accent that wants colour anywhere else is still a question for the user.
- *
- * Why it holds here. The percentage is the number this whole window exists to
- * produce, and it is read as a traffic light down a column of twenty-six
- * episodes rather than as a figure: the question is "which rows do I have to
- * look at", and three bands of one grey answer it badly — Monochrome's muted
- * ink IS its foreground (#CFCFCF), so the only achromatic distinctions left
- * are faint, body and loud-with-weight, and the middle band has nowhere to
- * sit. And it does not reach the site: this window is the companion's own,
- * never rendered inside kazura.io, so nothing in `client/src`, the
- * extension or the player may use these tokens and no colour scheme can be
- * broken by them.
- *
- * Neither value is new. The amber is `--amber` from `extension/player.css`
- * and the green is the brand green at the lighter step that file uses over
- * video — and they are within 0.05 of each other's contrast on `#252525`
- * (7.07:1 and 7.04:1), so neither band shouts louder than the other. Keep
- * that pairing if either is ever changed.
- *
- * The thresholds live in `matchBand()` in aligner.js, not here. */
-.results {
-  --match-good: hsl(110, 32%, 62%);   /* >= 20%: the worker's confident regime */
-  --match-fair: hsl(36, 75%, 58%);    /* 10-20%: plausible, worth a glance     */
-}
-
-.results td.num.-good { color: var(--match-good); font-weight: 600; }
-.results td.num.-fair { color: var(--match-fair); font-weight: 600; }
-
-/* Under 10% — at or below `MIN_SCORE`, and where every wrong pairing ever
-   measured sat — carries NO third hue. Red was not asked for, and against two
-   coloured bands the achromatic loud ink is already the most emphatic thing in
-   the column. Ask before adding one. */
-.results td.num.-poor { color: var(--primary-strong); font-weight: 600; }
-
-.results__note { display: block; margin-top: 2px; color: var(--muted); font-size: 11px; }
-.results__state.-ok { color: var(--muted); }
-.results__state.-failed { color: var(--primary-strong); font-weight: 600; }
-.results__state.-pending { color: var(--faint); font-style: italic; }
-
-/* ---- Log ---- */
-
-#log-wrap summary {
-  font-family: var(--sans);
+.mark { position: relative; flex-shrink: 0; }
+button.mark, span.mark { display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; }
+button.mark { cursor: default; }
+.tip {
+  position: absolute;
+  right: 30px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 5;
+  padding: 8px 10px;
+  border-radius: var(--ui-radius-md);
+  background: var(--ui-surface);
+  box-shadow: var(--ui-shadow-elevated);
+  color: var(--text);
   font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: var(--muted);
-  cursor: pointer;
+  line-height: 16px;
+  text-align: left;
+  white-space: pre;
+  pointer-events: none;
+  visibility: hidden;
 }
+.mark:hover .tip, .mark:focus-visible .tip { visibility: visible; }
+
+/* ---- Folds: Advanced and the log ---- */
+
+.fold summary { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; list-style: none; }
+.fold summary::-webkit-details-marker { display: none; }
+.fold summary::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  margin: 0 4px 0 2px;
+  border: solid currentColor;
+  border-width: 2px 2px 0 0;
+  transform: rotate(45deg);
+}
+.fold[open] summary::before { transform: rotate(135deg); }
+.fold[open] summary { margin-bottom: 4px; }
 
 .log {
-  margin: 8px 0 0;
+  margin: 0;
   max-height: 240px;
   overflow: auto;
+  padding: 8px 12px;
   background: var(--ui-bg-secondary);
   border-radius: var(--ui-radius-soft);
-  padding: 8px 10px;
-  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-family: var(--ui-font-mono);
   font-size: 11px;
-  line-height: 1.5;
+  line-height: 16px;
   color: var(--muted);
   white-space: pre-wrap;
-  word-break: break-word;
-  border: 0;
+  overflow-wrap: anywhere;
 }
 
-/* ---- Focus ----
-   One treatment for every control, the site's
-   `focus-visible:ring-2 ring-ring ring-offset-2`. tokens.css draws it with
-   `--primary`; on the site's schemes the emphasis step is the one that shows
-   against a mid-grey border. */
-:focus-visible,
-.input:focus-visible,
-.switch-input:focus-visible,
-.radio-input:focus-visible {
-  outline: 2px solid var(--primary-strong);
-  outline-offset: 2px;
-}
+:focus-visible { outline: 2px solid var(--ui-focus-ring); outline-offset: 2px; }
+.option:focus-visible { outline-offset: -2px; }
 
-/* A button sitting on a panel takes the next step up from the page's soft fill. */
-.rows .btn, .notice .btn { background: var(--ui-surface-hover); border-radius: var(--ui-radius-md); }
+/* The window opens 560px wide and goes down to 360, less a 64px rail. */
+@media (max-width: 560px) {
+  .page { padding-left: 16px; padding-right: 16px; }
+}
+@media (max-width: 400px) {
+  .row:has(.select) { flex-wrap: wrap; }
+  .select { width: 100%; }
+}

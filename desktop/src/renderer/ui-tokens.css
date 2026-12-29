@@ -19,7 +19,7 @@
  *   - No hue. There is no accent colour. Selection and "on" states are shown by
  *     inversion (button-primary fill, button-primary-text type), status by
  *     weight. The three recorded exceptions in CLAUDE.md (flag SVGs, the
- *     aligner's match bands, comic pages) are not tokens and stay where they are.
+ *     aligner's status icons, comic pages) are not tokens and stay where they are.
  *   - Do not add a token, a neutral or a type step without a concrete need; when
  *     one is needed it lands here first and in docs/design-system.md.
  */
@@ -100,7 +100,7 @@
 
 /* eReader - Contrast, the light e-ink scheme: the same semantic names over
    paper white. Applied by `.color-scheme-contrast` on the site and
-   `[data-scheme='contrast']` in the desktop corner controls. */
+   `[data-scheme='contrast']` in the desktop title bar. */
 .color-scheme-contrast,
 .ui-scheme-contrast,
 :root[data-scheme='contrast'] {
