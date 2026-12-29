@@ -13,15 +13,11 @@
     <link rel="stylesheet" href="controls.css" />
   </head>
   <body>
-    <!-- The floating corner. There is no bar: the site fills the window, and
-         this view is a transparent strip across its top — full width, as tall
-         as the icons it holds (controls.js reports the height) — with the
-         icons and the capture notice at its right end. Bare icons, no box
-         behind them.
-         The strip itself is the window's drag handle: a press anywhere on it
-         that is not a button moves the window, the way a title bar would.
-         Everything else the companion adds — Watch Video, Parse Text, Word
-         Lookup, the app's settings — the site draws itself. -->
+    <!-- The title bar. The page starts below it, and a press anywhere on it
+         that is not a button moves the window. Everything else the companion
+         adds — Watch Video, Parse Text, Word Lookup, the app's settings — the
+         site draws itself. -->
+    <div class="bar" id="bar"></div>
     <div class="chrome" id="chrome">
       <div class="row" id="row">
         <!-- What a capture reports: a slim pill left of the icons that pops

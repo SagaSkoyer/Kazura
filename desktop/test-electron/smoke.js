@@ -450,6 +450,85 @@ app.whenReady().then(async () => {
     }
   });
 
+  /* The bar is a view of its own ABOVE the page, not a strip laid over it: the
+     page used to run underneath, where it could be seen but not clicked. */
+  await check('the page starts where the title bar ends, and never moves for a notice', async () => {
+    const host = floatingWindow.get();
+    const [site, controls] = host.contentView.children;
+    const bar = () =>
+      controls.webContents.executeJavaScript("document.getElementById('bar').getBoundingClientRect().height");
+    const { height } = host.getContentBounds();
+    const barHeight = await bar();
+    const below = () => assert.deepEqual(
+      [site.getBounds().y, site.getBounds().height],
+      [barHeight, height - barHeight],
+    );
+    assert.ok(barHeight > 0);
+    below();
+
+    await waitFor(() => controls.getBounds().height === barHeight, { label: 'the last notice to fade', timeout: 12000 });
+    floatingWindow.sendStatus({ kind: 'busy', text: 'A failure with a good deal to say. '.repeat(8) });
+    await waitFor(() => controls.getBounds().height > barHeight, { label: 'a long notice to hang below the bar' });
+    below();
+    floatingWindow.sendStatus({ kind: 'ok', text: '' });
+    await waitFor(() => controls.getBounds().height === barHeight, { label: 'the bar to shrink back' });
+
+    /* The OCR Reader's two panes share what is left, and so does its overlay. */
+    const browse = floatingWindow.openBrowse('about:blank');
+    try {
+      floatingWindow.setSplit(0.5);
+      assert.equal(browse.getBounds().y, barHeight);
+      assert.equal(site.getBounds().y, barHeight + browse.getBounds().height);
+      assert.equal(browse.getBounds().height + site.getBounds().height, height - barHeight);
+      floatingWindow.setOverlay(true);
+      below();
+    } finally {
+      floatingWindow.closeBrowse();
+    }
+    below();
+  });
+
+  await check('the bar takes the sidebar colour exactly over the sidebar', async () => {
+    const [site, controls] = floatingWindow.get().contentView.children;
+    const split = () => controls.webContents.executeJavaScript(
+      "getComputedStyle(document.getElementById('bar'), '::before').width");
+    const becomes = (want, label) => waitFor(async () => (await split()) === want, { label });
+    const run = (code) => site.webContents.executeJavaScript(`${code}; true`);
+
+    await becomes('0px', 'no sidebar');
+    await run(`document.body.insertAdjacentHTML('beforeend',
+      '<aside class="site-sidebar" style="width:64px;height:9px;padding:4px;box-sizing:border-box"></aside>')`);
+    await becomes('64px', 'the rail');
+    await run("document.querySelector('.site-sidebar').style.width = '240px'");
+    await becomes('240px', 'the full sidebar');
+    floatingWindow.openBrowse('about:blank');
+    await becomes('0px', 'the OCR Reader');
+    floatingWindow.closeBrowse();
+    await becomes('240px', 'the sidebar again');
+    await run("document.querySelector('.site-sidebar').remove()");
+    await becomes('0px', 'the sidebar gone');
+  });
+
+  await check('a drag moves the window without resizing it', async () => {
+    const host = floatingWindow.get();
+    const { screen } = require('electron');
+    const real = screen.getCursorScreenPoint;
+    let cursor = { x: 500, y: 100 };
+    screen.getCursorScreenPoint = () => cursor;
+    const before = host.getBounds();
+    try {
+      floatingWindow.startDrag();
+      cursor = { x: 440, y: 130 };
+      await waitFor(() => host.getBounds().x === before.x - 60, { label: 'the window to follow the cursor' });
+    } finally {
+      floatingWindow.endDrag();
+      screen.getCursorScreenPoint = real;
+    }
+    const after = { ...before, x: before.x - 60, y: before.y + 30 };
+    assert.deepEqual(host.getBounds(), after);
+    assert.deepEqual(settings.get().windowBounds, after);
+  });
+
   await check('the companion identifies itself in the user agent', async () => {
     const view = floatingWindow.get().contentView.children[0];
     const ua = await view.webContents.executeJavaScript('navigator.userAgent');

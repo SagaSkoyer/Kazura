@@ -472,7 +472,7 @@ export default function OcrReader() {
   const onDividerMove = (event: React.PointerEvent<HTMLDivElement>) => {
     if (!dragging.current) return;
     /* Released somewhere this document never heard about — over the pane above,
-       or over the window's own drag strip. `buttons` is the only witness a
+       or over the window's own title bar. `buttons` is the only witness a
        mouse leaves, and without this check the divider would follow a plain
        hover afterwards. */
     if (event.pointerType === "mouse" && event.buttons === 0) {
