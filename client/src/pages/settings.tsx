@@ -1,3 +1,4 @@
+import { softSelectContent, softSelectTrigger } from "@/components/ui/select";
 import { useEffect, useState } from "react";
 import { ChevronRight, Info, LogOut, Settings as SettingsIcon, User } from "lucide-react";
 
@@ -59,7 +60,7 @@ export default function SettingsPage() {
           <section className="space-y-3">
             <h3 className="flex items-center gap-2 text-sm font-semibold">
               Comics and OCR Reader
-              <span className="rounded-full border px-2 py-px text-2xs font-medium text-muted-foreground">
+              <span className="rounded-full bg-ui-button-soft px-2 py-px text-2xs font-medium text-muted-foreground">
                 this device only
               </span>
             </h3>
@@ -78,7 +79,7 @@ export default function SettingsPage() {
         <section className="space-y-3">
           <h3 className="flex items-center gap-2 text-sm font-semibold">
             Desktop app
-            <span className="rounded-full border px-2 py-px text-2xs font-medium text-muted-foreground">
+            <span className="rounded-full bg-ui-button-soft px-2 py-px text-2xs font-medium text-muted-foreground">
               this computer only
             </span>
           </h3>
@@ -192,7 +193,7 @@ function SiteSettings() {
         <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
           Basic
         </h3>
-        <div className="rounded-lg border bg-card/50">
+        <div className="soft-panel">
           <div className="flex items-center justify-between px-3 py-2.5">
             <span className="text-sm">Hide Text Underline</span>
             <Switch checked={hideUnderline} onCheckedChange={handleHideUnderlineChange} />
@@ -203,20 +204,20 @@ function SiteSettings() {
               untouched by hiding the control, so it comes straight back if the
               user switches to a language that has one. */}
           {languageHasReading(language) && (
-            <div className="border-t border-border/60 flex items-center justify-between px-3 py-2.5">
+            <div className="border-t border-ui-border-soft flex items-center justify-between px-3 py-2.5">
               <span className="text-sm">Hide Word Reading</span>
               <Switch checked={hideReading} onCheckedChange={handleHideReadingChange} />
             </div>
           )}
-          <div className="border-t border-border/60 flex items-center justify-between px-3 py-2.5">
+          <div className="border-t border-ui-border-soft flex items-center justify-between px-3 py-2.5">
             <span className="text-sm">Color Scheme</span>
             {/* The provider owns both halves: it sets the <html> class and
                 writes the localStorage copy. Device-local, so no request. */}
             <Select value={colorScheme} onValueChange={(scheme) => setColorScheme(scheme as ColorScheme)}>
-              <SelectTrigger className="w-[172px] h-8">
+              <SelectTrigger className={cn("w-[172px] h-8", softSelectTrigger)}>
                 <SelectValue />
               </SelectTrigger>
-              <SelectContent>
+              <SelectContent className={softSelectContent}>
                 {COLOR_SCHEME_OPTIONS.map((option) => (
                   <SelectItem key={option.value} value={option.value}>
                     {option.label}
@@ -225,7 +226,7 @@ function SiteSettings() {
               </SelectContent>
             </Select>
           </div>
-          <div className="border-t border-border/60 px-3 py-2.5">
+          <div className="border-t border-ui-border-soft px-3 py-2.5">
             <div className="flex items-center justify-between">
               <span className="text-sm">Reader Text Size</span>
               <span className="text-xs tabular-nums text-muted-foreground">{readerTextSize}%</span>
@@ -262,7 +263,7 @@ function SiteSettings() {
           Advanced
         </button>
         {advancedOpen && (
-          <div className="rounded-lg border bg-card/50">
+          <div className="soft-panel">
             <div className="flex items-center justify-between px-3 py-2.5">
               <div className="flex flex-col">
                 <span className="text-sm">Word-by-Word Navigator</span>
@@ -277,7 +278,7 @@ function SiteSettings() {
       </section>
 
       {/* --- Footer: Info + Sign Out --- */}
-      <div className="space-y-2 border-t border-border/60 pt-3">
+      <div className="space-y-2 pt-3">
         <button
           type="button"
           onClick={() => setShowInfoModal(true)}

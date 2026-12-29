@@ -54,6 +54,9 @@
   --ui-button-primary-text: var(--ui-n950);
   --ui-button-secondary: var(--ui-n700);
   --ui-button-secondary-hover: var(--ui-n600);
+  --ui-button-soft: var(--ui-n800);        /* borderless page controls */
+  --ui-button-soft-hover: var(--ui-n700);
+  --ui-border-soft: var(--ui-n800);        /* text box beside a soft button */
   --ui-focus-ring: var(--ui-n100);
   --ui-shadow-elevated: 0 8px 24px rgba(0, 0, 0, 0.45), inset 0 0 0 1px var(--ui-n700);
 
@@ -63,10 +66,11 @@
   --ui-font-read: "Noto Sans", "Noto Sans JP", "Noto Sans KR", "Noto Sans SC", "Noto Sans Devanagari", "Inter", system-ui, sans-serif;
   --ui-font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 
-  /* Seven steps on a 4px baseline. Use with `font:`. Weights are 400/500/600
+  /* Eight steps on a 4px baseline. Use with `font:`. Weights are 400/500/600
      only; bold is retired. Reading text (subtitles, the reader, a pop-up
      headword) is content, not chrome, and sizes itself outside this scale. */
   --ui-type-title:     600 28px/36px var(--ui-font-head);  /* page title        */
+  --ui-type-feature:   600 22px/28px var(--ui-font-head);  /* featured item, under a page title */
   --ui-type-section:   600 20px/28px var(--ui-font-head);  /* section heading   */
   --ui-type-component: 600 16px/24px var(--ui-font-ui);    /* card/dialog title */
   --ui-type-body:      400 14px/22px var(--ui-font-ui);    /* body, controls    */
@@ -78,6 +82,7 @@
   /* ---- Geometry ---- */
   --ui-radius-sm: 6px;    /* buttons, inputs, chips, nav rows */
   --ui-radius-md: 10px;   /* cards, grouped rows             */
+  --ui-radius-soft: 12px;  /* soft buttons, boxes, panels     */
   --ui-radius-lg: 14px;   /* dialogs, popovers, pop-ups      */
   --ui-space-1: 4px;
   --ui-space-2: 8px;
@@ -115,6 +120,9 @@
   --ui-button-primary-text: var(--ui-white);
   --ui-button-secondary: var(--ui-n100);
   --ui-button-secondary-hover: var(--ui-n300);
+  --ui-button-soft: var(--ui-n100);
+  --ui-button-soft-hover: var(--ui-n300);
+  --ui-border-soft: var(--ui-n600);        /* tone cannot carry it on white */
   --ui-focus-ring: var(--ui-n950);
   --ui-shadow-elevated: inset 0 0 0 1px var(--ui-n600);
 }

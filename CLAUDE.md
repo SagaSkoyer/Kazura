@@ -56,13 +56,23 @@ If the owning repository is not in the session, add it (or ask for it) rather
 than putting the change in the wrong one. Never put server code, or a detail of it,
 here: this repository is meant to be public.
 
-## Commit only to `beta`, never `main`
+## Branch off `beta`, target `beta`, never `main`
 
-In both repositories, commit and push to `beta` and no other branch. If the user
-asks for a pull request, set its base to `beta` explicitly rather than relying on
-the repository's default branch. **Only the user ever merges to `main`**: do not
-push to it, open a PR against it or merge into it, even when the work is
-finished and tested.
+In both repositories, always create a new feature branch off the latest
+`origin/beta`, never off `main` or the repository's default branch:
+
+```bash
+git fetch origin beta && git checkout --no-track -b <branch> origin/beta
+```
+
+If a session starts on a branch cut from `main`, move it onto `origin/beta`
+before editing. `beta` is also the target of everything that compares or merges:
+
+- set a pull request's base to `beta` explicitly; do not rely on the default branch
+- run diffs and reviews against it: `git diff origin/beta...HEAD`
+
+**Only the user ever merges to `main`**: do not push to it, open a PR against it
+or merge into it, even when the work is finished and tested.
 
 ## Keep the docs current
 
@@ -164,8 +174,8 @@ python tools/build_icons.py
 
 It also writes `extension/icons/logo-cream.png`, the same art cropped to its own
 ink rather than padded to a square, for the player splash's app bar and the
-mined page — both draw it bare, as the site's sidebar does, sized so the ink
-matches the sidebar's 36px box.
+mined page — both draw it bare, in a 36px box. The site's own sidebar carries no
+mark and no wordmark: its first row is Resume.
 
 The same run also writes the desktop companion's three icons, and they are the
 same **TwoTone** mark: `app.ico`, the static icon in the .exe, installer and
@@ -196,7 +206,7 @@ The script lives outside `extension/` on purpose: everything under
 **The extension's and desktop app's icons, and the site's tab icon, are TwoTone and everything else is
 bare cream, and that split is the point.** The mark ships with no background, so its ink has to survive
 whatever is behind it. Everywhere cream is kept — the popup app bar, the player
-splash, the site header, the signed-out word page — the surface behind it is one we
+splash, the mined page, the signed-out word page — the surface behind it is one we
 draw ourselves, and dark. Chrome's toolbar is not: `#F1F3F4` in light mode and
 `#292A2D` in dark, with `chrome://extensions` drawing the 48 and 128 on a white
 card. Cream `#F7F4EE` is 1.01:1 against the light one, which is to say gone.
@@ -252,7 +262,7 @@ desktop companion's windows and the Android Watch tab — comes from ONE file,
 `extension/ui-tokens.css`: eight neutrals (`--ui-n950` … `--ui-n100`), the
 semantic tokens built on them (`--ui-bg-primary`, `--ui-surface`,
 `--ui-text-secondary`, `--ui-border-strong`, `--ui-button-primary`,
-`--ui-focus-ring` …), seven type steps (`--ui-type-title` … `--ui-type-eyebrow`)
+`--ui-focus-ring` …), eight type steps (`--ui-type-title` … `--ui-type-eyebrow`)
 and the radius / spacing scale.
 
 - **Edit the canonical file and run `python tools/sync_ui_tokens.py`.** It
@@ -269,8 +279,8 @@ and the radius / spacing scale.
   shadcn names are mapped once in `client/src/index.css` for both schemes and
   Tailwind exposes the set as `ui-*` (`bg-ui-surface`, `text-ui-muted`).
 - **Type comes from the scale.** Tailwind's named sizes are remapped onto the
-  seven steps (`text-2xs` 11, `xs` 12, `support` 13, `sm` 14 body, `base`/`lg`
-  16, `xl` 20, `2xl`/`3xl` 28); weights are 400/500/600. Do not write a
+  eight steps (`text-2xs` 11, `xs` 12, `support` 13, `sm` 14 body, `base`/`lg`
+  16, `xl` 20, `feature` 22, `2xl`/`3xl` 28); weights are 400/500/600. Do not write a
   `text-[Npx]` arbitrary size or `font-bold`. `4xl`/`5xl` are the signed-out
   hero's display sizes only. Reading text (subtitles, the reader, a pop-up
   headword) is content and keeps its own sizing.
@@ -302,9 +312,10 @@ in sync. Reasoning in the traps section of `docs/project-overview.md`.
 
 When a surface needs a new component, copy the shape of the site's
 equivalent rather than inventing one — the popup's tile is the dashboard's
-"Start something" card, its settings are the Settings page's grouped rows, and
-the splash's app bar is the sidebar's brand block (the bare cream mark, no
-tile, beside the serif wordmark).
+feature card, its settings are the Settings page's grouped rows, and
+the splash's app bar is the brand block (the bare cream mark, no tile, beside
+the serif wordmark), which the site itself now draws only on the signed-out word
+page. Do not put it back on the sidebar: it was removed for simplicity.
 
 ## The colour scheme is a deliberate constraint — ask before adding a colour
 
@@ -882,7 +893,7 @@ behaves the same on all three surfaces. Change the reader and this together, or
 they drift — that is exactly how the two extension surfaces ended up with three
 different panels before.
 
-Left of the close button is the word's page (`/word/<code>/<word>`), an
+Left of the close button is the word's page (`/dict/<code>/<word>`), an
 external-link icon that always opens a **new tab** — on the reader as an
 `<a target="_blank">`, in the extension through `background.js`
 (`OPEN_WORD_PAGE`), the one context that knows `KAZURA_API_BASE`. Its
@@ -1179,8 +1190,8 @@ Chromium's own and a browser cannot reach it.
   reading a comic must stay free.
 
 **Comics has a library, and it points at the user's files.** `/comics`
-(`pages/comics.tsx`) is the Read library's shape — rows with a cover, progress
-and Continue / Start, and an Add Comic dialog — and `/comics/read/:id`
+(`pages/comics.tsx`) is the Read library's shape — rows with a cover and
+progress that open on a click, and an Add Comic dialog — and `/comics/read/:id`
 (`pages/comic-reader.tsx`) opens a volume at the page last read and saves the
 page on every turn. A volume is a **reference to the user's own file, never a
 copy**: Add Comic asks the app for its native picker, the app remembers each
@@ -1272,7 +1283,7 @@ same promise the desktop's screen grabs keep.
 reimplemented.** `@/pages/quick-reader` and `@/pages/word-lookup` each take two
 new optional props — `feed`, where text arrives from when it is not the
 companion's bridge (`@/lib/text-feed`), and `embedded`, which drops the page
-heading **and the input box with its Parse / Clear (Look up / Clear) controls**,
+heading **and the input box with its Parse / Clear controls (the Dictionary's search box)**,
 because every row spent on chrome in a third of a window is a row of the
 sentence being read, and here the camera IS the input — each crop replaces the
 passage, so a Clear would only clear what the next crop replaces. Nothing else
@@ -1487,8 +1498,7 @@ the OCR language pack for the script, and a missing one is reported as
 ## Align Subtitles is a port of the retimer, and the half that is not is why it exists
 
 Full runbook: `docs/desktop-companion.md`, "Align Subtitles". The sidebar's
-**Video** section is desktop only and holds two rows: **Watch Video** (above)
-and **Align Subtitles**, which takes a folder of videos and a folder of
+**Tools** section ends, on the desktop only, with **Align Subtitles**, which takes a folder of videos and a folder of
 subtitles, works out which subtitle belongs to which video by listening to the
 video, retimes it against that video's audio and muxes it back in.
 
@@ -1580,7 +1590,7 @@ the site, and do not add a page message that carries a path.** `pickFolder` (the
 OS picker) is the only thing that mints one.
 
 Being local is not licence to look local. The window is built from the site's
-own pieces and nothing else: the sidebar's brand block as an app bar, a serif
+own pieces and nothing else: the brand block as an app bar, a serif
 page title, the Settings page's grouped rows
 (`client/src/components/desktop-app.tsx`) with the popup's switch, the
 dictionary row's progress bar, and the popup's analyzer-download banner for

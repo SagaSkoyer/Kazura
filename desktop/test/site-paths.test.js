@@ -24,8 +24,8 @@ test('routes fall back to index.html and hashed assets do not', () => {
   assert.deepEqual(get('https://kazura.io/assets/index-abc.js'), {
     root: 'site', path: 'assets/index-abc.js', fallback: false,
   });
-  assert.equal(get('https://kazura.io/word/ja/%E8%B5%B0%E3%82%8B').path, 'word/ja/走る');
-  assert.equal(get('https://kazura.io/word/ja/%E8').path, 'index.html');
+  assert.equal(get('https://kazura.io/dict/ja/%E8%B5%B0%E3%82%8B').path, 'dict/ja/走る');
+  assert.equal(get('https://kazura.io/dict/ja/%E8').path, 'index.html');
 });
 
 test('the fonts come from the extension folder', () => {

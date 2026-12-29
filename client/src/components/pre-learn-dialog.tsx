@@ -600,7 +600,7 @@ export function PreLearnDialog({
             <p className="text-2xs text-muted-foreground/50">{elapsed}s elapsed</p>
             {variant === "page" && (
               <div className="flex justify-end pt-1">
-                <Button variant="outline" size="sm" onClick={() => handleOpenChange(false)}>
+                <Button variant="soft" size="sm" onClick={() => handleOpenChange(false)}>
                   Cancel
                 </Button>
               </div>
@@ -619,7 +619,7 @@ export function PreLearnDialog({
               </div>
             </div>
 
-            <div className="rounded-md bg-muted p-3 space-y-2">
+            <div className="rounded-xl bg-muted p-3 space-y-2">
               <p className="text-2xs text-muted-foreground font-medium uppercase tracking-wide">Full error detail</p>
               <pre className="text-xs text-foreground whitespace-pre-wrap break-all max-h-40 overflow-y-auto">
                 {rawError}
@@ -636,10 +636,10 @@ export function PreLearnDialog({
             </div>
 
             <div className="flex justify-end gap-2 pt-1">
-              <Button variant="outline" onClick={() => handleOpenChange(false)}>
+              <Button variant="soft" onClick={() => handleOpenChange(false)}>
                 Close
               </Button>
-              <Button onClick={handleRetry}>
+              <Button className="rounded-xl" onClick={handleRetry}>
                 Try Again
               </Button>
             </div>
@@ -653,6 +653,7 @@ export function PreLearnDialog({
               <Label htmlFor="pre-learn-sentence-count">Sentences to Pre-Learn ahead</Label>
               <Input
                 id="pre-learn-sentence-count"
+                className="border-ui-border-soft"
                 type="number"
                 min={1}
                 max={remainingSentences ?? undefined}
@@ -711,11 +712,12 @@ export function PreLearnDialog({
 
             <div className="flex justify-end gap-2 pt-2">
               {variant === "page" && (
-                <Button variant="outline" onClick={() => handleOpenChange(false)}>
+                <Button variant="soft" onClick={() => handleOpenChange(false)}>
                   Back
                 </Button>
               )}
               <Button
+                className="rounded-xl"
                 onClick={() => mutation.mutate()}
                 disabled={isLoading || mode === null || (!preflight && !preflightError)}
               >
@@ -729,7 +731,7 @@ export function PreLearnDialog({
 
   if (variant === "page") {
     return (
-      <div className="rounded-lg border bg-card p-6 max-w-md mx-auto space-y-4">
+      <div className="soft-panel p-6 max-w-md mx-auto space-y-4">
         <div className="flex flex-col space-y-1.5">
           <h2 className="flex items-center gap-2 text-lg font-semibold leading-none tracking-tight">
             {titleBlock}

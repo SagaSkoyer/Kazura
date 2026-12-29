@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue, softSelectContent, softSelectTrigger } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { Languages, Loader2 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
@@ -99,7 +99,7 @@ export default function Create() {
       <section className="space-y-3">
         <div className="flex items-center gap-2">
           <Languages className="h-5 w-5 text-primary" />
-          <h2 className="text-2xl font-semibold leading-none tracking-tight">Create</h2>
+          <h2 className="text-2xl font-semibold leading-none tracking-tight">Create Material</h2>
         </div>
         <p className="text-sm text-muted-foreground">
           Paste any article and we'll translate and grade it into reader-ready study material.
@@ -114,6 +114,7 @@ export default function Create() {
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder="Enter a title for your translation"
+            className="border-ui-border-soft"
             disabled={isTranslating}
           />
         </div>
@@ -125,37 +126,38 @@ export default function Create() {
             value={sourceText}
             onChange={(e) => setSourceText(e.target.value)}
             placeholder="Paste the text you want to read here..."
-            className="min-h-[200px]"
+            className="min-h-[200px] border-ui-border-soft"
             disabled={isTranslating}
           />
         </div>
 
-        <div className="flex justify-end items-center gap-3 pt-4">
+        <div className="flex flex-wrap justify-end items-center gap-3 pt-4">
           <Select
             value={translationMode}
             onValueChange={(value: "beginner" | "advanced") => setTranslationMode(value)}
             disabled={isTranslating}
           >
-            <SelectTrigger className="w-64">
+            <SelectTrigger className={`w-full sm:w-64 ${softSelectTrigger}`}>
               <SelectValue placeholder="Select translation mode" />
             </SelectTrigger>
-            <SelectContent>
+            <SelectContent className={softSelectContent}>
               <SelectItem value="beginner">Beginner (simplify language)</SelectItem>
               <SelectItem value="advanced">Intermediate+ (advanced language)</SelectItem>
             </SelectContent>
           </Select>
 
-          {/* Outline, same as the Quick Reader's Parse button: this is the
+          {/* Soft, same as the Quick Reader's Parse button: this is the
               page's primary action and it greys out the same way when there is
               nothing to translate yet. Keep the two in step. */}
           <Button
-            variant="outline"
+            variant="soft"
+            className="w-full sm:w-auto"
             onClick={handleSubmit}
             disabled={isTranslating || !title.trim() || !sourceText.trim()}
           >
             {isTranslating ? (
               <>
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                <Loader2 className="h-4 w-4 animate-spin" />
                 Translating...
               </>
             ) : (

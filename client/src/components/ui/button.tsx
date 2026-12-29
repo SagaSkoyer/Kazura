@@ -16,6 +16,9 @@ const buttonVariants = cva(
           "border border-input bg-background hover:bg-accent hover:text-accent-foreground",
         secondary:
           "bg-secondary text-secondary-foreground hover:bg-secondary/80",
+        // The signed-out hero's Discord / Get Started look: a quiet fill, no edge.
+        soft:
+          "rounded-xl bg-ui-button-soft font-semibold text-ui-text hover:bg-ui-button-soft-hover",
         ghost: "hover:bg-accent hover:text-accent-foreground",
         link: "text-primary underline-offset-4 hover:underline",
       },
@@ -26,6 +29,8 @@ const buttonVariants = cva(
         icon: "h-10 w-10",
       },
     },
+    // After the size, so `sm` and `lg` do not square a soft button off.
+    compoundVariants: [{ variant: "soft", className: "rounded-xl" }],
     defaultVariants: {
       variant: "default",
       size: "default",

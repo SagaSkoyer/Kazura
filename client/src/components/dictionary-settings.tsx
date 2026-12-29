@@ -422,7 +422,7 @@ export function DictionarySettings({
       <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
         Dictionaries
       </h3>
-      <div className="rounded-lg border bg-card/50">
+      <div className="soft-panel">
         {loading && rows.length === 0 ? (
           <div className="px-3 py-2.5 text-sm text-muted-foreground">Loading…</div>
         ) : rows.length === 0 ? (
@@ -464,7 +464,7 @@ export function DictionarySettings({
                 }}
                 className={
                   "flex items-center justify-between gap-3 px-3 py-2.5" +
-                  (index > 0 ? " border-t border-border/60" : "") +
+                  (index > 0 ? " border-t border-ui-border-soft" : "") +
                   (dragging === index ? " opacity-50" : "")
                 }
               >
@@ -556,7 +556,7 @@ export function DictionarySettings({
                    * either. */
                   <Button
                     size="sm"
-                    variant={isLocal ? "outline" : "default"}
+                    variant="soft"
                     className="h-8 shrink-0"
                     onClick={() => (isLocal ? drop(dict) : add(dict))}
                   >
@@ -584,7 +584,7 @@ export function DictionarySettings({
         />
         <Button
           size="sm"
-          variant="outline"
+          variant="soft"
           className="h-8"
           disabled={uploading}
           onClick={() => fileInput.current?.click()}
@@ -605,14 +605,14 @@ export function DictionarySettings({
            or another app's export pastes this plus their data and asks for the
            file. Hence plain text in one block and a Copy button, rather than a
            formatted help page. */
-        <div className="mx-1 mt-1.5 rounded-md border bg-muted/40">
-          <div className="flex items-center justify-between gap-2 border-b border-border/60 px-2.5 py-1.5">
+        <div className="soft-panel mx-1 mt-1.5">
+          <div className="flex items-center justify-between gap-2 border-b border-ui-border-soft px-2.5 py-1.5">
             <span className="text-2xs text-muted-foreground">
               Copy this and give it to an AI assistant with your word list to get a file in this format.
             </span>
             <Button
               size="sm"
-              variant="outline"
+              variant="soft"
               className="h-7 shrink-0 px-2 text-xs"
               onClick={async () => {
                 try {

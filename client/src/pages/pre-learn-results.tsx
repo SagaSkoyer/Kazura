@@ -1,3 +1,4 @@
+import { softSelectContent, softSelectTrigger } from "@/components/ui/select";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { useLocation, useRoute } from "wouter";
@@ -308,7 +309,7 @@ function EditableField({
           else if (e.key === "Escape") { e.preventDefault(); setDraft(value); setEditing(false); }
         }}
         onBlur={commit}
-        className="w-full resize-y rounded border border-input bg-background px-1.5 py-1 text-sm leading-snug focus:outline-none focus:ring-1 focus:ring-ring"
+        className="w-full resize-y rounded-lg border border-ui-border-soft bg-background px-1.5 py-1 text-sm leading-snug focus:outline-none focus:ring-1 focus:ring-ring"
       />
     );
   }
@@ -1305,7 +1306,7 @@ export default function PreLearnResults() {
             above the title, and Generate Sentences / Export are in the corner
             of the panel below — which is what gives the bars the width they
             need. Mark All Pre-Learned sits under Export there. */}
-        <div className="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_auto] gap-4 items-center border-b pb-4">
+        <div className="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_auto] gap-4 items-center pb-2">
           {/* Left column */}
           <div className="space-y-1">
             <Button
@@ -1358,7 +1359,7 @@ export default function PreLearnResults() {
             headed by the count they move and ended by Generate Sentences.
             Sentence choice: what is left of them once that count is settled,
             and Export. */}
-        <div className="border rounded-md p-3 sm:p-4 space-y-3 bg-muted/30">
+        <div className="soft-panel p-3 sm:p-4 space-y-3">
           <div className="flex items-start justify-between gap-3 flex-wrap">
             {/* The headline count, sitting with the controls that move it: the
                 expected use of this panel is to nudge a filter and watch this
@@ -1406,10 +1407,11 @@ export default function PreLearnResults() {
               <div className="flex flex-col items-stretch gap-2">
                 <Button
                   size="sm"
+                  className="rounded-xl"
                   onClick={() => setExportOpen(true)}
                   disabled={selectedRows.length === 0}
                 >
-                  <Download className="h-4 w-4 mr-2" />
+                  <Download className="h-4 w-4" />
                   Export
                 </Button>
                 <MarkAllPreLearnedButton
@@ -1427,13 +1429,14 @@ export default function PreLearnResults() {
               <div className="flex flex-col items-stretch gap-1.5 w-56">
                 <Button
                   size="sm"
+                  className="rounded-xl"
                   onClick={handleGenerate}
                   disabled={generating || selectedRows.length === 0}
                 >
                   {generating ? (
-                    <><Loader2 className="h-4 w-4 mr-2 animate-spin" />Generating…</>
+                    <><Loader2 className="h-4 w-4 animate-spin" />Generating…</>
                   ) : (
-                    <><Wand2 className="h-4 w-4 mr-2" />Generate Sentences</>
+                    <><Wand2 className="h-4 w-4" />Generate Sentences</>
                   )}
                 </Button>
                 {generating && (
@@ -1474,12 +1477,12 @@ export default function PreLearnResults() {
                 <span>Only include words that are</span>
                 <Select value={frequencyTier} onValueChange={setFrequencyTier}>
                   <SelectTrigger
-                    className="h-8 w-[220px]"
+                    className={`h-8 w-[220px] ${softSelectTrigger}`}
                     disabled={!frequencyFilterEnabled || generating}
                   >
                     <SelectValue />
                   </SelectTrigger>
-                  <SelectContent>
+                  <SelectContent className={softSelectContent}>
                     {FREQUENCY_TIERS.map((t) => (
                       <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>
                     ))}
@@ -1542,10 +1545,10 @@ export default function PreLearnResults() {
                 }}
                 disabled={generating}
               >
-                <SelectTrigger className="h-8 w-[240px]" disabled={generating}>
+                <SelectTrigger className={`h-8 w-[240px] ${softSelectTrigger}`} disabled={generating}>
                   <SelectValue />
                 </SelectTrigger>
-                <SelectContent>
+                <SelectContent className={softSelectContent}>
                   {ORDER_OPTIONS.map((o) => (
                     <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
                   ))}
@@ -1574,10 +1577,10 @@ export default function PreLearnResults() {
                 value={deckOrderBy}
                 onValueChange={(v) => setDeckOrderBy(v as OrderKey)}
               >
-                <SelectTrigger className="h-8 w-[240px]">
+                <SelectTrigger className={`h-8 w-[240px] ${softSelectTrigger}`}>
                   <SelectValue />
                 </SelectTrigger>
-                <SelectContent>
+                <SelectContent className={softSelectContent}>
                   {ORDER_OPTIONS.map((o) => (
                     <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
                   ))}
@@ -1624,7 +1627,7 @@ export default function PreLearnResults() {
                   const n = parseInt(e.target.value, 10);
                   setWordsLimit(Number.isNaN(n) ? 0 : Math.max(0, Math.min(sliderMax, n)));
                 }}
-                className="h-8 w-24 text-center"
+                className="h-8 w-24 text-center border-ui-border-soft"
               />
               <span className="text-xs text-muted-foreground whitespace-nowrap">
                 of {sliderMax}
@@ -1658,7 +1661,7 @@ export default function PreLearnResults() {
                 value={examplesPerWordInput}
                 disabled={adjustingExamples}
                 onChange={(e) => setExamplesPerWordInput(e.target.value)}
-                className="h-8 w-16 text-center"
+                className="h-8 w-16 text-center border-ui-border-soft"
               />
               <span>example{examplesPerWordSetting === 1 ? "" : "s"} per word</span>
               {/* Explicit rather than on-change: typing "3" over a "1" passes
@@ -1667,15 +1670,15 @@ export default function PreLearnResults() {
               {(examplesNeedApply || adjustingExamples) && (
                 <Button
                   size="sm"
-                  variant="outline"
+                  variant="soft"
                   className="h-8"
                   onClick={handleApplyExamplesPerWord}
                   disabled={adjustingExamples}
                 >
                   {adjustingExamples ? (
-                    <><Loader2 className="h-4 w-4 mr-2 animate-spin" />Updating…</>
+                    <><Loader2 className="h-4 w-4 animate-spin" />Updating…</>
                   ) : (
-                    <><Wand2 className="h-4 w-4 mr-2" />Apply</>
+                    <><Wand2 className="h-4 w-4" />Apply</>
                   )}
                 </Button>
               )}
@@ -1707,7 +1710,7 @@ export default function PreLearnResults() {
                 the slack goes to whichever column is widest here on purpose:
                 Word on the word-choice step, Example Sentence once sentences
                 exist. */}
-            <div className="border rounded-md">
+            <div className="overflow-hidden rounded-xl border border-ui-border-soft [&_tr]:border-ui-border-soft [.color-scheme-contrast_&_tr]:border-ui-border">
               <Table className="table-fixed">
                 <TableHeader>
                   <TableRow>

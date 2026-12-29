@@ -1,6 +1,5 @@
 import { useMemo, useState, useRef } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -8,7 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue, softSelectContent, softSelectTrigger } from "@/components/ui/select";
 import { Link } from "wouter";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -35,6 +34,11 @@ interface ParsedFileData {
   totalRows: number;
 }
 
+/* Both lists' tables: the soft outline of the search boxes above them, on the
+ * rows too. eReader - Contrast keeps its light dividers between rows. */
+const SOFT_TABLE =
+  "overflow-hidden rounded-xl border border-ui-border-soft [&_tr]:border-ui-border-soft [.color-scheme-contrast_&_tr]:border-ui-border";
+
 type FileImportStep = 'idle' | 'parsing' | 'selecting' | 'importing';
 type ImportTab = 'paste' | 'file' | 'anki';
 
@@ -59,7 +63,7 @@ const addWordSchema = z.object({
 
 type AddWordForm = z.infer<typeof addWordSchema>;
 
-/* A listed word opens its own page (`/word/<code>/<word>`), in this tab: the
+/* A listed word opens its own page (`/dict/<code>/<word>`), in this tab: the
  * list is a place to browse from, not something being read. */
 function WordPageLink({ word, language }: { word: string; language: string }) {
   const href = wordUrl(word, language);
@@ -478,14 +482,10 @@ export default function Vocabulary() {
   if (isLoading) {
     return (
       <div className="space-y-6">
-        <Card>
-          <CardContent className="p-6">
-            <div className="animate-pulse space-y-4">
-              <div className="h-8 bg-muted rounded w-1/3"></div>
-              <div className="h-64 bg-muted rounded"></div>
-            </div>
-          </CardContent>
-        </Card>
+        <div className="animate-pulse space-y-4">
+          <div className="h-8 w-1/3 rounded-xl bg-ui-button-soft"></div>
+          <div className="h-64 rounded-xl bg-ui-button-soft"></div>
+        </div>
       </div>
     );
   }
@@ -526,30 +526,30 @@ export default function Vocabulary() {
                 )}
               </ul>
               <div className="flex justify-end pt-2">
-                <Button onClick={closeImportDialog}>Done</Button>
+                <Button className="rounded-xl" onClick={closeImportDialog}>Done</Button>
               </div>
             </div>
           ) : (
           <>
           {/* Tab toggle */}
-          <div className="flex rounded-lg border border-border p-1 gap-1">
+          <div className="flex rounded-xl border border-ui-border-soft p-1 gap-1">
             <button
               onClick={() => setImportTab('paste')}
-              className={`flex-1 flex items-center justify-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition-colors ${importTab === 'paste' ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground hover:bg-muted'}`}
+              className={`flex-1 flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${importTab === 'paste' ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground hover:bg-muted'}`}
             >
               <ClipboardList className="h-4 w-4" />
               Paste
             </button>
             <button
               onClick={() => { setImportTab('file'); setFileImportStep('idle'); }}
-              className={`flex-1 flex items-center justify-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition-colors ${importTab === 'file' ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground hover:bg-muted'}`}
+              className={`flex-1 flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${importTab === 'file' ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground hover:bg-muted'}`}
             >
               <Upload className="h-4 w-4" />
               File
             </button>
             <button
               onClick={handleAnkiTabSelected}
-              className={`flex-1 flex items-center justify-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition-colors ${importTab === 'anki' ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground hover:bg-muted'}`}
+              className={`flex-1 flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${importTab === 'anki' ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground hover:bg-muted'}`}
             >
               <Link2 className="h-4 w-4" />
               Anki
@@ -566,7 +566,7 @@ export default function Vocabulary() {
                 placeholder={`単語\n言葉\n日本語\n...`}
                 value={pasteText}
                 onChange={(e) => setPasteText(e.target.value)}
-                className="japanese-text min-h-[200px] font-mono text-sm"
+                className="japanese-text min-h-[200px] font-mono text-sm border-ui-border-soft"
                 autoFocus
               />
               <p className="text-xs text-muted-foreground">
@@ -574,13 +574,14 @@ export default function Vocabulary() {
               </p>
               <div className="flex justify-end gap-2">
                 <Button
-                  variant="outline"
+                  variant="soft"
                   onClick={closeImportDialog}
                   disabled={pasteImportMutation.isPending}
                 >
                   Cancel
                 </Button>
                 <Button
+                  className="rounded-xl"
                   onClick={() => pasteImportMutation.mutate(pasteText)}
                   disabled={pasteWordCount === 0 || pasteImportMutation.isPending}
                 >
@@ -602,7 +603,7 @@ export default function Vocabulary() {
                     Supports <strong>.csv</strong>, <strong>.txt</strong> (tab-delimited), and <strong>.apkg</strong> (Anki) files.
                   </p>
                   <div
-                    className="border-2 border-dashed border-border rounded-lg p-10 text-center cursor-pointer hover:border-primary hover:bg-muted transition-colors"
+                    className="border-2 border-dashed border-border rounded-xl p-10 text-center cursor-pointer hover:border-primary hover:bg-muted transition-colors"
                     onClick={() => fileInputRef.current?.click()}
                     onDragOver={(e) => e.preventDefault()}
                     onDrop={(e) => { e.preventDefault(); handleFilePicked(e.dataTransfer.files?.[0]); }}
@@ -640,10 +641,10 @@ export default function Vocabulary() {
                     value={String(selectedColumnIndex)}
                     onValueChange={(v) => setSelectedColumnIndex(Number(v))}
                   >
-                    <SelectTrigger className="w-full">
+                    <SelectTrigger className={`w-full ${softSelectTrigger}`}>
                       <SelectValue placeholder="Select column…" />
                     </SelectTrigger>
-                    <SelectContent>
+                    <SelectContent className={softSelectContent}>
                       {parsedFile.columns.map((col, i) => (
                         <SelectItem key={i} value={String(i)}>
                           <span className="font-medium">{col}</span>
@@ -656,7 +657,8 @@ export default function Vocabulary() {
                   </Select>
 
                   {/* Preview table */}
-                  <div className="border rounded-md overflow-auto max-h-52">
+                  <div className={SOFT_TABLE}>
+                  <div className="overflow-auto max-h-52">
                     <Table
                       className="table-fixed"
                       style={{ width: `${parsedFile.columns.length * 10}rem` }}
@@ -689,6 +691,7 @@ export default function Vocabulary() {
                       </TableBody>
                     </Table>
                   </div>
+                  </div>
                   {parsedFile.totalRows > 5 && (
                     <p className="text-xs text-muted-foreground text-right">
                       Showing 5 of {parsedFile.totalRows} rows
@@ -696,10 +699,11 @@ export default function Vocabulary() {
                   )}
 
                   <div className="flex justify-end gap-2 pt-2">
-                    <Button variant="outline" onClick={closeImportDialog}>
+                    <Button variant="soft" onClick={closeImportDialog}>
                       Cancel
                     </Button>
                     <Button
+                      className="rounded-xl"
                       onClick={() => commitImportMutation.mutate({
                         sessionId: parsedFile.sessionId,
                         columnIndex: selectedColumnIndex,
@@ -776,10 +780,10 @@ export default function Vocabulary() {
                   <div className="space-y-1">
                     <p className="text-sm text-muted-foreground">Deck to import from:</p>
                     <Select value={ankiDeck ?? undefined} onValueChange={handleAnkiDeckSelected}>
-                      <SelectTrigger>
+                      <SelectTrigger className={softSelectTrigger}>
                         <SelectValue placeholder="Select a deck…" />
                       </SelectTrigger>
-                      <SelectContent>
+                      <SelectContent className={softSelectContent}>
                         {ankiConnection.decks.map((name) => (
                           <SelectItem key={name} value={name}>
                             {name}
@@ -810,10 +814,10 @@ export default function Vocabulary() {
                               value={ankiSelectedField ?? undefined}
                               onValueChange={setAnkiSelectedField}
                             >
-                              <SelectTrigger>
+                              <SelectTrigger className={softSelectTrigger}>
                                 <SelectValue placeholder="Select a field…" />
                               </SelectTrigger>
-                              <SelectContent>
+                              <SelectContent className={softSelectContent}>
                                 {ankiFieldNames.map((name) => (
                                   <SelectItem key={name} value={name}>
                                     {name}
@@ -831,10 +835,11 @@ export default function Vocabulary() {
                         </>
                       )}
                       <div className="flex justify-end gap-2">
-                        <Button variant="outline" onClick={closeImportDialog}>
+                        <Button variant="soft" onClick={closeImportDialog}>
                           Cancel
                         </Button>
                         <Button
+                          className="rounded-xl"
                           onClick={() => pasteImportMutation.mutate(ankiWords.join('\n'))}
                           disabled={ankiWords.length === 0 || pasteImportMutation.isPending}
                         >
@@ -859,8 +864,10 @@ export default function Vocabulary() {
         <h1 className="text-2xl font-semibold leading-none tracking-tight">Your Vocabulary</h1>
       </div>
 
-      <Card className="border-none shadow-none">
-        <CardHeader>
+      {/* No card around either list: the soft controls are the card's own tone
+          and would vanish on one. */}
+      <section className="space-y-4">
+        <div>
           {/* The search field sits on this row rather than above the table:
               it acts on the same list the buttons beside it do, so it belongs
               in the same line of controls. The magnifying glass is inside the
@@ -874,28 +881,28 @@ export default function Vocabulary() {
                 placeholder="Search vocabulary..."
                 value={search}
                 onChange={(e) => handleSearchChange(e.target.value)}
-                className="h-9 pl-9"
+                className="h-9 pl-9 border-ui-border-soft"
               />
             </div>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <Button
-                variant="outline"
+                variant="soft"
                 size="sm"
                 onClick={() => setIsImportDialogOpen(true)}
-                className="flex items-center gap-2 h-9"
+                className="rounded-xl"
               >
                 <FileInput className="h-4 w-4" />
                 Import Vocabulary
               </Button>
               <Button
-                variant="destructive"
+                variant="soft"
                 size="sm"
                 onClick={handleClearVocabulary}
                 disabled={clearVocabularyMutation.isPending}
-                className="flex items-center gap-2 h-9"
+                className="rounded-xl"
               >
                 {clearVocabularyMutation.isPending ? (
-                  <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
+                  <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-current"></div>
                 ) : (
                   <Trash2 className="h-4 w-4" />
                 )}
@@ -903,8 +910,8 @@ export default function Vocabulary() {
               </Button>
               <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
                 <DialogTrigger asChild>
-                  <Button size="sm" className="h-9">
-                    <Plus className="h-4 w-4 mr-2" />
+                  <Button variant="soft" size="sm">
+                    <Plus className="h-4 w-4" />
                     Add Word
                   </Button>
                 </DialogTrigger>
@@ -921,7 +928,7 @@ export default function Vocabulary() {
                         <FormItem>
                           <FormLabel>{selectedLanguage} Word</FormLabel>
                           <FormControl>
-                            <Input {...field} placeholder="単語" className="japanese-text" />
+                            <Input {...field} placeholder="単語" className="japanese-text border-ui-border-soft" />
                           </FormControl>
                           <FormMessage />
                         </FormItem>
@@ -934,7 +941,7 @@ export default function Vocabulary() {
                         <FormItem>
                           <FormLabel>Reading (Optional)</FormLabel>
                           <FormControl>
-                            <Input {...field} placeholder="たんご" className="japanese-text" />
+                            <Input {...field} placeholder="たんご" className="japanese-text border-ui-border-soft" />
                           </FormControl>
                           <FormMessage />
                         </FormItem>
@@ -947,7 +954,7 @@ export default function Vocabulary() {
                         <FormItem>
                           <FormLabel>{meaningLanguage} Meaning</FormLabel>
                           <FormControl>
-                            <Textarea {...field} placeholder="word, vocabulary" />
+                            <Textarea {...field} placeholder="word, vocabulary" className="border-ui-border-soft" />
                           </FormControl>
                           <FormMessage />
                         </FormItem>
@@ -962,6 +969,7 @@ export default function Vocabulary() {
                           <FormControl>
                             <Input 
                               type="number" 
+                              className="border-ui-border-soft"
                               {...field} 
                               onChange={(e) => field.onChange(e.target.value ? parseInt(e.target.value) : undefined)}
                               placeholder="1000" 
@@ -972,10 +980,10 @@ export default function Vocabulary() {
                       )}
                     />
                     <div className="flex justify-end space-x-2">
-                      <Button type="button" variant="outline" onClick={() => setIsAddDialogOpen(false)}>
+                      <Button type="button" variant="soft" onClick={() => setIsAddDialogOpen(false)}>
                         Cancel
                       </Button>
-                      <Button type="submit" disabled={addWordMutation.isPending}>
+                      <Button type="submit" className="rounded-xl" disabled={addWordMutation.isPending}>
                         {addWordMutation.isPending ? "Adding..." : "Add Word"}
                       </Button>
                     </div>
@@ -985,8 +993,8 @@ export default function Vocabulary() {
               </Dialog>
             </div>
           </div>
-        </CardHeader>
-        <CardContent>
+        </div>
+        <div>
           <div className="space-y-4">
             {/* table-fixed, for the same reason the Pre-Learn results table is
                 (see the comment above its <Table> in pre-learn-results.tsx):
@@ -998,13 +1006,13 @@ export default function Vocabulary() {
                 reach. Fixed layout takes these header widths literally and
                 the truncation in the cell bites instead. Do not take the fixed
                 layout off without giving those cells a width some other way. */}
-            <div className="rounded-md border">
+            <div className={SOFT_TABLE}>
               <Table className="table-fixed">
                 <TableHeader>
                   <TableRow>
                     <TableHead className="w-[30%]">Word</TableHead>
-                    <TableHead className="w-[58%]">Definition</TableHead>
-                    <TableHead className="w-[12%] text-right">Actions</TableHead>
+                    <TableHead>Definition</TableHead>
+                    <TableHead className="w-24 text-right">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -1043,13 +1051,10 @@ export default function Vocabulary() {
 
             {/* Pagination Controls */}
             {filteredVocabulary.length > wordsPerPage && (
-              <div className="flex items-center justify-between">
-                <div className="text-sm text-muted-foreground">
-                  Showing {startIndex + 1}-{Math.min(endIndex, filteredVocabulary.length)} of {filteredVocabulary.length} words
-                </div>
+              <div className="flex justify-end">
                 <div className="flex items-center space-x-2">
                   <Button
-                    variant="outline"
+                    variant="soft"
                     size="sm"
                     onClick={() => setCurrentPage(currentPage - 1)}
                     disabled={currentPage === 1}
@@ -1072,10 +1077,10 @@ export default function Vocabulary() {
                       return (
                         <Button
                           key={pageNumber}
-                          variant={currentPage === pageNumber ? "default" : "outline"}
+                          variant={currentPage === pageNumber ? "default" : "soft"}
                           size="sm"
                           onClick={() => setCurrentPage(pageNumber)}
-                          className="w-10"
+                          className="w-10 rounded-xl"
                         >
                           {pageNumber}
                         </Button>
@@ -1083,7 +1088,7 @@ export default function Vocabulary() {
                     })}
                   </div>
                   <Button
-                    variant="outline"
+                    variant="soft"
                     size="sm"
                     onClick={() => setCurrentPage(currentPage + 1)}
                     disabled={currentPage === totalPages}
@@ -1098,34 +1103,34 @@ export default function Vocabulary() {
               Total vocabulary: {vocabulary.length} words
             </div>
           </div>
-        </CardContent>
-      </Card>
+        </div>
+      </section>
 
       {/* Blocked Words Section */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-xl text-destructive">Blocked Words</CardTitle>
+      <section className="space-y-4 pt-6">
+        <div className="space-y-1.5">
+          <h2 className="text-xl font-semibold leading-none tracking-tight">Blocked Words</h2>
           <p className="text-sm text-muted-foreground">Words you've blocked from appearing in recommendations</p>
-        </CardHeader>
-        <CardContent>
+        </div>
+        <div>
           {isBlockedLoading ? (
             <div className="animate-pulse space-y-4">
-              <div className="h-8 bg-muted rounded w-1/3"></div>
-              <div className="h-64 bg-muted rounded"></div>
+              <div className="h-8 bg-ui-button-soft rounded-xl w-1/3"></div>
+              <div className="h-64 bg-ui-button-soft rounded-xl"></div>
             </div>
           ) : (
             <div className="space-y-4">
-              <div className="flex items-center space-x-2">
-                <Search className="h-4 w-4 text-muted-foreground" />
+              <div className="relative w-full sm:w-[18rem]">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
                   placeholder="Search blocked words..."
                   value={blockedSearch}
                   onChange={(e) => handleBlockedSearchChange(e.target.value)}
-                  className="max-w-sm"
+                  className="h-9 pl-9 border-ui-border-soft"
                 />
               </div>
 
-              <div className="rounded-md border">
+              <div className={SOFT_TABLE}>
                 <Table>
                   <TableHeader>
                     <TableRow>
@@ -1148,12 +1153,15 @@ export default function Vocabulary() {
                           </TableCell>
                           <TableCell className="text-right">
                             <Button
-                              variant="outline"
+                              variant="ghost"
                               size="sm"
                               onClick={() => unblockWordMutation.mutate(word.word)}
                               disabled={unblockWordMutation.isPending}
+                              className="text-destructive hover:text-destructive/80"
+                              title="Unblock word"
+                              aria-label="Unblock word"
                             >
-                              Unblock
+                              <Trash2 className="h-4 w-4" />
                             </Button>
                           </TableCell>
                         </TableRow>
@@ -1165,13 +1173,10 @@ export default function Vocabulary() {
 
               {/* Blocked Words Pagination Controls */}
               {filteredBlockedWords.length > wordsPerPage && (
-                <div className="flex items-center justify-between">
-                  <div className="text-sm text-muted-foreground">
-                    Showing {blockedStartIndex + 1}-{Math.min(blockedEndIndex, filteredBlockedWords.length)} of {filteredBlockedWords.length} blocked words
-                  </div>
+                <div className="flex justify-end">
                   <div className="flex items-center space-x-2">
                     <Button
-                      variant="outline"
+                      variant="soft"
                       size="sm"
                       onClick={() => setBlockedCurrentPage(blockedCurrentPage - 1)}
                       disabled={blockedCurrentPage === 1}
@@ -1194,10 +1199,10 @@ export default function Vocabulary() {
                         return (
                           <Button
                             key={pageNumber}
-                            variant={blockedCurrentPage === pageNumber ? "default" : "outline"}
+                            variant={blockedCurrentPage === pageNumber ? "default" : "soft"}
                             size="sm"
                             onClick={() => setBlockedCurrentPage(pageNumber)}
-                            className="w-10"
+                            className="w-10 rounded-xl"
                           >
                             {pageNumber}
                           </Button>
@@ -1205,7 +1210,7 @@ export default function Vocabulary() {
                       })}
                     </div>
                     <Button
-                      variant="outline"
+                      variant="soft"
                       size="sm"
                       onClick={() => setBlockedCurrentPage(blockedCurrentPage + 1)}
                       disabled={blockedCurrentPage === blockedTotalPages}
@@ -1221,8 +1226,8 @@ export default function Vocabulary() {
               </div>
             </div>
           )}
-        </CardContent>
-      </Card>
+        </div>
+      </section>
     </div>
   );
 }

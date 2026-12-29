@@ -11,8 +11,9 @@ a visual novel, a launcher, anything with no caption track and no DOM.
     hotkey  ->  drag a box  ->  Google Lens  ->  Quick Reader   (Parse Text)
                                              ->  Word Lookup    (Word Lookup)
 
-The sidebar's **Video** section is the other half of the app, and it is desktop
-only:
+Two more sidebar rows are the other half of the app. **Watch Video** sits under
+**Watch** (the Android app has it too) and **Align Subtitles** under **Tools**
+(desktop only):
 
 * **Watch Video** hosts the extension's **local video player** — the same
   `extension/player.html`, unchanged, also on the tray's *Open video player*.
@@ -75,11 +76,12 @@ have to work whatever the site is showing, or failing to show.
 
 **Everything else the companion adds, the site draws.** Inside the companion
 (`isDesktopCompanion()`, the user-agent suffix) the site's sidebar grows a
-**Video** section above Content — **Watch Video** and **Align Subtitles** —
-and **Parse Text / Word Lookup** at its foot, and the Settings page grows a
+**Watch** section above Read, holding **Watch Video**, plus **Align Subtitles**
+at the end of Tools and **Parse Text / Word Lookup** at its foot, and the Settings page grows a
 **Desktop app** group beside the site's own settings
-(`client/src/components/desktop-app.tsx`). The Video section is drawn only in
-the companion, its heading included: both rows open a window of the app's own,
+(`client/src/components/desktop-app.tsx`). The Watch section, heading
+included, is drawn only in the two apps and Align Subtitles only in the
+companion: both rows open a window of the app's own,
 and on the website there is nothing listening to either. One sidebar with a desktop
 variant rather than two copies: the nav, the language picker and Resume are
 shared, and two copies would drift.
@@ -141,13 +143,14 @@ another view. There was a grip glyph here instead until it became clear that a
 the wheel across its whole rectangle,** transparent or not. So the renderer
 measures `.chrome`'s bottom edge and reports *only* the height (`shell:height`,
 `setControlsHeight`); the width is always the window's. The cost is real and
-accepted: the top ~34px of the site cannot be clicked or scrolled, which over
-the sidebar clips the upper half of the brand button. That is what a title bar
-costs, and it is the reason nothing but the icons' own height may be added to
+accepted: the top ~34px of the site cannot be clicked or scrolled. That is what
+a title bar costs, and it is the reason nothing but the icons' own height may be added to
 the strip — do not pad it, and do not give it a background to make it look like
-a bar. (The site is not asked to leave room for it either: a companion-only
-rule on the site is the thing this app does not do, and the window meets site
-builds older than itself.)
+a bar. The site leaves room for it in one place: inside the companion the sidebar
+starts 36px down (`pt-9` in `client/src/components/layout/header.tsx`) instead
+of 16, because its first row is a button (Resume, or Watch Video) and the strip
+took the upper half of it. If the strip grows, grow that with it. No other page
+content makes room, and none should.
 
 **A site older than this has no buttons.** Its sidebar has no capture buttons
 and no Watch Video, and its Settings is a dialog with no Desktop app group. The
@@ -733,7 +736,7 @@ install rather than failing vaguely. A machine with no engine at all answers
 
 ## Align Subtitles
 
-The sidebar's second Video row. A folder of videos and a folder of subtitles go
+The last row of the sidebar's Tools section, desktop only. A folder of videos and a folder of subtitles go
 in; each video comes out in the output folder with its own subtitle identified,
 retimed by up to three engines and muxed in as a selectable track.
 
@@ -1097,9 +1100,9 @@ is assembled from the site's pieces and introduces none of its own:
 
 | Part | What it is a copy of |
 |---|---|
-| app bar | the sidebar brand block — bare cream mark, no tile, serif wordmark — exactly as the player's splash wears it (`.appbar`, `extension/player.css`) |
+| app bar | the brand block — bare cream mark, no tile, serif wordmark — exactly as the player's splash wears it (`.appbar`, `extension/player.css`) |
 | page head | the Settings page's `text-2xl` serif title over the dashboard's muted lede |
-| a section | the Settings page's grouped rows: an uppercase sans label over a `rounded-lg border bg-card/50` box of hairline-separated rows (`client/src/components/desktop-app.tsx`, the site's own Desktop-app group) |
+| a section | the Settings page's grouped rows: an uppercase sans label over a borderless `.soft-panel` box of hairline-separated rows (`client/src/components/desktop-app.tsx`, the site's own Desktop-app group) |
 | toggles | `components/ui/switch.tsx`, via `.switch-input` in `extension/popup.css` |
 | buttons | the site's primary, and the dictionary list's ghost (`.dictbtn`) |
 | install banner | the popup's analyzer-download notice (`.analyzer-setup`) — the same kind of message, that something this needs is not on the device yet |
@@ -1263,8 +1266,7 @@ shortcut while the app is not running; once it runs, the window's own icon
 takes over. Being TwoTone, it no longer depends on Explorer drawing it on
 white.
 
-The window draws no mark of its own — the site's sidebar carries the brand —
-so there is no cream `logo.png`.
+The window draws no mark of its own, and neither does the site's sidebar, so there is no cream `logo.png`.
 
 All of them live under `src/` rather than in a `build/` directory, and that is
 load-bearing: electron-builder packages `src/**/*` into the asar, while

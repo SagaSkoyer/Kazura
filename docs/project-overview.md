@@ -709,6 +709,13 @@ while the header is showing and down once it is hidden, so the icon always shows
 what clicking it will do — same convention as the video surfaces, which rotate
 one glyph 180° instead of swapping two.
 
+**The sidebar's sections are Read, Tools and Progress, and the apps add to them.**
+Read is Library, Quick Reader, Create Material, with Comics and OCR Reader before
+Create Material in both apps. Tools is Pre-Learn and Dictionary, with Align
+Subtitles last on the desktop. Both apps also get a Watch section (Watch Video)
+above Read. A new row goes in the section for what the user does there, not for
+which host draws it.
+
 **The sidebar's mobile rail is a different list from the desktop one.** Below
 `md` the sidebar collapses to a 64px icon rail (`w-16 md:w-60`, every label
 `hidden md:inline`), and three destinations — Pre-Learn, Saved and Vocabulary —
@@ -2301,7 +2308,7 @@ applies.
 Without `pointer-events-none` on the viewport, that bar eats every click and
 hover in the strip it covers. What it covered was the sidebar's own footer —
 the bottom 16px of the **Settings** row, the last thing in the rail — and,
-below `sm`, the brand block at the top. Nothing looked wrong, because there was
+below `sm`, the rail's first row at the top. Nothing looked wrong, because there was
 nothing to see: the row still painted, still took a hover on its upper half,
 and went dead on the lower. The collapsed 64px rail is the normal state of the
 desktop companion's floating window, which is why it showed up there first.
@@ -2377,7 +2384,7 @@ not a copy: the app picks it in its native picker and hands the page an opaque
 token, and the page reads byte ranges by token (`comic-files.ts`, hosts
 `desktop/src/main/comic-files.js` and `ComicFiles.kt`). The page never holds a
 path. A moved file shows "File not found" and is re-pointed with Locate file.
-The reader saves the page on every turn, and Continue opens there. There is no
+The reader saves the page on every turn, and its library row opens there. There is no
 server half — Comics only runs in the two apps and its pages never leave the
 device.
 

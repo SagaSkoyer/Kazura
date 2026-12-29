@@ -38,7 +38,7 @@ export function OnboardingModal({ userId, onComplete }: OnboardingModalProps) {
 
   return (
     <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
-      <Card className="w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+      <Card className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl border-transparent bg-background shadow-ui-elevated">
         <CardHeader className="pb-4">
           <div className="flex items-center gap-2">
             <Sparkles className="h-5 w-5 text-primary" />
@@ -55,10 +55,10 @@ export function OnboardingModal({ userId, onComplete }: OnboardingModalProps) {
                 <button
                   key={lang.name}
                   onClick={() => setSelectedLanguage(lang.name)}
-                  className={`flex items-center gap-2 p-2 rounded-md border transition-colors cursor-pointer text-left ${
+                  className={`flex items-center gap-2 p-2.5 rounded-xl transition-colors cursor-pointer text-left ${
                     selectedLanguage === lang.name
-                      ? "border-primary bg-primary/10"
-                      : "border-border hover:border-primary/50"
+                      ? "bg-primary font-semibold text-primary-foreground"
+                      : "bg-ui-button-soft hover:bg-ui-button-soft-hover"
                   }`}
                 >
                   {lang.flag}
@@ -78,7 +78,7 @@ export function OnboardingModal({ userId, onComplete }: OnboardingModalProps) {
 
           {/* Get Started Button */}
           <Button
-            className="w-full"
+            className="w-full rounded-xl"
             size="lg"
             disabled={!selectedLanguage || isSubmitting}
             onClick={handleGetStarted}

@@ -9,7 +9,7 @@
  *   geometry  -> shadcn radii (--radius 0.625rem) as used by components/ui/*
  *   type      -> Inter for UI, Literata for headings (tailwind.config.ts)
  *   app bar   -> the sidebar brand block in components/layout/header.tsx
- *   tile      -> the dashboard's "Start something" cards (pages/dashboard-simple.tsx)
+ *   tile      -> the dashboard's feature cards (pages/dashboard-simple.tsx)
  *   settings  -> the Settings dialog's grouped rows (components/layout/header.tsx)
  *
  * Keep the token block in sync with the identical one at the top of player.css.
@@ -143,7 +143,7 @@ h1, h2, h3 {
      which is what .swp__glow achieves with a positioned child. */
   background-color: var(--sidebar);
   background-image: var(--popup-glow-wash);
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--ui-border-soft);
 }
 .appbar__text { min-width: 0; }
 
@@ -169,14 +169,14 @@ h1, h2, h3 {
   height: 30px;
   padding: 3px;
   color: var(--muted);
-  background: color-mix(in srgb, var(--bg) 82%, transparent);
-  border: 1px solid var(--border-soft);
+  background: var(--ui-surface-hover);
   border-radius: 999px;
   font: inherit;
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 600;
   cursor: pointer;
   transition: border-color .15s, background .15s, box-shadow .15s;
+  border: 0;
 }
 .extension-toggle span {
   display: grid;
@@ -189,16 +189,14 @@ h1, h2, h3 {
 .extension-toggle__on { color: var(--primary-text); background: var(--primary); }
 .extension-toggle__off { color: var(--faint); }
 .extension-toggle[aria-checked="false"] {
-  border-color: color-mix(in srgb, var(--danger) 55%, var(--border));
-  background: color-mix(in srgb, var(--danger) 10%, var(--bg));
+  background: var(--ui-surface-hover);
 }
 .extension-toggle[aria-checked="false"] .extension-toggle__on { color: var(--faint); background: transparent; }
 .extension-toggle[aria-checked="false"] .extension-toggle__off {
-  color: #fff;
+  color: var(--primary-text);
   background: var(--danger);
-  box-shadow: 0 1px 5px color-mix(in srgb, var(--danger) 35%, transparent);
 }
-.extension-toggle:hover { border-color: color-mix(in srgb, var(--primary) 55%, var(--border)); }
+.extension-toggle:hover { background: color-mix(in srgb, var(--ui-text-primary) 8%, var(--ui-surface-hover)); }
 .extension-toggle.hidden { display: none; }
 
 .sr-only {
@@ -222,12 +220,12 @@ h1, h2, h3 {
   height: 30px;
   padding: 0;
   color: var(--text);
-  background: var(--muted-bg);
-  border: 1px solid var(--border-soft);
-  border-radius: var(--radius-md);
+  background: var(--ui-surface-hover);
+  border-radius: var(--ui-radius-md);
   cursor: pointer;
+  border: 0;
 }
-.lang-btn:hover { border-color: color-mix(in srgb, var(--primary) 45%, transparent); }
+.lang-btn:hover { background: color-mix(in srgb, var(--ui-text-primary) 8%, var(--ui-surface-hover)); }
 .lang-flag {
   /* Muted, not greyed: the flags keep their own colours — they are national
      marks rather than UI accent, and the only place colour reaches a
@@ -254,10 +252,10 @@ h1, h2, h3 {
   max-height: 260px;
   overflow-y: auto;
   padding: 5px;
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow-lg);
+  background: var(--ui-bg-secondary);
+  border-radius: var(--ui-radius-soft);
+  box-shadow: var(--ui-shadow-elevated);
+  border: 0;
 }
 .lang-menu.hidden { display: none; }
 .lang-option {
@@ -289,11 +287,11 @@ h1, h2, h3 {
   margin-bottom: 12px;
   padding: 10px 11px;
   color: var(--text);
-  background: var(--warning-soft);
-  border: 1px solid color-mix(in srgb, var(--warning) 45%, transparent);
-  border-radius: var(--radius-md);
+  background: var(--ui-bg-secondary);
+  border-radius: var(--ui-radius-soft);
   font-size: 12px;
   line-height: 1.4;
+  border: 0;
 }
 .capture-permission.hidden { display: none; }
 .capture-permission__mark {
@@ -325,11 +323,11 @@ h1, h2, h3 {
   margin-bottom: 12px;
   padding: 10px 11px;
   color: var(--text);
-  background: var(--primary-soft);
-  border: 1px solid color-mix(in srgb, var(--primary) 40%, transparent);
-  border-radius: var(--radius-md);
+  background: var(--ui-bg-secondary);
+  border-radius: var(--ui-radius-soft);
   font-size: 12px;
   line-height: 1.4;
+  border: 0;
 }
 .analyzer-setup.hidden { display: none; }
 .analyzer-setup.-error {
@@ -364,8 +362,8 @@ h1, h2, h3 {
 .analyzer-setup__retry.hidden { display: none; }
 
 /* ---------- Dashboard tiles ----------
-   dashboard-simple.tsx: rounded-xl bg-card p-5 shadow-sm with no visible border,
-   transition-all hover:-translate-y-0.5 hover:shadow-md, and a serif title.
+   dashboard-simple.tsx's feature cards: no visible border and a serif title.
+   Same --ui-bg-secondary fill and tonal hover as the site's, no shadow or lift.
    The site sets its icon bare and inline with that title; here it is a chip
    stacked above it, because the tile is a square.
 
@@ -393,7 +391,7 @@ h1, h2, h3 {
   text-align: center;
   font-family: inherit;
   color: var(--text);
-  background: var(--card);
+  background: var(--ui-bg-secondary);
   border: 1px solid transparent;  /* no outline, as on the dashboard: tone separates it */
   border-radius: var(--radius-xl);
   /* 12px rather than the site's p-5: at 149px across, "Local Player" on one
@@ -401,12 +399,10 @@ h1, h2, h3 {
      Georgia, which is wider than Literata. */
   padding: 12px;
   cursor: pointer;
-  box-shadow: var(--shadow-sm);
-  transition: transform .15s, box-shadow .15s;
+  transition: background-color .15s;
 }
 .tile:hover {
-  transform: translateY(-2px);
-  box-shadow: var(--shadow-md);
+  background: var(--ui-button-soft);
 }
 
 .tile__icon {
@@ -448,25 +444,22 @@ h1, h2, h3 {
   height: 44px;
   padding: 0 16px;
   color: var(--text);
-  background: var(--card);
-  border: 1px solid var(--border-soft);
-  border-radius: var(--radius-md);
+  background: var(--ui-button-soft);
+  border-radius: var(--ui-radius-soft);
   font: inherit;
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
-  box-shadow: var(--shadow-sm);
+  box-shadow: none;
   transition: border-color .15s, box-shadow .15s, transform .15s, background .15s;
+  border: 0;
 }
 .auth-choice__btn:hover {
-  border-color: color-mix(in srgb, var(--primary) 40%, transparent);
-  box-shadow: var(--shadow-md);
-  transform: translateY(-1px);
+  background: var(--ui-button-soft-hover);
 }
 .auth-choice__btn--primary {
   color: var(--primary-text);
   background: var(--primary);
-  border-color: transparent;
 }
 .auth-choice__btn--primary:hover { background: var(--primary-strong); }
 .auth-choice__or {
@@ -482,12 +475,12 @@ h1, h2, h3 {
    The login page's feature card, shrunk: icon chip, serif title, muted body. */
 
 .panel {
-  background: var(--card);
-  border: 1px solid var(--border-soft);
-  border-radius: var(--radius-xl);
+  background: var(--ui-bg-secondary);
+  border-radius: var(--ui-radius-soft);
   padding: 14px;
   margin-top: 12px;
-  box-shadow: var(--shadow-sm);
+  box-shadow: none;
+  border: 0;
 }
 .panel.hidden { display: none; }
 .panel__head { display: flex; gap: 11px; margin-bottom: 12px; }
@@ -518,9 +511,9 @@ h1, h2, h3 {
   gap: 10px;
   margin-top: 12px;
   padding: 10px 12px;
-  background: var(--card);
-  border: 1px solid var(--border-soft);
-  border-radius: var(--radius);
+  background: var(--ui-bg-secondary);
+  border-radius: var(--ui-radius-soft);
+  border: 0;
 }
 .account__avatar {
   width: 32px;
@@ -568,18 +561,17 @@ h1, h2, h3 {
   margin-top: 10px;
   padding: 8px 10px;
   color: var(--text);
-  background: var(--card);
-  border: 1px solid var(--border-soft);
-  border-radius: var(--radius-md);
+  background: var(--ui-button-soft);
+  border-radius: var(--ui-radius-soft);
   font: inherit;
   text-align: left;
   cursor: pointer;
-  box-shadow: var(--shadow-sm);
+  box-shadow: none;
   transition: border-color .15s, box-shadow .15s;
+  border: 0;
 }
 .saved-mines:hover {
-  border-color: color-mix(in srgb, var(--primary) 40%, transparent);
-  box-shadow: var(--shadow-md);
+  background: var(--ui-button-soft-hover);
 }
 .saved-mines__icon {
   display: grid;
@@ -603,7 +595,7 @@ h1, h2, h3 {
   min-width: 20px;
   height: 20px;
   padding: 0 6px;
-  color: #fff;
+  color: var(--primary-text);
   background: var(--ui-button-primary);
   border-radius: 999px;
   font-size: 10.5px;
@@ -621,17 +613,16 @@ h1, h2, h3 {
   height: 40px;
   margin: 0;
   color: var(--text);
-  background: var(--card);
-  border: 1px solid var(--border-soft);
-  border-radius: var(--radius);
+  background: var(--ui-button-soft);
+  border-radius: var(--ui-radius-soft);
   font: inherit;
   font-weight: 600;
   cursor: pointer;
-  box-shadow: var(--shadow-sm);
+  box-shadow: none;
+  border: 0;
 }
 .settings-btn:hover {
-  border-color: color-mix(in srgb, var(--primary) 40%, transparent);
-  box-shadow: var(--shadow-md);
+  background: var(--ui-button-soft-hover);
 }
 .signout-btn { color: var(--text); }
 
@@ -684,7 +675,7 @@ body.-settings > .body { visibility: hidden; }
   padding: 12px 16px;                       /* .appbar */
   background-color: var(--sidebar);         /* .appbar */
   background-image: var(--popup-glow-wash); /* .appbar */
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--ui-border-soft);
 }
 .settings-title { font-size: 17px; font-weight: 600; }
 .settings-subtitle,
@@ -719,9 +710,9 @@ body.-settings > .body { visibility: hidden; }
 .settings-section + .settings-section { margin-top: 12px; }
 .settings-section {
   padding: 12px;
-  background: color-mix(in srgb, var(--muted-bg) 70%, transparent);
-  border: 1px solid var(--border-soft);
-  border-radius: var(--radius);
+  background: var(--ui-bg-secondary);
+  border-radius: var(--ui-radius-soft);
+  border: 0;
 }
 .settings-section h3 {
   font-family: var(--sans);
@@ -742,7 +733,7 @@ body.-settings > .body { visibility: hidden; }
   color: var(--text);
   font-size: 12.5px;
 }
-.setting-row + .setting-row { border-top: 1px solid var(--border-soft); }
+.setting-row + .setting-row { border-top: 1px solid var(--ui-surface-hover); }
 /* A row that qualifies the toggle above it: indented, hairline-free, and
    dimmed while that toggle is off. */
 .setting-row--sub {
@@ -760,17 +751,18 @@ body.-settings > .body { visibility: hidden; }
 .setting-row > label { min-width: 0; }
 .setting-row select,
 .setting-row input:not([type="checkbox"]) {
-  min-width: 116px;
+  min-width: 132px;
 }
 select {
   min-height: 30px;
   color: var(--text);
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
+  background: var(--ui-surface-hover);
+  border-radius: var(--ui-radius-md);
   padding: 4px 8px;
   font: inherit;
   font-size: 12px;
+  font-weight: 600;
+  border: 0;
 }
 /* The UI-language picker: a flag + name control shaped like the <select>s it
    shares the settings list with, because a native <select> cannot carry the
@@ -787,15 +779,16 @@ select {
   min-height: 30px;
   padding: 4px 8px;
   color: var(--text);
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
+  background: var(--ui-surface-hover);
+  border-radius: var(--ui-radius-md);
   font: inherit;
   font-size: 12px;
   text-align: left;
   cursor: pointer;
+  font-weight: 600;
+  border: 0;
 }
-.ui-lang__btn:hover { border-color: color-mix(in srgb, var(--primary) 45%, transparent); }
+.ui-lang__btn:hover { background: color-mix(in srgb, var(--ui-text-primary) 8%, var(--ui-surface-hover)); }
 .ui-lang__btn:focus-visible {
   outline: 2px solid var(--primary-strong);
   outline-offset: 2px;
@@ -820,10 +813,10 @@ select {
   align-items: stretch;
   flex-shrink: 0;
   height: 30px;
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
+  background: var(--ui-surface-hover);
+  border-radius: var(--ui-radius-md);
   overflow: hidden;
+  border: 0;
 }
 .stepper:focus-visible {
   outline: 2px solid var(--primary-strong);
@@ -842,7 +835,7 @@ select {
 .stepper__arrows {
   display: flex;
   flex-direction: column;
-  border-left: 1px solid var(--border);
+  border-left: 1px solid var(--ui-bg-secondary);
 }
 .stepper__btn {
   flex: 1;
@@ -858,8 +851,8 @@ select {
   line-height: 1;
   cursor: pointer;
 }
-.stepper__btn + .stepper__btn { border-top: 1px solid var(--border-soft); }
-.stepper__btn:hover:not(:disabled) { background: var(--muted-bg); color: var(--text); }
+.stepper__btn + .stepper__btn { border-top: 1px solid var(--ui-bg-secondary); }
+.stepper__btn:hover:not(:disabled) { background: color-mix(in srgb, var(--ui-text-primary) 8%, var(--ui-surface-hover)); color: var(--text); }
 .stepper__btn:disabled { opacity: 0.35; cursor: default; }
 
 .switch-input {
@@ -870,10 +863,10 @@ select {
   -webkit-appearance: none;
   position: relative;
   border-radius: 999px;
-  border: 1px solid var(--border);
-  background: var(--bg);
+  background: var(--ui-surface-hover);
   cursor: pointer;
   transition: background .15s, border-color .15s;
+  border: 1px solid transparent;
 }
 .switch-input::after {
   content: "";
@@ -919,15 +912,15 @@ select {
 
 /* Matches components/ui/input.tsx: h-10 rounded-md border border-input. */
 .local-auth__input {
-  height: 34px;
+  height: 36px;
   margin-bottom: 10px;
   padding: 0 10px;
   color: var(--text);
-  background: var(--muted-bg);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
+  background: transparent;
+  border-radius: var(--ui-radius-soft);
   font: inherit;
   font-size: 13px;
+  border: 1px solid var(--ui-surface-hover);
 }
 .local-auth__input:focus-visible {
   outline: 2px solid var(--primary-strong);
@@ -939,7 +932,7 @@ select {
   color: var(--primary-text);
   background: var(--primary);
   border: 0;
-  border-radius: var(--radius-md);
+  border-radius: var(--ui-radius-soft);
   font: inherit;
   font-weight: 600;
   cursor: pointer;
@@ -973,18 +966,18 @@ select {
   align-items: center;
   gap: 8px;
   width: 100%;
-  height: 34px;
+  height: 36px;
   padding: 0 10px;
   color: var(--text);
-  background: var(--muted-bg);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
+  background: var(--ui-surface-hover);
+  border-radius: var(--ui-radius-soft);
   font: inherit;
   font-size: 13px;
   text-align: left;
   cursor: pointer;
+  border: 0;
 }
-.signup-lang__btn:hover { border-color: color-mix(in srgb, var(--primary) 45%, transparent); }
+.signup-lang__btn:hover { background: color-mix(in srgb, var(--ui-text-primary) 8%, var(--ui-surface-hover)); }
 .signup-lang__btn:focus-visible {
   outline: 2px solid var(--primary-strong);
   outline-offset: 2px;
@@ -998,10 +991,10 @@ select {
   max-height: 220px;
   overflow-y: auto;
   padding: 5px;
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
+  background: var(--ui-button-soft);
+  border-radius: var(--ui-radius-soft);
   box-shadow: var(--shadow-lg);
+  border: 0;
 }
 .signup-lang__menu.hidden { display: none; }
 
@@ -1037,9 +1030,8 @@ select:focus-visible {
   align-items: center;
   gap: 10px;
   padding: 9px 10px;
-  background: var(--muted-bg);
-  border: 1px solid var(--border-soft);
-  border-radius: var(--radius);
+  background: transparent;
+  border: 0;
 }
 /* Drag handle and rank. The number IS user_dictionaries.priority — 1 is the
    dictionary a word pop-up opens on — so it is shown rather than left implicit
@@ -1101,24 +1093,22 @@ select:focus-visible {
   font: inherit;
   font-size: 11.5px;
   font-weight: 600;
-  color: var(--primary-text);
-  background: var(--primary);
+  color: var(--text);
+  background: var(--ui-surface-hover);
   border: 1px solid transparent;
-  border-radius: var(--radius-md);
+  border-radius: var(--ui-radius-md);
   cursor: pointer;
   transition: background 0.15s ease;
 }
-.dictbtn:hover:not(:disabled) { background: var(--primary-strong); }
+.dictbtn:hover:not(:disabled) { background: color-mix(in srgb, var(--ui-text-primary) 8%, var(--ui-surface-hover)); }
 .dictbtn:disabled { opacity: 0.55; cursor: default; }
 .dictbtn.-ghost {
   color: var(--muted);
-  background: transparent;
-  border-color: var(--border);
+  background: var(--ui-surface-hover);
 }
 .dictbtn.-ghost:hover:not(:disabled) {
   color: var(--danger);
-  background: transparent;
-  border-color: color-mix(in srgb, var(--danger) 45%, transparent);
+  background: color-mix(in srgb, var(--ui-text-primary) 8%, var(--ui-surface-hover));
 }
 
 /* Installed marker — the same quiet pill as the account row's "Synced". */
@@ -1166,11 +1156,11 @@ select:focus-visible {
   margin-bottom: 14px;
   padding: 10px 11px;
   color: var(--text);
-  background: var(--primary-soft);
-  border: 1px solid color-mix(in srgb, var(--primary) 40%, transparent);
-  border-radius: var(--radius-md);
+  background: var(--ui-bg-secondary);
+  border-radius: var(--ui-radius-soft);
   font-size: 12px;
   line-height: 1.4;
+  border: 0;
 }
 .dict-recommend.hidden { display: none; }
 .dict-recommend__text { flex: 1; min-width: 0; }
@@ -1192,13 +1182,15 @@ select:focus-visible {
   color: var(--primary-text);
   background: var(--primary);
   border: 1px solid transparent;
+  border-radius: var(--ui-radius-md);
 }
 .dict-recommend__install:hover:not(:disabled) { background: var(--primary-strong); }
 .dict-recommend__install:disabled { opacity: 0.55; cursor: default; }
 .dict-recommend__later {
-  color: var(--muted);
-  background: transparent;
-  border: 1px solid var(--border);
+  color: var(--text);
+  background: var(--ui-surface-hover);
+  border: 0;
+  border-radius: var(--ui-radius-md);
 }
 .dict-recommend__later:hover:not(:disabled) { color: var(--text); }
 .dict-recommend__later:disabled { opacity: 0.55; cursor: default; }

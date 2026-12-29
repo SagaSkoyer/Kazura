@@ -29,7 +29,6 @@ import { androidBridgeAvailable, openAndroidPlayer } from "@/lib/android-app";
 import { comicOcrAvailable } from "@/lib/comic-ocr";
 import { ocrReaderAvailable } from "@/lib/ocr-reader";
 import { DesktopCaptureButtons } from "@/components/desktop-app";
-import bookLogoCream from "@assets/kazura-book-logo-cream.png";
 
 /* How long the dictionary check waits (see the effect in Header). Long
  * enough for the first render's own work — preferences, last document, the
@@ -98,8 +97,8 @@ function LanguageFlag({ language, className = "w-5 h-3 flag-svg" }: { language: 
 export default function Header() {
   const { user, updateUser } = useAuth();
   const { toast } = useToast();
-  // Inside the Desktop Companion the sidebar grows its entries: the Video
-  // section (Watch Video, Align Subtitles) and the capture buttons. Fixed for
+  // Inside the Desktop Companion the sidebar grows its entries: Watch Video,
+  // Align Subtitles (under Tools) and the capture buttons. Fixed for
   // the life of the page: it is the user agent.
   const desktop = isDesktopCompanion();
   /* The Android app hosts the same player — extension/player.html, served from
@@ -234,7 +233,8 @@ export default function Header() {
     };
   }, [user?.id, accountLanguage, toast]);
   const [savedLanguages, setSavedLanguages] = useState<string[]>([]);
-  const [lastDocument, setLastDocument] = useState<{ user_document_id: number; title: string; current_sentence: number } | null>(null);
+  // undefined until the lookup answers, null once it says there is none.
+  const [lastDocument, setLastDocument] = useState<{ user_document_id: number; title: string; current_sentence: number } | null | undefined>(undefined);
   const [location, navigate] = useLocation();
 
   // The sidebar's Resume row: the last document read in this language.
@@ -243,12 +243,11 @@ export default function Header() {
       if (user?.id) {
         try {
           const response = await fetch(`/api/user/${user.id}/last-document?language=${encodeURIComponent(selectedLanguage)}`);
-          if (response.ok) {
-            const data = await response.json();
-            setLastDocument(data.lastDocument);
-          }
+          const data = response.ok ? await response.json() : null;
+          setLastDocument((prev) => (data ? data.lastDocument ?? null : prev ?? null));
         } catch (error) {
           console.error('Failed to load last document:', error);
+          setLastDocument((prev) => prev ?? null);
         }
       }
     };
@@ -340,48 +339,41 @@ export default function Header() {
 
   return (
     <>
-    <aside className="site-sidebar sticky top-0 z-30 flex h-screen w-16 md:w-60 shrink-0 flex-col gap-0.5 overflow-y-auto sidebar-scroll bg-sidebar px-2 md:px-3 py-4 text-sidebar-foreground">
-      {/* Brand */}
-      <Link href="/">
-        <button className="mb-3 flex w-full items-center gap-3 px-1.5 md:px-2 py-1">
-          {/* The bare cream mark, with no gradient tile behind it. Every colour
-              scheme's --sidebar-background is dark except eReader - Contrast,
-              whose white sidebar inverts the mark to black in index.css
-              (`.sidebar-brand-mark`). The word-mark reads --sidebar-brand for
-              the same reason. */}
-          <img src={bookLogoCream} alt="Kazura" className="sidebar-brand-mark h-9 w-9 shrink-0 object-contain" />
-          <span className="hidden md:block font-serif text-lg font-semibold text-[var(--sidebar-brand)]">Kazura</span>
-        </button>
-      </Link>
+    {/* `pt-9` in the companion: its window is dragged by an invisible 34px strip
+        across the top, which takes every press on it, so the first row starts
+        below (docs/desktop-companion.md). */}
+    <aside
+      className={cn(
+        "site-sidebar sticky top-0 z-30 flex h-screen w-16 md:w-60 shrink-0 flex-col gap-0.5 overflow-y-auto sidebar-scroll bg-sidebar px-2 md:px-3 py-4 text-sidebar-foreground",
+        desktop && "pt-9",
+      )}
+    >
+      {/* Resume, the rail's first row. Its slot is held (one nav row tall) while
+          the last-document lookup is in flight, so the nav below does not shift
+          when a document arrives, and closes once the answer is "none": there
+          is nothing above it, so an empty slot would be a gap at the top. */}
+      {lastDocument !== null && (
+        <div className="h-10 shrink-0">
+          {lastDocument && (
+            <button
+              onClick={() => navigate(`/r/read/${lastDocument.user_document_id}`)}
+              className={cn(navRow, "h-10 bg-[var(--sidebar-resume)] text-[var(--sidebar-brand)] shadow-[inset_0_0_0_1px_var(--sidebar-resume-ring)] hover:bg-[var(--sidebar-resume-hover)]")}
+              title={`Resume - ${lastDocument.title}`}
+            >
+              <Play className="h-[18px] w-[18px] shrink-0" />
+              {/* block, not inline: an inline box will not ellipsis its overflow */}
+              <span className="hidden min-w-0 flex-1 truncate text-left md:block">Resume - {lastDocument.title}</span>
+            </button>
+          )}
+        </div>
+      )}
 
-      {/* Resume — the slot is always reserved (one nav row tall) so the nav
-          below it does not shift down when the last-document lookup resolves. */}
-      <div className="h-10 shrink-0">
-        {lastDocument && (
-          <button
-            onClick={() => navigate(`/r/read/${lastDocument.user_document_id}`)}
-            className={cn(navRow, "h-10 bg-[var(--sidebar-resume)] text-[var(--sidebar-brand)] shadow-[inset_0_0_0_1px_var(--sidebar-resume-ring)] hover:bg-[var(--sidebar-resume-hover)]")}
-            title={`Resume - ${lastDocument.title}`}
-          >
-            <Play className="h-[18px] w-[18px] shrink-0" />
-            {/* block, not inline: an inline box will not ellipsis its overflow */}
-            <span className="hidden min-w-0 flex-1 truncate text-left md:block">Resume - {lastDocument.title}</span>
-          </button>
-        )}
-      </div>
-
-      {/* Video — the two apps only, and the whole section with it. Every row
-          here opens a surface of the app's own rather than a route: on the
-          website the player belongs to the browser extension and the aligner
-          has no file system to reach, so there is nothing for either to talk
-          to. Above Content because Watch Video has always been the rail's
-          first row.
-
-          Watch Video is both apps; Align Subtitles is the desktop alone, since
-          it is folder paths and a long local process. */}
+      {/* Watch — the two apps only, and the whole section with it: Watch Video
+          opens a surface of the app's own rather than a route, and on the
+          website the player belongs to the browser extension. */}
       {(desktop || android) && (
         <>
-          <div className="hidden md:block px-3 pb-1 pt-4 text-2xs font-semibold uppercase tracking-wider text-sidebar-foreground/40">Video</div>
+          <div className="hidden md:block px-3 pb-1 pt-4 text-2xs font-semibold uppercase tracking-wider text-sidebar-foreground/40">Watch</div>
           <button
             className={navItem()}
             title="Watch Video"
@@ -390,16 +382,10 @@ export default function Header() {
             <MonitorPlay className="h-[18px] w-[18px] shrink-0" />
             <span className="hidden md:inline">Watch Video</span>
           </button>
-          {desktop && (
-            <button className={navItem()} title="Align Subtitles" onClick={() => openDesktopAligner()}>
-              <Captions className="h-[18px] w-[18px] shrink-0" />
-              <span className="hidden md:inline">Align Subtitles</span>
-            </button>
-          )}
         </>
       )}
 
-      <div className="hidden md:block px-3 pb-1 pt-4 text-2xs font-semibold uppercase tracking-wider text-sidebar-foreground/40">Content</div>
+      <div className="hidden md:block px-3 pb-1 pt-4 text-2xs font-semibold uppercase tracking-wider text-sidebar-foreground/40">Read</div>
 
       <Link href="/r">
         <button className={navItem(location === "/r")} title="Library">
@@ -436,11 +422,14 @@ export default function Header() {
         </Link>
       )}
       <Link href="/create">
-        <button className={navItem(location.startsWith("/create"))} title="Create from article">
+        <button className={navItem(location.startsWith("/create"))} title="Create Material">
           <Languages className="h-[18px] w-[18px] shrink-0" />
-          <span className="hidden md:inline">Create</span>
+          <span className="hidden md:inline">Create Material</span>
         </button>
       </Link>
+
+      <div className="hidden md:block px-3 pb-1 pt-4 text-2xs font-semibold uppercase tracking-wider text-sidebar-foreground/40">Tools</div>
+
       {/* Pre-Learn, Saved and Vocabulary are desktop-only here — on the mobile
           rail they live in the hamburger group above the footer divider. */}
       <Link href="/pre-learn">
@@ -450,18 +439,28 @@ export default function Header() {
         </button>
       </Link>
       {/* The dictionary search (/word-lookup), and the home of every word's
-          own page (/word/<code>/<word>) — a headword there opens one, so the
+          own page (/dict/<code>/<word>) — a headword there opens one, so the
           row stays lit on both. On the mobile rail too: it is the one way to a
           word page that is not a word pop-up. */}
       <Link href="/word-lookup">
         <button
-          className={navItem(location.startsWith("/word-lookup") || location.startsWith("/word/"))}
+          className={navItem(location.startsWith("/word-lookup") || location.startsWith("/dict/"))}
           title="Dictionary"
         >
           <BookA className="h-[18px] w-[18px] shrink-0" />
           <span className="hidden md:inline">Dictionary</span>
         </button>
       </Link>
+
+      {/* Align Subtitles — the desktop companion alone, since it is folder paths
+          and a long local process. A tool rather than a Watch row: it prepares
+          files, and nothing is watched there. */}
+      {desktop && (
+        <button className={navItem()} title="Align Subtitles" onClick={() => openDesktopAligner()}>
+          <Captions className="h-[18px] w-[18px] shrink-0" />
+          <span className="hidden md:inline">Align Subtitles</span>
+        </button>
+      )}
 
       <div className="hidden md:block px-3 pb-1 pt-4 text-2xs font-semibold uppercase tracking-wider text-sidebar-foreground/40">Progress</div>
 

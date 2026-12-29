@@ -54,7 +54,7 @@ export function AppUpdatePrompt() {
     <div
       role="status"
       data-app-update
-      className="fixed bottom-4 right-4 z-[90] w-[min(320px,calc(100vw-2rem))] space-y-3 rounded-lg border bg-card p-4 text-card-foreground shadow-lg"
+      className="fixed bottom-4 right-4 z-[90] w-[min(320px,calc(100vw-2rem))] space-y-3 rounded-xl bg-background p-4 text-foreground shadow-ui-elevated"
     >
       <div className="space-y-1">
         <p className="text-sm font-semibold">New version available</p>
@@ -64,11 +64,11 @@ export function AppUpdatePrompt() {
         <Progress value={update.progress * 100} className="h-1.5" aria-label="Download progress" />
       ) : (
         <div className="flex justify-end gap-2">
-          <Button variant="ghost" size="sm" onClick={() => setPutOff(key)}>
+          <Button variant="soft" size="sm" onClick={() => setPutOff(key)}>
             Later
           </Button>
           {update.error !== "signature" && (
-            <Button size="sm" onClick={installAppUpdate}>
+            <Button size="sm" className="rounded-xl" onClick={installAppUpdate}>
               {update.status === "error" ? "Try again" : button}
             </Button>
           )}

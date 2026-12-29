@@ -215,16 +215,18 @@ export default function LoginPage() {
             Learn Languages Through Real Content
           </h1>
           <p className="mx-auto mt-5 max-w-2xl text-xl leading-relaxed text-white/80">
-            A{" "}
+            A free all-in-one toolkit to make immersion in native content accessible to learners at
+            every{" "}
             <span className="whitespace-nowrap">
-              <strong className="font-semibold italic">free &amp; open source</strong>
+              level
               <InfoHover
                 dim
                 label="Why we build Kazura"
                 className="-mr-1.5 text-white/60 hover:text-white"
               >
-                This site's goal is not to make money. I believe it's socially valuable to help
-                people understand new cultures, connect with others, and have fun along the way (
+                This site's goal is not to make money. I made this because I believe it's
+                socially valuable to help people understand new cultures, connect with others, and
+                have fun along the way (
                 <Link
                   href="/about-me"
                   className="underline underline-offset-4 transition hover:opacity-80"
@@ -233,9 +235,7 @@ export default function LoginPage() {
                 </Link>
                 )
               </InfoHover>
-            </span>{" "}
-            all-in-one toolkit to make immersion in native content accessible to learners at every
-            level
+            </span>
           </p>
         </div>
       </header>
@@ -347,7 +347,7 @@ export default function LoginPage() {
                     aria-pressed={localMode === mode}
                     className={`whitespace-nowrap rounded-lg px-2 py-1.5 sm:px-4 text-support font-semibold transition ${
                       localMode === mode
-                        ? 'bg-white text-[var(--hero-accent-text)] shadow-sm'
+                        ? 'bg-white text-[var(--ui-n950)] shadow-sm'
                         : 'text-white/70 hover:text-white'
                     }`}
                   >
@@ -412,7 +412,7 @@ export default function LoginPage() {
                 <Button
                   type="submit"
                   disabled={localBusy}
-                  className="mx-auto flex bg-white text-[var(--hero-accent-text)] hover:bg-white/90"
+                  className="mx-auto flex rounded-xl bg-white text-[var(--ui-n950)] hover:bg-white/90"
                 >
                   {localBusy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                   {localMode === 'signin' ? 'Sign in' : 'Create account'}
@@ -424,7 +424,7 @@ export default function LoginPage() {
               href={DISCORD_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="mt-1 inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--discord)] px-4 py-3 text-sm font-semibold text-white transition hover:brightness-110"
+              className="mt-1 inline-flex items-center justify-center gap-2 rounded-xl bg-white/[0.07] px-4 py-3 text-sm font-semibold text-white transition hover:bg-white/[0.14]"
             >
               <SiDiscord className="h-5 w-5" />
               Join our Discord
@@ -540,7 +540,7 @@ function LocalField({
         autoComplete={autoComplete}
         placeholder={placeholder}
         required={required}
-        className="h-9 border-white/20 bg-white text-sm text-neutral-900 placeholder:text-neutral-400 focus-visible:ring-white/70 focus-visible:ring-offset-0"
+        className="h-9 rounded-xl border-[var(--ui-n600)] bg-transparent text-sm text-white placeholder:text-white/50 focus-visible:ring-white/70 focus-visible:ring-offset-0"
       />
       {hint && <p className="text-xs leading-snug text-white/55">{hint}</p>}
     </div>
@@ -569,7 +569,7 @@ function FeatureCard({
   // scheme paints both paper white, so there alone the outline stays.
   return (
     <div
-      className="flex flex-col rounded-2xl border border-transparent bg-card p-6 text-left [.color-scheme-contrast_&]:border-border"
+      className="flex flex-col rounded-2xl border border-transparent bg-ui-bg-secondary p-6 text-left [.color-scheme-contrast_&]:border-border"
     >
       <div className="flex items-center gap-2.5">
         <span className="shrink-0">{icon}</span>

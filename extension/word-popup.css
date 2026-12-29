@@ -619,15 +619,15 @@
   width: min(660px, calc(100vw - 32px));
   max-height: min(760px, calc(100vh - 32px));
   overflow: hidden;
-  border: 1px solid var(--smce-border);
   border-radius: 16px;
   background-color: var(--smce-panel);
-  background-image: linear-gradient(180deg, rgba(255,255,255,0.07), transparent 24%);
+  background-image: none;
   backdrop-filter: blur(26px) saturate(155%);
   -webkit-backdrop-filter: blur(26px) saturate(155%);
-  box-shadow: 0 28px 80px rgba(0,0,0,0.58), inset 0 1px 0 rgba(255,255,255,0.09);
+  box-shadow: var(--ui-shadow-elevated);
   display: grid;
   grid-template-rows: minmax(0, 1fr) auto;
+  border: 0;
 }
 
 /* The close control is the glyph itself — no chip, no hover plate. It sits over
@@ -654,7 +654,7 @@
   justify-content: space-between;
   gap: 16px;
   padding: 14px 18px;
-  border-top: 1px solid var(--smce-border);
+  border-top: 1px solid var(--ui-surface-hover);
 }
 
 .smce__body {
@@ -666,7 +666,7 @@
 }
 .smce__row {
   padding: 15px 18px;
-  border-bottom: 1px solid var(--smce-border);
+  border-bottom: 0;
 }
 .smce__row--pair {
   display: grid;
@@ -694,15 +694,21 @@
   display: inline-grid;
   place-items: center;
   padding: 0;
-  border: 1px solid var(--smce-border);
   border-radius: 5px;
-  background: rgba(255,255,255,0.035);
+  background: var(--ui-surface-hover);
   color: var(--smce-text);
   font-size: 12px;
   font-family: inherit;
   cursor: pointer;
+  border: 0;
+  /* Faint until its format is on at the caret (`-on`, set in mining.js), so the
+     row reads as state rather than as three more buttons. */
+  opacity: 0.4;
 }
-.smce__format-btn:hover { background: rgba(255,255,255,0.09); }
+.smce__format-btn:hover { opacity: 0.7; }
+.smce__format-btn.-on,
+.smce__format-btn:focus-visible { opacity: 1; }
+.smce__format-btn:hover { background: color-mix(in srgb, var(--ui-text-primary) 8%, var(--ui-surface-hover)); }
 /* The Sentence translation field's only extra control — swaps between the
    subtitle track's own translation and the AI one, when a track translation
    exists at all (card.sentenceTranslationTrack). Same 26px box as the format
@@ -714,13 +720,13 @@
   display: inline-grid;
   place-items: center;
   padding: 0;
-  border: 1px solid var(--smce-border);
   border-radius: 5px;
-  background: rgba(255,255,255,0.035);
+  background: var(--ui-surface-hover);
   color: var(--smce-text);
   cursor: pointer;
+  border: 0;
 }
-.smce__source-btn:hover { background: rgba(255,255,255,0.09); }
+.smce__source-btn:hover { background: color-mix(in srgb, var(--ui-text-primary) 8%, var(--ui-surface-hover)); }
 /* The active state is a pressed-in version of the same neutral box, not an
    accent colour: this button sits in the format toolbar and has to read as
    one of those buttons. --smce-accent is the primary action's colour (Send
@@ -731,15 +737,15 @@
 .smce__field input,
 .smce__rich {
   width: 100%;
-  border: 1px solid var(--smce-border);
-  border-radius: 7px;
+  border-radius: var(--ui-radius-soft);
   outline: none;
-  background: rgba(2, 3, 2, 0.26);
+  background: transparent;
   color: var(--smce-text);
   font: inherit;
   font-weight: 400;
   letter-spacing: 0;
   color-scheme: dark;
+  border: 1px solid var(--ui-surface-hover);
 }
 /* Card CONTENT is bigger than the chrome around it — these boxes hold the
    target language, which is what the user is actually reading. The labels above
@@ -763,7 +769,7 @@
 .smce__field input:focus,
 .smce__rich:focus { border-color: color-mix(in srgb, var(--smce-accent) 75%, white); box-shadow: 0 0 0 3px color-mix(in srgb, var(--smce-accent) 20%, transparent); }
 
-.smce__section { padding: 15px 18px; border-bottom: 1px solid var(--smce-border); }
+.smce__section { padding: 15px 18px; border-bottom: 0; }
 .smce__section:last-child { border-bottom: 0; }
 .smce__section-head { min-height: 30px; display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 9px; }
 .smce__section h3 {
@@ -774,7 +780,7 @@
   font-weight: 650;
   letter-spacing: 0;
 }
-.smce__frame { width: 100%; aspect-ratio: 16 / 9; overflow: hidden; display: grid; place-items: center; border: 1px solid var(--smce-border); border-radius: 8px; background: rgba(0,0,0,0.32); color: var(--smce-muted); font-size: 14px; }
+.smce__frame { width: 100%; aspect-ratio: 16 / 9; overflow: hidden; display: grid; place-items: center;  border-radius: var(--ui-radius-soft); background: rgba(0,0,0,0.32); color: var(--smce-muted); font-size: 14px; border: 0; }
 .smce__frame img { width: 100%; height: 100%; display: block; object-fit: contain; }
 
 .smce__icon-btn {
@@ -784,13 +790,13 @@
   display: inline-grid;
   place-items: center;
   padding: 0;
-  border: 1px solid var(--smce-border);
-  border-radius: 7px;
-  background: rgba(255,255,255,0.035);
+  border-radius: var(--ui-radius-md);
+  background: var(--ui-surface-hover);
   color: var(--smce-text);
   cursor: pointer;
+  border: 0;
 }
-.smce__icon-btn:hover:not(:disabled) { background: rgba(255,255,255,0.09); }
+.smce__icon-btn:hover:not(:disabled) { background: color-mix(in srgb, var(--ui-text-primary) 8%, var(--ui-surface-hover)); }
 .smce__icon-btn:disabled { opacity: 0.25; cursor: default; }
 .smce__icon-btn svg { width: 16px; height: 16px; display: block; }
 /* The label-row size, matching the format buttons that sit in the same place
@@ -803,10 +809,10 @@
   width: 100%;
   height: 86px;
   overflow: hidden;
-  border: 1px solid var(--smce-border);
-  border-radius: 7px;
+  border-radius: var(--ui-radius-soft);
   background: rgba(0,0,0,0.3);
   touch-action: none;
+  border: 0;
 }
 .smce__waveform canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .smce__wave-mask { position: absolute; z-index: 1; top: 0; bottom: 0; background: rgba(3,4,3,0.7); pointer-events: none; }
@@ -883,18 +889,18 @@
   align-items: center;
   gap: 7px;
   padding: 0 10px;
-  border: 1px solid var(--smce-border);
-  border-radius: 7px;
+  border-radius: var(--ui-radius-soft);
   outline: none;
-  background: rgba(2, 3, 2, 0.26);
+  background: var(--ui-surface-hover);
   color: var(--smce-text);
   font: inherit;
   font-size: 13px;
-  font-weight: 400;
+  font-weight: 600;
   text-align: left;
   cursor: pointer;
+  border: 0;
 }
-.smce__word-audio-trigger:hover { background: rgba(255,255,255,0.055); }
+.smce__word-audio-trigger:hover { background: color-mix(in srgb, var(--ui-text-primary) 8%, var(--ui-surface-hover)); }
 .smce__word-audio-trigger:focus-visible {
   border-color: color-mix(in srgb, var(--smce-accent) 75%, white);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--smce-accent) 20%, transparent);
@@ -913,10 +919,10 @@
   max-height: 230px;
   overflow-y: auto;
   padding: 5px;
-  border: 1px solid var(--smce-border);
-  border-radius: 7px;
+  border-radius: var(--ui-radius-soft);
   background: var(--smce-bg);
   box-shadow: 0 16px 36px rgba(0,0,0,0.48);
+  border: 0;
 }
 .smce__word-option {
   min-height: 32px;
@@ -1030,8 +1036,7 @@
   z-index: 6;
   width: 290px;
   padding: 10px 12px;
-  border: 1px solid var(--smce-border);
-  border-radius: 9px;
+  border-radius: var(--ui-radius-soft);
   background: var(--smce-bg);
   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
   color: var(--smce-text);
@@ -1042,6 +1047,7 @@
   visibility: hidden;
   pointer-events: none;
   transition: opacity 0.12s ease;
+  border: 0;
 }
 .smce__anki-tip:hover .smce__anki-tip-body,
 .smce__anki-tip:focus-within .smce__anki-tip-body { opacity: 1; visibility: visible; }
@@ -1052,13 +1058,14 @@
 .smce__anki-deck {
   min-width: 0;
   padding: 0 8px;
-  border: 1px solid var(--smce-border);
-  border-radius: 6px;
+  border-radius: var(--ui-radius-md);
   outline: none;
-  background: rgba(255, 255, 255, 0.05);
+  background: var(--ui-surface-hover);
   color: var(--smce-text);
   font: inherit;
   font-size: 14px;
+  border: 0;
+  font-weight: 600;
 }
 .smce__anki-deck:focus {
   border-color: color-mix(in srgb, var(--smce-accent) 75%, white);
@@ -1067,7 +1074,7 @@
 .smce__anki-deck:disabled { opacity: 0.5; cursor: default; }
 .smce__anki-deck option { background: var(--smce-bg); color: var(--smce-text); }
 .smce__button { min-height: 36px; padding: 0 14px; border-radius: 7px; font: inherit; font-weight: 650; letter-spacing: 0; cursor: pointer; }
-.smce__button--quiet { border: 1px solid var(--smce-border); background: transparent; color: var(--smce-text); }
+.smce__button--quiet {  background: var(--ui-surface-hover); color: var(--smce-text); border: 1px solid transparent; }
 .smce__button--primary { border: 1px solid var(--smce-accent); background: var(--smce-accent); color: var(--ui-button-primary-text); }
 .smce__button:hover { filter: brightness(1.1); }
 /* The deck picker and the button beside it are one control pair, so they share

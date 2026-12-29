@@ -759,7 +759,7 @@ export default function ComicReader() {
             Comics
           </Button>
         </Link>
-        <h2 className="min-w-0 flex-1 truncate text-2xl font-semibold leading-none tracking-tight">
+        <h2 className="min-w-0 flex-1 truncate text-2xl font-semibold leading-tight tracking-tight">
           {volume?.title ?? missingVolume?.title ?? (openError ? "Comics" : "")}
         </h2>
         {total > 0 && (
@@ -782,8 +782,8 @@ export default function ComicReader() {
               <Settings className="h-4 w-4" />
             </Button>
           </PopoverTrigger>
-          <PopoverContent align="end" className="w-72 p-0">
-            <div className="divide-y divide-border text-sm">
+          <PopoverContent align="end" className="w-72 rounded-xl border-transparent p-0 shadow-ui-elevated">
+            <div className="divide-y divide-ui-border text-sm">
               <label className="flex cursor-pointer items-center justify-between gap-4 px-4 py-3">
                 <span>
                   <span className="block font-medium">Right to left</span>
@@ -838,8 +838,8 @@ export default function ComicReader() {
         <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
           <span>{openError}</span>
           {missingVolume ? (
-            <Button variant="outline" size="sm" disabled={locating} onClick={() => void locateFile()}>
-              {locating ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FolderSearch className="mr-2 h-4 w-4" />}
+            <Button variant="soft" size="sm" disabled={locating} onClick={() => void locateFile()}>
+              {locating ? <Loader2 className="h-4 w-4 animate-spin" /> : <FolderSearch className="h-4 w-4" />}
               Locate file
             </Button>
           ) : (
@@ -860,11 +860,11 @@ export default function ComicReader() {
       {total > 0 && (
         <>
           <div className="flex items-center justify-center gap-2">
-            <Button variant="outline" size="icon" aria-label={leftLabel} title={leftLabel} onClick={() => go(leftDelta)}>
+            <Button variant="soft" size="icon" aria-label={leftLabel} title={leftLabel} onClick={() => go(leftDelta)}>
               <ChevronLeft className="h-4 w-4" />
             </Button>
             <span className="min-w-[5rem] text-center text-sm tabular-nums text-muted-foreground">{pageLabel}</span>
-            <Button variant="outline" size="icon" aria-label={rightLabel} title={rightLabel} onClick={() => go(rightDelta)}>
+            <Button variant="soft" size="icon" aria-label={rightLabel} title={rightLabel} onClick={() => go(rightDelta)}>
               <ChevronRight className="h-4 w-4" />
             </Button>
           </div>
@@ -1027,8 +1027,8 @@ function PageStatus({ state, onRetry }: { state: PageState | undefined; onRetry:
     content = (
       <>
         <span>{state.message}</span>
-        <Button variant="outline" size="sm" className="h-7" onClick={onRetry}>
-          <RotateCw className="mr-2 h-3.5 w-3.5" />
+        <Button variant="soft" size="sm" className="h-7" onClick={onRetry}>
+          <RotateCw className="h-3.5 w-3.5" />
           Try again
         </Button>
       </>
@@ -1221,15 +1221,15 @@ export function WordPanel({
         <X className="h-4 w-4" />
       </button>
       {match.results === null ? (
-        <section className="flex items-center gap-2 rounded-lg border bg-card p-4 text-sm text-muted-foreground">
+        <section className="flex items-center gap-2 soft-panel p-4 text-sm text-muted-foreground">
           <span className="font-reader text-2xl text-foreground">{match.surface}</span>
           <Loader2 className="h-4 w-4 animate-spin" />
         </section>
       ) : (
         <>
-          <WordEntries match={match} language={language} linkToPage={false} actions={actions} />
+          <WordEntries match={match} language={language} linkToPage={false} actions={actions} floating />
           {match.results.length === 0 && (
-            <p className="-mt-1 rounded-b-lg border border-t-0 bg-card px-4 pb-3 text-sm text-muted-foreground">
+            <p className="-mt-1 rounded-b-xl bg-card px-4 pb-3 text-sm text-muted-foreground">
               No entry in your installed dictionaries.
             </p>
           )}

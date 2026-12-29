@@ -1,7 +1,7 @@
 /* One word's dictionary entries, as a card: the headword with the word pop-up's
  * pronunciation control, then one dictionary entry — browsed with the pop-up's
  * own two controls. Shared by the Word Lookup page (one card per captured word)
- * and the shareable word page (`/word/<code>/<word>`, one card), and the
+ * and the shareable word page (`/dict/<code>/<word>`, one card), and the
  * headword links to that page.
  *
  * It used to stack everything: every entry of every installed dictionary, one
@@ -97,6 +97,8 @@ export function WordEntries({
   language,
   linkToPage = true,
   actions,
+  badge,
+  floating = false,
 }: {
   match: WordMatch;
   language: string;
@@ -105,10 +107,14 @@ export function WordEntries({
   /** A row of controls under the headword — the Comics pop-up's word-status
    *  buttons and Pickaxe. The Dictionary page and the word page pass none. */
   actions?: ReactNode;
+  /** A pill beside the pronunciation control. */
+  badge?: ReactNode;
+  /** The Comics pop-up: over a page image, where the card needs its outline
+   *  and the pop-up surface. On a page, tone alone separates it. */
+  floating?: boolean;
 }) {
   const key = match.matchedKey || match.lemma || match.surface;
   const href = linkToPage ? wordUrl(key, language) : null;
-  const showSurface = key !== match.surface;
   // The pop-up's own pronunciation control, playing the dictionary form — the
   // word the reader's pop-up plays too (its base form, not the surface).
   const forvo = useForvoPronunciations(key, language);
@@ -150,7 +156,13 @@ export function WordEntries({
   const showReading = reading && reading !== headword;
 
   return (
-    <section className="rounded-lg border bg-card p-4 space-y-3">
+    <section
+      className={`rounded-2xl border p-4 sm:p-5 space-y-3 ${
+        floating
+          ? "bg-card"
+          : "border-transparent bg-ui-bg-secondary [.color-scheme-contrast_&]:border-border"
+      }`}
+    >
       <div>
         <div className="flex flex-wrap items-center gap-x-2">
           {href ? (
@@ -171,9 +183,7 @@ export function WordEntries({
               onToggle={() => setShowPronunciations(!showPronunciations)}
             />
           )}
-          {showSurface && (
-            <span className="text-sm text-muted-foreground">from {match.surface}</span>
-          )}
+          {badge}
         </div>
         {actions && <div className="mt-2 flex items-center gap-1">{actions}</div>}
         {canPlay && showPronunciations && (
@@ -183,7 +193,7 @@ export function WordEntries({
 
       {entry && (
         <>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-border/60 pt-3">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-ui-border-soft pt-3">
             <div className="flex min-w-0 items-center gap-1.5">
               <BookOpen className="h-3.5 w-3.5 shrink-0 text-foreground/40" />
               <BrowsePicker
@@ -211,7 +221,7 @@ export function WordEntries({
                 <button
                   type="button"
                   onClick={() => step(-1)}
-                  className="rounded p-0.5 text-foreground/30 transition-colors hover:bg-muted hover:text-foreground/70"
+                  className="rounded p-0.5 text-foreground/30 transition-colors hover:bg-ui-surface-hover hover:text-foreground/70"
                   aria-label="Previous dictionary entry"
                 >
                   <ChevronLeft className="h-4 w-4" />
@@ -236,7 +246,7 @@ export function WordEntries({
                 <button
                   type="button"
                   onClick={() => step(1)}
-                  className="rounded p-0.5 text-foreground/30 transition-colors hover:bg-muted hover:text-foreground/70"
+                  className="rounded p-0.5 text-foreground/30 transition-colors hover:bg-ui-surface-hover hover:text-foreground/70"
                   aria-label="Next dictionary entry"
                 >
                   <ChevronRight className="h-4 w-4" />

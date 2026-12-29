@@ -33,8 +33,6 @@
   --logo-gradient: linear-gradient(to bottom right, hsl(110,22%,40%), hsl(110,26%,26%));
   --book-edge: hsl(110,22%,24%);
   --coverage-fill: #22c55e;
-  --hero-accent-text: hsl(110,18%,26%);
-  --discord: #5865F2;
 
   /* Chart / brand colors */
   --slate-50: hsl(39, 20%, 96%);
@@ -286,8 +284,6 @@
   --logo-gradient: var(--ui-surface);
   --book-edge: var(--ui-border);
   --coverage-fill: var(--ui-text-primary);
-  --hero-accent-text: var(--ui-button-primary-text);
-  --discord: var(--ui-button-secondary);
 
   /* Status without hue: quiet = muted ink, loud = primary ink, wash = a
      surface step. */
@@ -376,6 +372,24 @@
 /* Images, video and canvas are shown as drawn. The greyscale quantize filters
    that used to collapse them to the scheme's inks are gone: they are content,
    not chrome, and the chrome carries no hue of its own. */
+
+/* A group of controls that needs a ground of its own: the homepage card's tone,
+   with no outline. The soft controls inside it step one shade up, or they would
+   sink into it. eReader - Contrast has no tones to step through, so there the
+   panel is outlined and the controls keep their own values. */
+.soft-panel {
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background-color: var(--ui-bg-secondary);
+}
+.color-scheme-mono .soft-panel {
+  --ui-button-soft: var(--ui-n700);
+  --ui-button-soft-hover: var(--ui-n600);
+  --ui-border-soft: var(--ui-n700);
+}
+.color-scheme-contrast .soft-panel {
+  border-color: var(--ui-border);
+}
 
 /* Flat chrome: no blur, no glow. */
 .color-scheme-mono .reader-dock,

@@ -64,11 +64,36 @@ Neutral 500 is `#8A8A8A` rather than the `#777777` of the original brief: at
 | `--ui-text-disabled` | 600 | 500 | disabled controls only |
 | `--ui-button-primary` / `-hover` / `-text` | 100 / 300 / 950 | 950 / 700 / white | the one main action |
 | `--ui-button-secondary` / `-hover` | 700 / 600 | 100 / 300 | supporting actions |
+| `--ui-button-soft` / `-hover` | 800 / 700 | 100 / 300 | borderless controls: `Button variant="soft"`, `softSelectTrigger` |
+| `--ui-border-soft` | 800 | 600 | the text boxes beside soft buttons, and a soft select's menu |
 | `--ui-focus-ring` | 100 | 950 | 2px outline, 2px offset |
 
 That is fourteen tokens from the brief plus `--ui-border-strong` (WCAG wants
 input boundaries at 3:1, and `#484848` on a card is 1.7:1),
 `--ui-surface-elevated` and `--ui-button-primary-hover`.
+
+The three `soft` tokens carry the signed-out hero's Discord / Get Started look
+to every surface: secondary buttons and pickers are a borderless grey fill with
+a semibold label, text boxes a faint outline of the same grey, and the one main
+action stays `--ui-button-primary`. The fill is `--ui-surface`'s own tone, so on
+the page it is used as is. In the dark scheme `--ui-border-soft` is deliberately
+below 3:1, by the owner's choice; the focus ring still marks the active box.
+eReader - Contrast keeps the strong edge, because tone cannot carry it on white.
+
+**A panel** (a settings group, an options box, a popup section) is
+`--ui-bg-secondary` with no outline and a 12px radius, and the controls on it go
+one step up, or they would sink into it. On the website that is the
+`.soft-panel` class (`client/src/index.css`), which re-declares the soft tokens
+for whatever is inside and outlines itself in eReader - Contrast. The extension
+and the aligner write it out: `--ui-surface-hover` for a control's fill, a text
+box's outline and a row's hairline.
+
+**Over video** the toolbar's pickers are the same shape in the on-video palette:
+10% white, 16% on hover, no outline. The streaming card (`.s-dd-btn`,
+`content.css`) and the local player (`.player__dd-btn`, `player.css`) match.
+
+The card editor's B / I / U buttons sit at 40% opacity and go to full only while
+that format is on at the caret.
 
 **On the website** the shadcn names (`--background`, `--card`,
 `--muted-foreground` …) are mapped onto these once, in
@@ -100,12 +125,13 @@ values.
 
 ## Type
 
-Seven steps on a 4px baseline. Use the `font` shorthand tokens in CSS, or the
+Eight steps on a 4px baseline. Use the `font` shorthand tokens in CSS, or the
 Tailwind sizes on the website.
 
 | Role | Token | Size / line | Weight | Face | Tailwind |
 |---|---|---|---|---|---|
 | Page title | `--ui-type-title` | 28 / 36 | 600 | Literata | `text-2xl` (`3xl` aliases it) |
+| Featured item (the dashboard's current book) | `--ui-type-feature` | 22 / 28 | 600 | Literata | `text-feature` |
 | Section heading | `--ui-type-section` | 20 / 28 | 600 | Literata | `text-xl` |
 | Component heading | `--ui-type-component` | 16 / 24 | 600 | Inter | `text-base` (`lg` aliases it) |
 | Body | `--ui-type-body` | 14 / 22 | 400 | Inter | `text-sm` |
@@ -122,7 +148,8 @@ Tailwind sizes on the website.
 ## Geometry
 
 - Radius: `--ui-radius-sm` 6px (buttons, inputs, chips, nav rows),
-  `--ui-radius-md` 10px (cards), `--ui-radius-lg` 14px (dialogs, pop-ups). No
+  `--ui-radius-soft` 12px (`rounded-xl`; soft buttons, text boxes, panels),
+  `--ui-radius-md` 10px (cards, small controls on a panel), `--ui-radius-lg` 14px (dialogs, pop-ups). No
   pill-shaped buttons.
 - Spacing: 4, 8, 12, 16, 24, 32, 48 (`--ui-space-*`).
 - Touch target: `--ui-target`, 36px, rising to 44px under `pointer: coarse`.
@@ -135,7 +162,15 @@ Tailwind sizes on the website.
    dividers between unrelated regions, and focus. The dashboard's boxes carry
    none in Monochrome (nor do the popup's tiles); eReader - Contrast keeps theirs, because its surface and
    page are both white and tone cannot separate them.
-3. Shadows only on elevated surfaces (`--ui-shadow-elevated`).
+   The signed-out page's three feature cards are `--ui-bg-secondary` too, matching
+   its "To Begin" card, and so are the dashboard's four; the dashboard's
+   continue-reading book sits on the page with no card.
+   The word pages follow the same rule: the entries card is `--ui-bg-secondary`
+   with no outline, and the dictionary search field is `--ui-bg-secondary` on a
+   page or `--ui-bg-primary` in the signed-out header bar. That field is the one input without a border in Monochrome; the Comics pop-up's card, which
+   floats over a page image, keeps its own.
+3. Shadows only on elevated surfaces (`--ui-shadow-elevated`, `shadow-ui-elevated`
+   in Tailwind). Its built-in ring is the only edge a window, menu or notice has.
 4. One primary button per view.
 5. Hover is a tonal step (`surface-hover`, `button-*-hover`), never a new colour.
 6. A new token, neutral or type step lands in `extension/ui-tokens.css` and in
@@ -143,7 +178,7 @@ Tailwind sizes on the website.
    for the project owner (see `CLAUDE.md`).
 7. A small pop-up that asks something, or that the reader opened to read, may
    dim the page behind it: `Dim` (`client/src/components/ui/dim.tsx`), 60%
-   black, always with a visible close button and no border, since the dim is
-   what separates it. Today that is the signed-out
+   black, always with a visible close button and no border beyond the faint ring
+   in `--ui-shadow-elevated`, since the dim is what separates it. Today that is the signed-out
    page's (i) and the "No dictionaries installed" pop-up. A toast that only
    reports something never dims.

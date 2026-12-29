@@ -591,12 +591,12 @@ export default function OcrReader() {
         onLostPointerCapture={endDrag}
         title="Drag to resize the two panes"
       >
-        <div className="flex h-4 items-center justify-center border-b border-border/60 bg-muted/40 group-hover:bg-muted/70 group-active:bg-muted/70">
+        <div className="flex h-4 items-center justify-center border-b border-transparent bg-ui-bg-secondary [.color-scheme-contrast_&]:border-ui-border group-hover:bg-muted/70 group-active:bg-muted/70">
           <div className="h-[3px] w-12 rounded-full bg-border group-hover:bg-muted-foreground/70 group-active:bg-muted-foreground/70" />
         </div>
       </div>
 
-      <div className="flex shrink-0 items-center gap-1 border-b border-border/60 px-1.5 py-1">
+      <div className="flex shrink-0 items-center gap-1 px-1.5 py-1.5">
         <Button variant="ghost" size="icon" className={icon} onClick={leave} title="Close the OCR Reader" aria-label="Close the OCR Reader">
           <X className="h-4 w-4" />
         </Button>
@@ -632,7 +632,7 @@ export default function OcrReader() {
           }}
           placeholder="Address or search"
           aria-label="Address"
-          className="h-7 min-w-0 flex-1 text-xs"
+          className="h-7 min-w-0 flex-1 rounded-xl border-ui-border-soft text-xs"
           spellCheck={false}
           autoComplete="off"
         />
@@ -673,12 +673,12 @@ export default function OcrReader() {
             companion's capture buttons have. Lines of text for the Quick
             Reader (a passage, parsed), the spyglass for Word Lookup (one
             word) — the spyglass is the companion's Word Lookup icon too. */}
-        <div className="flex shrink-0 overflow-hidden rounded-md border border-border/60">
+        <div className="flex shrink-0 overflow-hidden rounded-xl bg-ui-button-soft">
           <button
             onClick={() => pick("read")}
             className={cn(
               "flex h-7 w-7 items-center justify-center text-muted-foreground transition-colors hover:text-foreground",
-              mode === "read" && "bg-muted text-foreground",
+              mode === "read" && "bg-ui-button-soft-hover text-foreground",
             )}
             title="Parse sentences (Quick Reader)"
             aria-label="Parse sentences"
@@ -689,8 +689,8 @@ export default function OcrReader() {
           <button
             onClick={() => pick("lookup")}
             className={cn(
-              "flex h-7 w-7 items-center justify-center border-l border-border/60 text-muted-foreground transition-colors hover:text-foreground",
-              mode === "lookup" && "bg-muted text-foreground",
+              "flex h-7 w-7 items-center justify-center text-muted-foreground transition-colors hover:text-foreground",
+              mode === "lookup" && "bg-ui-button-soft-hover text-foreground",
             )}
             title="Look up words (Dictionary)"
             aria-label="Look up words"

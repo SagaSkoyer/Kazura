@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -208,30 +207,30 @@ export default function SavedSentences() {
   if (isLoading) {
     return (
       <div className="space-y-6">
-        <Card>
-          <CardContent className="p-6">
+        <div>
+          <div>
             <div className="animate-pulse space-y-4">
-              <div className="h-8 bg-slate-200 rounded w-1/3"></div>
-              <div className="h-64 bg-slate-200 rounded"></div>
+              <div className="h-8 bg-ui-button-soft rounded-xl w-1/3"></div>
+              <div className="h-64 bg-ui-button-soft rounded-xl"></div>
             </div>
-          </CardContent>
-        </Card>
+          </div>
+        </div>
       </div>
     );
   }
 
   return (
     <div className="space-y-6">
-      <Card>
-        <CardHeader>
+      <div className="space-y-4">
+        <div>
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <CardTitle className="text-xl">Saved Sentences</CardTitle>
+            <h1 className="text-2xl font-semibold leading-none tracking-tight">Saved Sentences</h1>
             <div className="flex items-center gap-3">
               <div className="text-sm text-slate-600">
                 {sentences.length} saved {sentences.length === 1 ? "entry" : "entries"}
               </div>
               <Button
-                variant="outline"
+                variant="soft"
                 size="sm"
                 onClick={() => setExportOpen(true)}
                 disabled={exportRows.length === 0}
@@ -241,13 +240,13 @@ export default function SavedSentences() {
                     : `Export ${filtered.length} ${filtered.length === 1 ? "entry" : "entries"}`
                 }
               >
-                <Download className="h-4 w-4 mr-1" />
+                <Download className="h-4 w-4" />
                 Export
               </Button>
             </div>
           </div>
-        </CardHeader>
-        <CardContent>
+        </div>
+        <div>
           <div className="space-y-4">
             {/* Search */}
             <div className="flex items-center space-x-2">
@@ -256,58 +255,59 @@ export default function SavedSentences() {
                 placeholder="Search saved sentences..."
                 value={search}
                 onChange={(e) => handleSearchChange(e.target.value)}
-                className="max-w-sm"
+                className="max-w-sm border-ui-border-soft"
               />
             </div>
 
             {/* Bulk Actions Toolbar */}
             {selectedIds.size > 0 && (
-              <div className="flex items-center gap-2 p-3 bg-muted rounded-lg">
+              <div className="flex items-center gap-2 soft-panel p-3">
                 <span className="text-sm font-medium mr-2">
                   {selectedIds.size} selected:
                 </span>
                 <Button
-                  variant="outline"
+                  variant="soft"
                   size="sm"
                   onClick={() => handleBulkStatusChange("learning")}
                   disabled={toggleWordMutation.isPending}
                 >
-                  <GraduationCap className="h-4 w-4 mr-1" />
+                  <GraduationCap className="h-4 w-4" />
                   Learning
                 </Button>
                 <Button
-                  variant="outline"
+                  variant="soft"
                   size="sm"
                   onClick={() => handleBulkStatusChange("known")}
                   disabled={toggleWordMutation.isPending}
                 >
-                  <Check className="h-4 w-4 mr-1" />
+                  <Check className="h-4 w-4" />
                   Known
                 </Button>
                 <Button
-                  variant="outline"
+                  variant="soft"
                   size="sm"
                   onClick={() => handleBulkStatusChange("blocked")}
                   disabled={toggleWordMutation.isPending}
                 >
-                  <EyeOff className="h-4 w-4 mr-1" />
+                  <EyeOff className="h-4 w-4" />
                   Ignored
                 </Button>
                 <div className="flex-1" />
                 <Button
                   variant="destructive"
                   size="sm"
+                  className="rounded-xl"
                   onClick={handleBulkDelete}
                   disabled={bulkDeleteMutation.isPending}
                 >
-                  <Trash2 className="h-4 w-4 mr-1" />
+                  <Trash2 className="h-4 w-4" />
                   Remove
                 </Button>
               </div>
             )}
 
             {/* Table */}
-            <div className="rounded-md border">
+            <div className="overflow-hidden rounded-xl border border-ui-border-soft [&_tr]:border-ui-border-soft [.color-scheme-contrast_&_tr]:border-ui-border">
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -434,7 +434,7 @@ export default function SavedSentences() {
                 </div>
                 <div className="flex items-center space-x-2">
                   <Button
-                    variant="outline"
+                    variant="soft"
                     size="sm"
                     onClick={() => setCurrentPage(currentPage - 1)}
                     disabled={currentPage === 1}
@@ -456,10 +456,10 @@ export default function SavedSentences() {
                       return (
                         <Button
                           key={pageNumber}
-                          variant={currentPage === pageNumber ? "default" : "outline"}
+                          variant={currentPage === pageNumber ? "default" : "soft"}
                           size="sm"
                           onClick={() => setCurrentPage(pageNumber)}
-                          className="w-10"
+                          className="w-10 rounded-xl"
                         >
                           {pageNumber}
                         </Button>
@@ -467,7 +467,7 @@ export default function SavedSentences() {
                     })}
                   </div>
                   <Button
-                    variant="outline"
+                    variant="soft"
                     size="sm"
                     onClick={() => setCurrentPage(currentPage + 1)}
                     disabled={currentPage === totalPages}
@@ -478,8 +478,8 @@ export default function SavedSentences() {
               </div>
             )}
           </div>
-        </CardContent>
-      </Card>
+        </div>
+      </div>
 
       <SavedSentencesExportDialog
         open={exportOpen}

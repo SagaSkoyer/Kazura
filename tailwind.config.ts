@@ -5,7 +5,7 @@ const config: Config = {
   theme: {
     extend: {
       // The UI spec's type scale (extension/ui-tokens.css, docs/design-system.md).
-      // Every named size lands on one of its seven steps; 4xl/5xl are the
+      // Every named size lands on one of its eight steps; 4xl/5xl are the
       // signed-out hero's display sizes and nothing else.
       fontSize: {
         "2xs": ["11px", { lineHeight: "16px" }],   // eyebrow
@@ -15,6 +15,7 @@ const config: Config = {
         base: ["16px", { lineHeight: "24px" }],    // component heading
         lg: ["16px", { lineHeight: "24px" }],      // = base
         xl: ["20px", { lineHeight: "28px" }],      // section heading
+        feature: ["22px", { lineHeight: "28px" }], // featured item
         "2xl": ["28px", { lineHeight: "36px" }],   // page title
         "3xl": ["28px", { lineHeight: "36px" }],   // = 2xl
         "4xl": ["36px", { lineHeight: "44px" }],   // display (hero only)
@@ -26,6 +27,9 @@ const config: Config = {
         // Cross-language reading font: one Noto-based sans stack that renders
         // every supported script (Latin, Cyrillic, JP, KR, SC, Devanagari) consistently.
         reader: ['Noto Sans', 'Noto Sans JP', 'Noto Sans KR', 'Noto Sans SC', 'Noto Sans Devanagari', 'Inter', 'system-ui', 'sans-serif'],
+      },
+      boxShadow: {
+        "ui-elevated": "var(--ui-shadow-elevated)",
       },
       borderRadius: {
         lg: "var(--radius)",
@@ -50,6 +54,9 @@ const config: Config = {
           "button-primary-text": "var(--ui-button-primary-text)",
           "button-secondary": "var(--ui-button-secondary)",
           "button-secondary-hover": "var(--ui-button-secondary-hover)",
+          "button-soft": "var(--ui-button-soft)",
+          "button-soft-hover": "var(--ui-button-soft-hover)",
+          "border-soft": "var(--ui-border-soft)",
           ring: "var(--ui-focus-ring)",
         },
         green: {

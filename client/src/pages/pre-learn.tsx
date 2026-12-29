@@ -104,7 +104,7 @@ function MiniHeader({
   subtitle: string;
 }) {
   return (
-    <div className="px-4 pt-4 pb-3 border-b min-h-[78px]">
+    <div className="px-4 pt-4 pb-3 border-b border-ui-border-soft min-h-[78px]">
       <div className="flex items-center gap-2">
         <div className="grid h-7 w-7 place-items-center rounded-md bg-primary/10 text-primary shrink-0">
           {icon}
@@ -266,7 +266,7 @@ export default function PreLearn() {
 
       <div className="grid grid-cols-1 md:grid-cols-[1fr_auto_1fr] gap-3 md:gap-4 items-stretch pt-1">
         {/* ── Left: existing document ──────────────────────────────────── */}
-        <div className="rounded-lg border bg-card flex flex-col min-h-[420px]">
+        <div className="soft-panel flex flex-col min-h-[420px]">
           <MiniHeader
             icon={<Pickaxe className="h-4 w-4" />}
             title="Pre-Learn ahead in an existing document"
@@ -299,7 +299,7 @@ export default function PreLearn() {
                     <li key={doc.id}>
                       <button
                         onClick={() => setSelectedDoc({ id: doc.id, title: doc.title })}
-                        className="group w-full text-left rounded-md px-3 py-2.5 hover:bg-muted/60 focus:bg-muted/60 focus:outline-none transition-colors"
+                        className="group w-full text-left rounded-xl px-3 py-2.5 hover:bg-ui-surface focus:bg-ui-surface focus:outline-none transition-colors"
                       >
                         <div className="flex items-start gap-2">
                           <div className="flex-1 min-w-0">
@@ -331,18 +331,18 @@ export default function PreLearn() {
 
         {/* ── OR divider ───────────────────────────────────────────────── */}
         <div className="hidden md:flex flex-col items-center justify-center">
-          <div className="px-2.5 py-1 text-2xs font-semibold tracking-wider text-muted-foreground rounded-full bg-background border">
+          <div className="px-2.5 py-1 text-2xs font-semibold tracking-wider text-muted-foreground rounded-full bg-ui-button-soft">
             OR
           </div>
         </div>
         <div className="flex md:hidden items-center justify-center my-1">
-          <div className="px-2.5 py-1 text-2xs font-semibold tracking-wider text-muted-foreground rounded-full bg-background border">
+          <div className="px-2.5 py-1 text-2xs font-semibold tracking-wider text-muted-foreground rounded-full bg-ui-button-soft">
             OR
           </div>
         </div>
 
         {/* ── Right: new document (inline upload) ──────────────────────── */}
-        <div className="rounded-lg border bg-card flex flex-col min-h-[420px]">
+        <div className="soft-panel flex flex-col min-h-[420px]">
           <MiniHeader
             icon={<FilePlus2 className="h-4 w-4" />}
             title="Pre-Learn a new document"
@@ -357,7 +357,7 @@ export default function PreLearn() {
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               disabled={isUploading}
-              className="h-8"
+              className="h-9 border-ui-border-soft"
             />
 
             <Input
@@ -373,7 +373,7 @@ export default function PreLearn() {
               onDrop={handleDrop}
               onClick={() => fileInputRef.current?.click()}
               className={cn(
-                "border-2 border-dashed rounded-lg p-3 text-center cursor-pointer transition-colors",
+                "border-2 border-dashed rounded-xl p-3 text-center cursor-pointer transition-colors",
                 "hover:border-primary/50 hover:bg-muted/50",
                 isDragOver
                   ? "border-primary bg-primary/10"
@@ -402,7 +402,7 @@ export default function PreLearn() {
               value={pastedText}
               onChange={(e) => setPastedText(e.target.value)}
               disabled={isUploading}
-              className="min-h-[80px] resize-none text-sm text-center placeholder:text-center"
+              className="min-h-[80px] resize-none text-sm text-center placeholder:text-center border-ui-border-soft"
             />
 
             <div className="flex justify-end mt-auto">
@@ -410,9 +410,9 @@ export default function PreLearn() {
                 onClick={() => submit(selectedFile ? "file" : "text")}
                 disabled={isUploading || (!selectedFile && !pastedText.trim())}
                 size="sm"
-                className="h-8"
+                className="rounded-xl"
               >
-                {isUploading ? (<><Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />Uploading…</>) : "Upload"}
+                {isUploading ? (<><Loader2 className="h-3.5 w-3.5 animate-spin" />Uploading…</>) : "Upload"}
               </Button>
             </div>
           </div>

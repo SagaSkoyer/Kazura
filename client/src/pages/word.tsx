@@ -1,5 +1,5 @@
-/* A word's shareable page: `kazura.io/word/<code>/<word>`, e.g.
- * `/word/ja/食べる`. See `@/lib/word-url` for why the word itself is the id.
+/* A word's shareable page: `kazura.io/dict/<code>/<word>`, e.g.
+ * `/dict/ja/食べる`. See `@/lib/word-url` for why the word itself is the id.
  *
  * Opens WITHOUT sign-in, because the point of the URL is to be sent to someone,
  * and shows a signed-out visitor the same card. What anyone may see comes from
@@ -19,12 +19,13 @@
 
 import { useEffect, useState } from "react";
 import { useLocation } from "wouter";
-import { Check, Link2, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/AuthContext";
 import { LANGUAGES } from "@/lib/languages";
 import { parseWordRoute, wordUrl } from "@/lib/word-url";
 import { WordEntries, keysFor, lookupFirstHit, type WordMatch } from "@/components/word-entries";
+import { WordSearchField } from "@/components/word-search-field";
 import type { DictionaryResult } from "@/lib/dictionary-store";
 import { getFrequencyTier } from "@/pages/document-reader";
 import LoginPage from "@/pages/login";
@@ -48,7 +49,7 @@ export default function WordPage({ params }: { params: { lang: string; word: str
   const [, setLocation] = useLocation();
   const route = parseWordRoute(params.lang, params.word);
 
-  // One spelling per link: `/word/jp/…` becomes `/word/ja/…`.
+  // One spelling per link: `/dict/jp/…` becomes `/dict/ja/…`.
   useEffect(() => {
     if (route?.canonical) setLocation(route.canonical, { replace: true });
   }, [route?.canonical, setLocation]);
@@ -131,26 +132,25 @@ export default function WordPage({ params }: { params: { lang: string; word: str
           results: info?.dictionaries ?? null,
         };
 
-  const flag = LANGUAGES.find((l) => l.name === route.language)?.flag;
   const tier = getFrequencyTier(info?.frequencyCommunity);
 
   return (
     <div className="max-w-3xl mx-auto space-y-4">
-      <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-        {flag}
-        <span>{route.language}</span>
-        {tier && (
-          <span
-            title={tier.tooltip}
-            className="rounded-full border border-border/60 bg-muted/60 px-2 py-0.5 text-2xs font-medium uppercase tracking-wide text-foreground/70"
-          >
-            {tier.label}
-          </span>
-        )}
-        <CopyLinkButton word={route.word} language={route.language} />
-      </div>
-
-      <WordEntries match={shown} language={route.language} linkToPage={false} />
+      <WordEntries
+        match={shown}
+        language={route.language}
+        linkToPage={false}
+        badge={
+          tier && (
+            <span
+              title={tier.tooltip}
+              className="rounded-full bg-ui-button-soft px-2 py-0.5 text-2xs font-medium uppercase tracking-wide text-foreground/70"
+            >
+              {tier.label}
+            </span>
+          )
+        }
+      />
       {!shown.results?.length &&
         (searching ? (
           <p className="flex items-center gap-2 text-sm text-muted-foreground">
@@ -164,45 +164,64 @@ export default function WordPage({ params }: { params: { lang: string; word: str
   );
 }
 
-function CopyLinkButton({ word, language }: { word: string; language: string }) {
-  const [copied, setCopied] = useState(false);
-  const path = wordUrl(word, language);
-  if (!path) return null;
+/* Opens another word's page in the language of the one on screen. The text is
+ * taken as the word itself: the server looks it up, nothing is parsed here. */
+function PublicWordSearch({ language }: { language: string }) {
+  const [, setLocation] = useLocation();
+  const [text, setText] = useState("");
+  const flag = LANGUAGES.find((l) => l.name === language)?.flag;
+
+  const search = () => {
+    const path = wordUrl(text, language);
+    if (!path) return;
+    setLocation(path);
+    setText("");
+    window.scrollTo(0, 0);
+  };
+
   return (
-    <button
-      type="button"
-      onClick={() => {
-        void navigator.clipboard?.writeText(`${window.location.origin}${path}`).then(() => {
-          setCopied(true);
-          setTimeout(() => setCopied(false), 1500);
-        });
-      }}
-      className="ml-auto inline-flex items-center gap-1 rounded px-2 py-1 text-xs hover:bg-muted"
-      title="Copy a link to this page"
-    >
-      {copied ? <Check className="h-3.5 w-3.5" /> : <Link2 className="h-3.5 w-3.5" />}
-      {copied ? "Copied" : "Copy link"}
-    </button>
+    <WordSearchField
+      language={language}
+      value={text}
+      onChange={setText}
+      onSubmit={search}
+      maxLength={100}
+      trailing={
+        flag && (
+          <span role="img" aria-label={language} title={language}>
+            {flag}
+          </span>
+        )
+      }
+    />
   );
 }
 
 /* The page as a signed-out visitor sees it: the sidebar's brand block over the
- * word, and a Sign in that swaps in the login screen at the SAME URL — so once
+ * word, a search for other words in the same language, and a Sign in that swaps in the login screen at the SAME URL — so once
  * the session lands, the app's own layout takes over and renders this word. */
 export function PublicWordShell({ params }: { params: { lang: string; word: string } }) {
   const [signingIn, setSigningIn] = useState(false);
   if (signingIn) return <LoginPage />;
+  const language = parseWordRoute(params.lang, params.word)?.language;
 
   return (
     <div className="min-h-screen">
-      <header className="flex items-center gap-3 bg-sidebar px-4 py-3 text-sidebar-foreground">
-        <a href="/" className="flex items-center gap-3">
+      {/* Equal side columns keep the search centred on the window; on a phone
+          it takes a row of its own under the brand and Sign in. */}
+      <header className="grid grid-cols-2 items-center gap-3 bg-sidebar px-4 py-3 text-sidebar-foreground md:grid-cols-[1fr_minmax(0,28rem)_1fr]">
+        <a href="/" className="flex items-center gap-3 justify-self-start">
           <img src={bookLogoCream} alt="Kazura" className="sidebar-brand-mark h-8 w-8 object-contain" />
           <span className="font-serif text-lg font-semibold text-[var(--sidebar-brand)]">Kazura</span>
         </a>
-        <Button size="sm" variant="secondary" className="ml-auto" onClick={() => setSigningIn(true)}>
+        <Button size="sm" variant="soft" className="justify-self-end md:col-start-3" onClick={() => setSigningIn(true)}>
           Sign in
         </Button>
+        {language && (
+          <div className="col-span-2 md:col-span-1 md:col-start-2 md:row-start-1">
+            <PublicWordSearch language={language} />
+          </div>
+        )}
       </header>
       <main className="p-4 sm:p-6 md:p-8 space-y-4">
         <WordPage params={params} />

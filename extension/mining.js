@@ -2032,8 +2032,22 @@ async function openMiningCardEditor({ card, userId, wordState, ankiDeck, onAnkiD
       if (!format) return;
       event.preventDefault();
       document.execCommand(format);
+      paintFormatButtons();
     });
   });
+  // The B / I / U buttons sit faint and light up only while the caret or the
+  // selection in their own field carries that format (`-on`, word-popup.css).
+  const formatButtons = [...overlay.querySelectorAll(".smce__format-btn")];
+  function paintFormatButtons() {
+    for (const button of formatButtons) {
+      const on = document.activeElement === field(button.dataset.target)
+        && document.queryCommandState(button.dataset.format);
+      button.classList.toggle("-on", on);
+      button.setAttribute("aria-pressed", String(on));
+    }
+  }
+  document.addEventListener("selectionchange", paintFormatButtons);
+  overlay.addEventListener("focusout", () => setTimeout(paintFormatButtons));
   // The swap button lives in the same `.smce__format-group` as the format
   // buttons but is not one — it has no `data-format`, so it must not be swept
   // up by the `.smce__format-btn` loop below and handed to `execCommand`.
@@ -2052,7 +2066,7 @@ async function openMiningCardEditor({ card, userId, wordState, ankiDeck, onAnkiD
     });
     swapTranslationButton.classList.toggle("-track", card.sentenceTranslationSource === "track");
   }
-  overlay.querySelectorAll(".smce__format-btn").forEach((button) => {
+  formatButtons.forEach((button) => {
     // Keeps the field's current selection/focus in place — a click would
     // otherwise blur the field and collapse the selection before the format
     // command below ever runs.
@@ -2060,6 +2074,7 @@ async function openMiningCardEditor({ card, userId, wordState, ankiDeck, onAnkiD
     button.addEventListener("click", () => {
       field(button.dataset.target).focus();
       document.execCommand(button.dataset.format);
+      paintFormatButtons();
     });
   });
   const editorStatus = overlay.querySelector("[data-editor-status]");
@@ -2523,6 +2538,7 @@ async function openMiningCardEditor({ card, userId, wordState, ankiDeck, onAnkiD
       if (activeMiningEditor === overlay) activeMiningEditor = null;
       document.removeEventListener("keydown", onKeydown, true);
       document.removeEventListener("mousedown", closeWordAudioOnOutside);
+      document.removeEventListener("selectionchange", paintFormatButtons);
     };
     const cancel = async () => {
       if (submitting) return;

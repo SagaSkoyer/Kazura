@@ -107,7 +107,7 @@ function AuthenticatedLayout() {
                 <Route path="/word-lookup">{() => <WordLookup />}</Route>
                 <Route path="/comics" component={ComicsLibrary} />
                 <Route path="/comics/read/:id" component={ComicReader} />
-                <Route path="/word/:lang/:word" component={WordPage} />
+                <Route path="/dict/:lang/:word" component={WordPage} />
                 <Route path="/create" component={Create} />
                 <Route path="/settings" component={SettingsPage} />
                 <Route path="/pre-learn" component={PreLearn} />
@@ -176,7 +176,7 @@ function App() {
               <Switch>
                 <Route path="/privacy" component={PrivacyPage} />
                 <Route path="/about-me" component={AboutMePage} />
-                <Route path="/word/:lang/:word" component={WordRoute} />
+                <Route path="/dict/:lang/:word" component={WordRoute} />
                 {/* Outside the Layout on purpose: this route IS the app's
                     reader pane — a third of the window, with the host's browse
                     pane above it — so it draws its own chrome row and no
