@@ -1,5 +1,5 @@
-# Builds kazura-extension.zip from extension/ on every push that touches the
-# extension, and republishes it as the rolling
+# Builds kazura-extension.zip from extension/ on every push to `beta` or `main` that
+# touches the extension, and republishes it as the rolling
 # `latest-prerelease` release so the newest build is always one stable URL away:
 #
 #   https://github.com/SagaSkoyer/Kazura/releases/download/latest-prerelease/kazura-extension.zip
@@ -18,7 +18,10 @@
 name: Extension zip
 
 on:
+  # Not other branches: the repository is private, so every run costs Actions
+  # minutes, and a branch with an open pull request would build twice.
   push:
+    branches: [main, beta]
     paths:
       - "extension/**"
       - "tools/build_zip.py"
@@ -38,7 +41,7 @@ concurrency:
   cancel-in-progress: true
 
 # `beta` and `main` publish separately. A beta build talks to beta.kazura.io
-# (tools/set_channel.py) and goes to its own release; any other branch only
+# (tools/set_channel.py) and goes to its own release; a pull request only
 # builds, so a work in progress never replaces either download.
 env:
   CHANNEL: ${{ (github.ref == 'refs/heads/beta' || github.base_ref == 'beta') && 'beta' || 'main' }}
@@ -91,7 +94,7 @@ jobs:
             Extension_zip/kazura-extension.zip
             Extension_zip/manifest.json
             Extension_zip/config.js
-          retention-days: 7
+          retention-days: 1
           compression-level: 0
 
       - name: Publish the rolling latest-prerelease build

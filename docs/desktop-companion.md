@@ -23,7 +23,7 @@ Two more sidebar rows are the other half of the app. **Watch Video** sits under
   the result back in. See [Bulk Align Subtitles](#bulk-align-subtitles).
 
 Downloads: the rolling `desktop-latest-prerelease` release, built by
-`.github/workflows/desktop-app.yml` on every push that touches `desktop/`,
+`.github/workflows/desktop-app.yml` on every push to `beta` or `main` that touches `desktop/`,
 `extension/` (the installer carries the extension folder for the player) or
 `client/` (it carries the site's UI). That release is for testing; how a build
 reaches users, and the update pop-up, are in `docs/app-releases.md`.

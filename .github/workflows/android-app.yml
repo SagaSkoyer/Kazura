@@ -29,7 +29,10 @@
 name: Android app
 
 on:
+  # Not other branches: the repository is private, so every run costs Actions
+  # minutes, and a branch with an open pull request would build twice.
   push:
+    branches: [main, beta]
     paths:
       - "Android/**"
       - "extension/**"
@@ -69,7 +72,7 @@ concurrency:
   cancel-in-progress: true
 
 # `beta` and `main` publish separately. A beta build talks to beta.kazura.io
-# (tools/set_channel.py) and goes to its own release; any other branch only
+# (tools/set_channel.py) and goes to its own release; a pull request only
 # builds, so a work in progress never replaces either download.
 env:
   CHANNEL: ${{ (github.ref == 'refs/heads/beta' || github.base_ref == 'beta') && 'beta' || 'main' }}
@@ -192,7 +195,7 @@ jobs:
         with:
           name: kazura-android-${{ steps.meta.outputs.version }}-${{ github.sha }}
           path: Android/dist/*.apk
-          retention-days: 7
+          retention-days: 1
           compression-level: 0
 
       - name: Publish the rolling android-latest-prerelease build
