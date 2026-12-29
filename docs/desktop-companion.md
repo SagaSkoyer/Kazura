@@ -77,7 +77,8 @@ have to work whatever the site is showing, or failing to show.
 **Everything else the companion adds, the site draws.** Inside the companion
 (`isDesktopCompanion()`, the user-agent suffix) the site's sidebar grows a
 **Watch** section above Read, holding **Watch Video**, plus **Bulk Align Subtitles**
-at the end of Tools and **Parse Text / Word Lookup** at its foot, and the Settings page grows a
+at the end of Tools and **Parse Text / Word Lookup** at its foot, below the divider
+and above the language picker and Settings, and the Settings page grows a
 **Desktop app** group beside the site's own settings
 (`client/src/components/desktop-app.tsx`). The Watch section, heading
 included, is drawn only in the two apps and Bulk Align Subtitles only in the
