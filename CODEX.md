@@ -24,7 +24,7 @@ trusts docs as working memory, so stale docs are actively harmful.
 
 ## Extension Zip Rule
 
-CI builds and publishes the extension on every push touching `extension/`
+CI builds and publishes the extension on every push to `beta` or `main` touching `extension/`
 (`.github/workflows/extension-zip.yml`, the rolling `latest-prerelease` release).
 `Extension_zip/` is git-ignored build output: never commit it. To check a package
 locally, run `python tools/build_zip.py`, not a hand-rolled archive; it preserves

@@ -71,7 +71,7 @@ library and `/comics/read/:id` reader (the two apps only),
 ## Traps worth knowing before you hit them
 
 **The extension zip is a build artifact.** CI builds and publishes it on every push
-touching `extension/`; it is never committed. New top-level files must be
+to `beta` or `main` touching `extension/`; it is never committed. New top-level files must be
 added to `TOP` in `tools/build_zip.py` or they silently do not ship. See `CLAUDE.md`.
 
 **The desktop companion embeds the Quick Reader; it does not reimplement it.**
