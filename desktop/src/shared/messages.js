@@ -80,11 +80,17 @@ const PAGE_MESSAGES = {
   LOOKUP_READY: 'word-lookup-ready',
   /* The sidebar's "Watch Video" entry was pressed: open the local player. */
   OPEN_PLAYER: 'open-player',
-  /* The sidebar's "Bulk Align Subtitles" entry: open the aligner window. Like
-   * OPEN_PLAYER it carries nothing — the folders it works on are chosen in the
-   * OS picker, inside a local window of the app's own, and never cross this
-   * bridge. */
-  OPEN_ALIGNER: 'open-aligner',
+  /* The site's /align-subtitles page is on screen: show the aligner in its
+   * main pane. Carries `left`, where that pane starts as a fraction of the
+   * page's viewport, and is sent again whenever that moves. Nothing else: the
+   * folders it works on are chosen in the OS picker, inside a local view of the
+   * app's own, and never cross this bridge. */
+  OPEN_ALIGNER: 'open-aligner', // + left: 0..1
+  /* That page has gone. The view is hidden, and a run in it carries on. */
+  CLOSE_ALIGNER: 'close-aligner',
+  /* Whether a menu, dialog or toast of the page's is open. The aligner is a
+   * view over the page, so the page has to be put on top for it to be seen. */
+  ALIGNER_OVERLAY: 'aligner-overlay', // + on: boolean
   /* A signed-in page has loaded: install the aligner's dependencies in the
    * background, ahead of the first press. Carries nothing. */
   WARM_ALIGNER: 'warm-aligner',

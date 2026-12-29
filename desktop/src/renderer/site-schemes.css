@@ -8,13 +8,9 @@
  *                  that page is showing. The site preload reports it
  *                  (`kazura:scheme`) and controls.js sets `data-scheme` on
  *                  its <html>.
- *   aligner.html   is a page of app chrome of our own — app bar, serif
- *                  heading, grouped settings rows — exactly like the local
- *                  player's splash, which overrides the same shared block with
- *                  the same inks (`:root:has(.splashpage)` in
- *                  extension/player.css). It has no site page to ask, so it
- *                  takes Monochrome, the scheme the site paints with, and does
- *                  not set `data-scheme`.
+ *   aligner.html   is a page of app chrome drawn in the site's main pane,
+ *                  beside its sidebar, so it takes the same reported scheme;
+ *                  aligner.js sets `data-scheme`.
  *
  * Only those schemes' inks appear below — `.color-scheme-mono` and
  * `.color-scheme-contrast` in client/src/index.css — mapped onto the token
@@ -60,9 +56,8 @@
   --rim: transparent;
 }
 
-/* eReader - Contrast: white, black and #7D7D7D as the one grey. Reached only
-   by the corner controls, which are told which scheme the page under them is
-   showing; the aligner never sets `data-scheme`. */
+/* eReader - Contrast: white, black and #7D7D7D as the one grey. Both views
+   are told which scheme the site is showing. */
 :root[data-scheme='contrast'] {
   color-scheme: light;
   --bg: var(--ui-bg-primary);

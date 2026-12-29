@@ -2169,7 +2169,7 @@ redeclaring the same token names with `.color-scheme-mono` from
 |---|---|
 | the local player's splash | `:root:has(.splashpage)` in `extension/player.css` |
 | the companion's corner controls | `desktop/src/renderer/site-schemes.css`, with `data-scheme` set from what the site page under them is showing |
-| the companion's Bulk Align Subtitles window | the same `site-schemes.css`, Monochrome only — it has no site page to ask |
+| the companion's Bulk Align Subtitles view | the same `site-schemes.css`, following the site it is drawn beside |
 
 The failure this prevents is not subtle and is easy to miss in isolation: on
 the warm block a page-shaped surface is visibly *brown*, and it only reads as
@@ -2195,8 +2195,8 @@ takes a green at 20%+ and an amber at 10-20% (`--match-good` /
 `--match-fair`, scoped to `.results` in `aligner.css`). It is read as a
 traffic light down a column of episodes rather than as a figure, so it needs
 three distinguishable bands and the greys give two. That is the shape such an
-exception has to have to be grantable at all: a surface that **cannot** render
-inside kazura.io, tokens scoped so no scheme can see them, values already
+exception has to have to be grantable at all: a surface kazura.io **never**
+renders, tokens scoped so no scheme can see them, values already
 in the product, and the user asked for it. Anything that fails one of those is
 still the question in `CLAUDE.md`, not a precedent.
 

@@ -1,13 +1,10 @@
-/* Bulk Align Subtitles — the window's own stylesheet.
+/* Bulk Align Subtitles — the view's own stylesheet.
  *
  * Nothing here introduces a value. Every colour, radius, shadow and face comes
- * from `tokens.css` with the site's Monochrome inks over it (`site-schemes.css`),
+ * from `tokens.css` with the site's own inks over it (`site-schemes.css`),
  * and every component is the shape of the site's own equivalent rather than an
  * invention:
  *
- *   app bar   -> the sidebar brand block, worn as a bar exactly as the local
- *                player's splash wears it (`.appbar` in extension/player.css,
- *                from components/layout/header.tsx)
  *   head      -> the Settings page's title + the dashboard's muted lede
  *                (pages/settings.tsx `PageTitle`, pages/dashboard-simple.tsx)
  *   group     -> the Settings page's grouped rows: an uppercase sans label
@@ -22,13 +19,10 @@
  *   bar       -> the dictionary row's progress bar (`.dictrow__bar`)
  *
  * WHY THE SITE'S SCHEME AND NOT THE SHARED BLOCK. tokens.css carries the
- * retired warm Dark palette, which popup.css and player.css still share for a
- * toolbar bezel and a surface over video. This window is neither: it is a page
- * of app chrome standing beside the companion's embedded site view, and on the
- * warm block it read as brown next to the site's neutral grey. The player's
- * splash faced the same thing and made the same move — see
- * `:root:has(.splashpage)` in extension/player.css and the header of
- * site-schemes.css.
+ * retired warm Dark palette, for a toolbar bezel and a surface over video. This
+ * is a page of app chrome beside the site's own sidebar, so it wears whichever
+ * scheme the site is showing (`data-scheme`, set by aligner.js) — see the
+ * header of site-schemes.css.
  *
  * There is no colour in either scheme to reach for, so a status that would
  * have been amber or red is marked by weight and ink strength instead; see the
@@ -36,14 +30,14 @@
  * CLAUDE.md.
  *
  * Two things tokens.css sets for the corner controls have to come back off
- * here, and both are because this is a document-shaped window rather than a
+ * here, and both are because this is a document rather than a
  * strip of chrome: it scrolls, and its paths and log have to be selectable so
  * they can be copied into a bug report.
  */
 
 /* tokens.css pins both to the viewport height for the corner strip, which
    would make <body> its own scroll container here and put a second scrollbar
-   inside the window's. This window is a document: the document scrolls. */
+   inside the view's. This is a document: the document scrolls. */
 html, body { overflow: auto; height: auto; }
 html { min-height: 100%; }
 body {
@@ -70,44 +64,14 @@ body {
    JavaScript toggling `hidden` has no visible effect whatsoever. */
 [hidden] { display: none !important; }
 
-/* ---- App bar ----
-   player.css's `.appbar`: the bare cream mark with no tile behind it, beside
-   the serif wordmark, on the sidebar ground a step below the page so it reads
-   as chrome over it. The site draws the source PNG, which carries ~10%
-   transparent padding that icons/logo-cream.png has cropped away, so 32px here
-   lands the ink at the same optical size as the site's 36px box. */
-
-.appbar {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 12px 20px;
-  background: var(--sidebar);
-  border-bottom: 1px solid var(--ui-border-soft);
-}
-
-.brandmark {
-  display: block;
-  width: 32px;
-  height: 32px;
-  flex-shrink: 0;
-  object-fit: contain;
-}
-
-.appbar__name {
-  font-family: var(--serif);
-  font-size: 18px;   /* text-lg, matching the sidebar wordmark */
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  color: #fff;
-}
-
 /* ---- Page ---- */
 
 .page {
   max-width: 820px;
   margin: 0 auto;
-  padding: 22px 24px 40px;
+  /* The top clears the window's drag strip, which lies over the pane and takes
+     every press on it. */
+  padding: 40px 24px;
   display: flex;
   flex-direction: column;
   /* space-y-5, the gap between the site's settings sections. */
@@ -495,10 +459,11 @@ code {
  * look at", and three bands of one grey answer it badly — Monochrome's muted
  * ink IS its foreground (#CFCFCF), so the only achromatic distinctions left
  * are faint, body and loud-with-weight, and the middle band has nowhere to
- * sit. And it does not reach the site: this window is the companion's own,
- * never rendered inside kazura.io, so nothing in `client/src`, the
- * extension or the player may use these tokens and no colour scheme can be
- * broken by them.
+ * sit. And it does not reach the site: this view is the companion's own,
+ * drawn beside the site's sidebar but never by kazura.io, so nothing in
+ * `client/src`, the extension or the player may use these tokens. On eReader -
+ * Contrast the two inks stand down (below): they were matched against a dark
+ * ground, and that scheme is for screens with no hue.
  *
  * Neither value is new. The amber is `--amber` from `extension/player.css`
  * and the green is the brand green at the lighter step that file uses over
@@ -514,6 +479,11 @@ code {
 
 .results td.num.-good { color: var(--match-good); font-weight: 600; }
 .results td.num.-fair { color: var(--match-fair); font-weight: 600; }
+
+/* On white the bands are told by weight: the confident one is plain, and the
+   two that want a look are bold. */
+:root[data-scheme='contrast'] .results { --match-good: var(--text); --match-fair: var(--text); }
+:root[data-scheme='contrast'] .results td.num.-good { font-weight: 400; }
 
 /* Under 10% — at or below `MIN_SCORE`, and where every wrong pairing ever
    measured sat — carries NO third hue. Red was not asked for, and against two
@@ -569,3 +539,12 @@ code {
 
 /* A button sitting on a panel takes the next step up from the page's soft fill. */
 .rows .btn, .notice .btn { background: var(--ui-surface-hover); border-radius: var(--ui-radius-md); }
+
+/* ---- A narrow pane ----
+   The window opens 560px wide and goes down to 360, less a 64px rail. */
+@media (max-width: 560px) {
+  .page { padding-left: 16px; padding-right: 16px; }
+  .engines__cells, .engines__heads { grid-template-columns: 56px 60px; }
+  .actions { flex-wrap: wrap; }
+  .rows--table { overflow-x: auto; }
+}

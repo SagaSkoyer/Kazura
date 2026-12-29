@@ -82,13 +82,15 @@ and above the language picker and Settings, and the Settings page grows a
 **Desktop app** group beside the site's own settings
 (`client/src/components/desktop-app.tsx`). The Watch section, heading
 included, is drawn only in the two apps and Bulk Align Subtitles only in the
-companion: both rows open a window of the app's own,
-and on the website there is nothing listening to either. One sidebar with a desktop
+companion: Watch Video opens a window of the app's own, Bulk Align Subtitles is a
+route whose main pane the app fills with a view of its own, and on the website
+there is nothing listening to either. One sidebar with a desktop
 variant rather than two copies: the nav, the language picker and Resume are
 shared, and two copies would drift.
 
 Each press is a page message (`PAGE_MESSAGES` in `src/shared/messages.js`, the
-same protocol as captured text): `open-player`, `open-aligner`, `capture` with
+same protocol as captured text): `open-player`, `open-aligner` with a
+`left`, `close-aligner`, `aligner-overlay` with `on`, `capture` with
 a `mode`, `desktop-state-request`, `desktop-settings-write` with a `patch`. The host
 answers with `desktop-state` — the settings the page shows, and the OCR engines
 available — on request and on every change, and with `desktop-status` so the
@@ -123,9 +125,8 @@ grabbed until the user drags.
 preload reads the colour-scheme class off `<html>` and reports `mono` or
 `contrast` (`kazura:scheme`), and the corner takes its colours from
 `renderer/site-schemes.css` rather than from `tokens.css`. The Bulk Align Subtitles
-window loads that same file for a related reason — it is a page of app chrome
-rather than a strip of utility — but takes Monochrome only, having no site page
-to ask. Every view links `ui-tokens.css` first — the synced copy of
+view sits beside the site's sidebar, so it loads that same file and follows the
+same report. Every view links `ui-tokens.css` first — the synced copy of
 `extension/ui-tokens.css`, the one UI spec (`docs/design-system.md`) — and
 `tokens.css` and `site-schemes.css` only alias its tokens under the names the
 views already use; neither carries a colour of its own.
@@ -921,7 +922,8 @@ has no tests because it is ffmpeg and three external binaries — and because it
 fails loudly, while a broken match finishes the batch and puts the wrong
 subtitles on the right videos.
 
-`npm run test:aligner` is the window's own test (`test-electron/aligner.js`). It
+`npm run test:aligner` is the view's own test (`test-electron/aligner.js`): where
+it is placed, what goes over it, and that leaving keeps it. It
 fakes the toolchain rather than building one — an empty file where the venv's
 python goes is enough for `installNeeded()` to answer false, which is what stops
 the page starting a real 400 MB install as it loads — so it needs no venv, no
@@ -935,23 +937,41 @@ passes throughout that, which is why these read the style instead.
 `[hidden] { display: none !important }` in `aligner.css` is the fix; do not
 remove it.
 
-### The window is the app's own, and that is the one exception
+### It is drawn in the main pane, and it is still the app's own
 
-Everything else the companion adds to the UI, the site draws — and the rule in
-[The window](#the-window-no-bar) is that `renderer/` holds the window's controls
-and the region picker and nothing else. The aligner does not fit that rule: it
-is three folder paths, a process that runs for tens of minutes and gigabytes of
+The sidebar row is an ordinary route, `/align-subtitles`, and the aligner fills
+that page's main pane in the same window. But the site does not draw it.
+Everything else the companion adds to the UI, the site draws; the aligner is
+three folder paths, a process that runs for tens of minutes and gigabytes of
 file I/O, and the embedded page is **remote content**. Drawing it there would
-mean widening a bridge that today carries a capture mode and a settings patch,
-both re-checked against a fixed list, into one that accepts arbitrary
-filesystem paths and starts processes with them.
+mean widening the bridge into one that accepts arbitrary filesystem paths and
+starts processes with them.
 
-So the sidebar row is a page message whose whole payload is its own type,
-exactly like Watch Video, and the window it opens is local:
+So `client/src/pages/align-subtitles.tsx` is an empty pane, and what fills it is
+a local `WebContentsView` with its own preload, laid over the site and under the
+corner controls (`showPane` in `floating-window.js`). Three messages, and none
+carries a path:
+
+* **`open-aligner`** with `left`, where the pane starts as a fraction of the
+  page's viewport. The page measures it, since the sidebar is a rail or a
+  column by width, and sends it again whenever it moves.
+* **`close-aligner`** when the page unmounts. A new document (a capture
+  delivered to the Quick Reader, a reload) never runs that, so the host also
+  hides the pane on `did-navigate`.
+* **`aligner-overlay`** while a menu, dialog or toast of the site's is open. A
+  view covers what is beneath it, so the pane goes to the bottom of the stack
+  and shows through the site, whose `html.aligner-pane` has no ground. A press on
+  the pane then dismisses the menu. The update card is left out on this page,
+  as on the OCR Reader: it stays until answered and would block the pane.
+
+**Leaving hides the view; it does not end the run.** One view is kept for the
+life of the window, so going to read something and coming back finds the
+folders, progress and results as they were. Cancel and closing the app are what
+stop a run.
 
 | File | What it is |
 |---|---|
-| `src/main/aligner.js` | the window, and the one place that talks to the worker |
+| `src/main/aligner.js` | the view, and the one place that talks to the worker |
 | `src/main/preload/aligner.js` | `window.aligner` — a named API, no `ipcRenderer` |
 | `src/renderer/aligner.*` | the form, the progress and the results table |
 | `src/main/python-env.js` | the one-time toolchain install |
@@ -965,7 +985,7 @@ on the next run.
 
 **stdout is the protocol.** `align_subs.py` writes one JSON object per line and
 nothing else — its own diagnostics and every library's go to stderr, which the
-window shows in its log pane. A line that does not parse is logged rather than
+view shows in its log pane. A line that does not parse is logged rather than
 thrown, because the one thing that must not happen is a batch dying twenty
 minutes in because a library printed a banner.
 
@@ -973,7 +993,7 @@ minutes in because a library printed a banner.
 `child.kill()`: python has an ffmpeg (or an alass, which has its own ffmpeg)
 open as a grandchild, and terminating only the parent leaves a decode running
 against the user's video for another ten minutes with nothing listening to it.
-Closing the window cancels too.
+Closing the app cancels too.
 
 ### The toolchain installs itself, once
 
@@ -1106,13 +1126,12 @@ and a larger model would transcribe better and rank identically.
 
 ### It is local, and it still has to look like the site
 
-Being the app's own window is not licence to look like a utility. This is a
-page of app chrome standing beside the companion's embedded site view, so it
+Being the app's own is not licence to look like a utility. This is a page of
+app chrome beside the site's own sidebar, so it has no app bar, and it
 is assembled from the site's pieces and introduces none of its own:
 
 | Part | What it is a copy of |
 |---|---|
-| app bar | the brand block — bare cream mark, no tile, serif wordmark — exactly as the player's splash wears it (`.appbar`, `extension/player.css`) |
 | page head | the Settings page's `text-2xl` serif title over the dashboard's muted lede |
 | a section | the Settings page's grouped rows: an uppercase sans label over a borderless `.soft-panel` box of hairline-separated rows (`client/src/components/desktop-app.tsx`, the site's own Desktop-app group) |
 | toggles | `components/ui/switch.tsx`, via `.switch-input` in `extension/popup.css` |
@@ -1120,18 +1139,13 @@ is assembled from the site's pieces and introduces none of its own:
 | install banner | the popup's analyzer-download notice (`.analyzer-setup`) — the same kind of message, that something this needs is not on the device yet |
 | progress bar | the dictionary row's bar (`.dictrow__bar`), 3px and pill-ended |
 
-**It wears the site's Monochrome inks, not the shared token block.**
-`renderer/tokens.css` carries the site's *retired* warm Dark scheme, which
-popup.css and player.css still share for a toolbar bezel and a surface over
-video. On that block this window read as brown beside the site's neutral grey,
-so it layers `renderer/site-schemes.css` over it — the same file and the same
-inks the corner controls take, and the same move the player's splash makes
-with `:root:has(.splashpage)`. The Contrast scheme is reachable only by the
-corner, which is told what the page under it is showing; the aligner has no
-page to ask and does not set `data-scheme`. `BACKGROUND` in
-`src/main/aligner.js` (and the floating window's) is `#101010`,
-`--ui-bg-primary`, so the window does not flash a different ground before it
-paints.
+**It wears the scheme the site is showing, not the shared token block.**
+`renderer/tokens.css` carries the site's *retired* warm Dark scheme, so the view
+layers `renderer/site-schemes.css` over it, the same file the corner controls
+take. The scheme it opens under is in its URL, so there is no flash, and a
+change arrives as `pane:scheme`. On eReader - Contrast the match percentage's
+two inks stand down and the bands are told by weight. `BACKGROUND` in
+`src/main/aligner.js` is each scheme's `--ui-bg-primary`.
 
 **Neither scheme has an amber or a red**, so the results table marks a weak or
 missing match by weight and ink strength instead — `--primary-strong` and
@@ -1161,7 +1175,7 @@ npm start                 # that UI, against the live server
 npm test                  # the pure modules: parser, joining, rects, settings
 npm run test:electron     # the three joins that need a real Electron
 npm run test:site         # the bundled UI, and what still reaches the server
-npm run test:aligner      # the Bulk Align Subtitles window, no toolchain needed
+npm run test:aligner      # the Bulk Align Subtitles view, no toolchain needed
 npm run dist              # the .exe, Windows only
 
 cd python && python -m unittest test_align_subs   # the subtitle matching

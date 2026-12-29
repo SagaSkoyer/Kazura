@@ -46,6 +46,8 @@ export function AppUpdatePrompt() {
   if (putOff === key) return null;
   /* The OCR Reader's page is a third of a window; a card would cover it. */
   if (location.startsWith("/ocr-reader")) return null;
+  /* The app's own view lies over this page's pane, and the card with it. */
+  if (location.startsWith("/align-subtitles")) return null;
 
   const downloading = update.status === "downloading";
   const button = update.status === "ready" && update.action === "install" ? "Install" : BUTTON[update.action];

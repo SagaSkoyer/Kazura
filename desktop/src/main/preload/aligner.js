@@ -1,10 +1,10 @@
 'use strict';
 
-/* Preload for the Bulk Align Subtitles window.
+/* Preload for the Bulk Align Subtitles view.
  *
  * Local content, so it gets a real API — but a named one, the same rule the
  * corner controls follow (`preload/shell.js`). The page can ask for the
- * handful of things the window does and nothing else: it cannot read a
+ * handful of things the view does and nothing else: it cannot read a
  * directory, spawn anything, or name a path the user did not choose in the OS
  * picker, because `pickFolder` is the only thing that mints a path and every
  * job is checked against the filesystem on the Python side before a byte is
@@ -20,6 +20,9 @@ function subscribe(channel, handler) {
 }
 
 contextBridge.exposeInMainWorld('aligner', {
+  /* The site's colour scheme, when the user changes it. */
+  onScheme: (handler) => subscribe('pane:scheme', handler),
+
   /* Setup */
   status: () => ipcRenderer.invoke('aligner:status'),
   install: () => ipcRenderer.invoke('aligner:install'),

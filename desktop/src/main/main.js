@@ -207,7 +207,7 @@ function refreshTrayMenu() {
       { label: 'Word lookup', accelerator: lookupHotkey || undefined, click: () => runCapture('lookup') },
       { label: 'Show / hide window', click: () => floatingWindow.toggle() },
       { label: 'Open video player', click: () => extensionHost.openPlayer() },
-      { label: 'Bulk align subtitles…', click: () => aligner.open() },
+      { label: 'Bulk align subtitles…', click: () => floatingWindow.openAligner() },
       { type: 'separator' },
       { label: 'Settings…', click: () => floatingWindow.openSettings() },
       { label: 'Open Kazura in browser', click: () => shell.openExternal(settings.get().siteUrl) },
@@ -247,8 +247,8 @@ if (!app.requestSingleInstanceLock()) {
       onQuit: () => app.quit(),
     });
     /* The aligner's own channels. Registered next to ipc.register rather than
-       inside it: these are the aligner window's, not the embedded page's, and
-       the page cannot reach them — it can only ask for the window to open. */
+       inside it: these are the aligner view's, not the embedded page's, and
+       the page cannot reach them — it can only ask for the view to be shown. */
     aligner.register();
     floatingWindow.create({ icon: initialIconPath() });
     buildTray();
