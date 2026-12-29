@@ -34,7 +34,8 @@ const state = {
   videoUrl: null,
   videoName: "",
   // Every subtitle source the user can choose between, whatever its origin:
-  //   { id, label, kind: "file" | "embedded" | "translated" | "kazura",
+  //   { id, label, kind: "file" | "embedded" | "generated" | "aligned" |
+  //     "translated" | "kazura",
   //     lang, cues:[{start,end,text}], parsed:[], inFlight:Set }
   // `parsed` is index-aligned with `cues` and filled in lazily by piece 4.
   // The "kazura" entry is a pseudo-track with no cues of its own — it
@@ -76,6 +77,10 @@ const state = {
   localVideoHash: "",
   creatingLocalCaptions: false,
   captionGenerationStatus: "",
+  // The host's subtitle aligner has yet to produce its first track, and what it
+  // last said it was doing. See alignPrimarySubtitles.
+  aligning: false,
+  alignStatus: "",
   subtitleError: "",
   // Piece 4: the signed-in Kazura user (needed for PARSE_SENTENCE, which is
   // per-user — known/learning status comes from their vocabulary) and the
@@ -835,14 +840,15 @@ function trackTranslationForCue(cueIdx, cue) {
   return si >= 0 ? s.cues[si].text || "" : "";
 }
 
-// Tracks offerable as primary. Embedded tracks are listed before their cues have
+// Tracks listed for the primary slot. An aligned track still being generated is
+// listed too, but the pickers draw it disabled. Embedded tracks are listed before their cues have
 // been extracted — they start empty on purpose and are filled on first
 // selection — so they qualify on being extractable rather than on having cues.
 function selectablePrimaryTracks() {
   return state.subTracks.filter((t) => {
     if (t.kind === "kazura" || t.kind === "translated") return false;
     if (t.kind === "embedded") return !!t.extractable;
-    return t.cues.length > 0;
+    return t.cues.length > 0 || !!t.generating;
   });
 }
 
@@ -1472,6 +1478,12 @@ const ICON_FILM = `<svg width="26" height="26" viewBox="0 0 24 24" fill="none" s
 const ICON_PLAY = `<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.53.85l10-6.5a1 1 0 0 0 0-1.7l-10-6.5A1 1 0 0 0 8 5.5z"/></svg>`;
 const ICON_COG = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>`;
 
+// lucide's `audio-lines`, `loader-circle` and `check`: the align button's three
+// states.
+const ICON_ALIGN = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2 10v3"/><path d="M6 6v11"/><path d="M10 3v18"/><path d="M14 8v7"/><path d="M18 5v13"/><path d="M22 10v3"/></svg>`;
+const ICON_LOADER = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>`;
+const ICON_CHECK = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>`;
+
 // lucide's `bot` — the same glyph the website reader's re-parse control uses
 // (`<Bot>` in document-reader.tsx) and the streaming card draws as BOT_SVG, so
 // "ask the model about this sentence" looks the same on every surface.
@@ -1575,6 +1587,7 @@ function acceptAttr() {
 }
 
 async function loadVideo(file, tracks) {
+  cancelAlign();
   // Reset any previous object URL.
   if (state.videoUrl) URL.revokeObjectURL(state.videoUrl);
   state.videoFile = file;
@@ -1941,6 +1954,152 @@ async function generateLocalCaptions() {
   } finally {
     state.creatingLocalCaptions = false;
     refreshProgressUi();
+  }
+}
+
+// ---------- aligning the primary track with the audio ----------
+//
+// Desktop companion only. The engines (ffsubsync, alass, autosubsync) are native
+// tools, so the host runs them and this page hands over the video's File and the
+// track's text; `window.KazuraDesktop` does not exist in Chrome or on Android,
+// and the button is not drawn there. The three results are ordinary tracks held
+// in `subTracks` for as long as the video is open. Nothing is written to it.
+
+// The run whose answer is still wanted; anything else that lands is dropped.
+let alignRun = null;
+
+function hasAlignedTracks() {
+  return state.subTracks.some((t) => t.kind === "aligned" && !t.generating);
+}
+
+// Put this run's tracks in the list in place of any earlier ones.
+function placeAlignedTracks(aligned) {
+  const tracks = state.subTracks.filter((t) => t.kind !== "aligned");
+  const kazuraAt = tracks.findIndex((t) => t.id === KAZURA_TRACK_ID);
+  tracks.splice(kazuraAt >= 0 ? kazuraAt : tracks.length, 0, ...aligned);
+  state.subTracks = tracks;
+  dropMissingTrackChoices();
+}
+
+// What a press aligns: the primary track, or the track it was made from when it
+// is already an aligned one. Re-generating starts from the original timings
+// rather than stacking one engine's guess on another's.
+function alignSourceTrack() {
+  const track = primaryTrack();
+  if (track?.kind !== "aligned") return track;
+  return trackById(track.sourceTrackId) || track;
+}
+
+function cuesToSrt(cues) {
+  const pad = (n, width) => String(n).padStart(width, "0");
+  const stamp = (seconds) => {
+    const ms = Math.max(0, Math.round(seconds * 1000));
+    return `${pad(Math.floor(ms / 3600000), 2)}:${pad(Math.floor(ms / 60000) % 60, 2)}`
+      + `:${pad(Math.floor(ms / 1000) % 60, 2)},${pad(ms % 1000, 3)}`;
+  };
+  return cues.map((cue, i) =>
+    `${i + 1}\n${stamp(cue.start)} --> ${stamp(cue.end)}\n${cue.text}\n`).join("\n");
+}
+
+// Leaving the video abandons its run.
+function cancelAlign() {
+  if (!alignRun) return;
+  alignRun = null;
+  state.aligning = false;
+  window.KazuraDesktop.cancelAlign().catch(() => {});
+}
+
+/* The methods run one after another and each is usable the moment it is done.
+ * The first to finish becomes the primary track and ends the loading state; the
+ * rest are listed as `generating`, unselectable, until theirs arrive. They never
+ * move the slot, which may be somewhere else by then.
+ */
+async function alignPrimarySubtitles() {
+  const source = alignSourceTrack();
+  if (state.aligning || !state.videoFile || !source?.cues.length) return;
+  if (hasAlignedTracks() && !confirm("Re-generate aligned subtitle tracks?")) return;
+
+  // Pressed again with methods still to come: the host drops that run for this
+  // one, so nothing is generating them any more.
+  state.subTracks = state.subTracks.filter((t) => !t.generating);
+
+  const run = {};
+  alignRun = run;
+  state.aligning = true;
+  state.alignStatus = "";
+  refreshBar();
+
+  let slots = [];           // one track per method, in the host's order
+  const answered = new Set();
+  const failed = [];
+  const slotFor = ({ engine, label }) => ({
+    id: `aligned:${engine}`,
+    kind: "aligned",
+    label,
+    lang: source.lang,
+    cues: [],
+    parsed: [],
+    inFlight: new Set(),
+    sourceTrackId: source.id,
+    generating: true,
+  });
+
+  const land = (answer) => {
+    if (answered.has(answer.engine)) return;
+    answered.add(answer.engine);
+    const id = `aligned:${answer.engine}`;
+    const cues = answer.srt
+      ? parseSubtitle("srt", answer.srt).sort((a, b) => a.start - b.start) : [];
+    if (cues.length) {
+      if (!slots.some((t) => t.id === id)) slots.push(slotFor(answer));
+      Object.assign(slots.find((t) => t.id === id), { cues, generating: false });
+    } else {
+      slots = slots.filter((t) => t.id !== id);
+      failed.push(answer.label);
+    }
+    // Until one has worked, the previous set (if any) stays as it is.
+    if (!slots.some((t) => !t.generating)) return;
+    placeAlignedTracks(slots);
+    if (!state.aligning) { refreshBar(); return; }
+
+    state.aligning = false;
+    // An embedded track still loading for this slot would take it back.
+    state.pendingPrimaryId = "";
+    // The manual offset corrected the old timings and would now undo the new.
+    if (opts.subOffsetMs) setSubOffsetMs(0);
+    commitPrimaryTrack(id);
+  };
+
+  try {
+    const result = await window.KazuraDesktop.alignSubtitles(state.videoFile, {
+      srt: cuesToSrt(source.cues),
+      // The track being listened to, 1-based among the file's audio tracks.
+      audioTrack: state.audioTypeIndex + 1,
+      subLang: source.lang,
+    }, (progress) => {
+      if (alignRun !== run) return;
+      if (progress.event === "methods") slots = progress.methods.map(slotFor);
+      else if (progress.event === "track") land(progress);
+      else {
+        state.alignStatus = progress.message;
+        refreshAlignButton();
+      }
+    });
+    if (alignRun !== run) return;
+    (result.tracks || []).forEach(land);
+    if (state.aligning) throw new Error("No alignment method produced any subtitles.");
+    if (failed.length) state.subtitleError = `Couldn't generate ${failed.join(", ")}.`;
+  } catch (e) {
+    if (alignRun !== run) return;
+    state.subtitleError = `Couldn't align the subtitles: ${e?.message || String(e)}`;
+  } finally {
+    if (alignRun === run) {
+      alignRun = null;
+      state.aligning = false;
+      // A run that died part-way leaves nothing to wait for.
+      state.subTracks = state.subTracks.filter((t) => !t.generating);
+      refreshBar();
+    }
   }
 }
 
@@ -3916,6 +4075,9 @@ function toolbarDropdown(label, value, items, { disabled = false } = {}) {
         refreshBar();
       },
     }, item.label);
+    if (item.loading) {
+      entry.appendChild(el("span", { class: "player__dd-spinner", html: ICON_LOADER }));
+    }
     entry.disabled = !!item.disabled;
     menu.appendChild(entry);
   }
@@ -3944,6 +4106,7 @@ function toolbarDropdown(label, value, items, { disabled = false } = {}) {
 // from claiming the track is playing when it has no cues yet.
 function trackPickerLabel(track, pendingId) {
   if (!track) return "None";
+  if (track.generating) return `${track.label} - generating...`;
   return track.id === pendingId || track.loading ? `${track.label} — loading…` : track.label;
 }
 
@@ -3972,6 +4135,8 @@ function buildToolbarPrimaryDropdown() {
     ...tracks.map((track) => ({
       label: trackPickerLabel(track, pending),
       active: track.id === state.primaryId,
+      disabled: !!track.generating,
+      loading: !!track.generating,
       onClick: () => setPrimaryTrack(track.id),
     })),
     "divider",
@@ -4016,6 +4181,8 @@ function buildToolbarSecondaryDropdown() {
     ...tracks.map((track) => ({
       label: trackPickerLabel(track, pending),
       active: track.id === state.secondaryId,
+      disabled: !!track.generating,
+      loading: !!track.generating,
       onClick: () => setSecondaryTrack(track.id),
     })),
     ...generated.map((track) => ({ label: track.label, active: track.id === state.secondaryId, onClick: () => setSecondaryTrack(track.id) })),
@@ -4092,6 +4259,37 @@ function refreshBar() {
   barEl.replaceWith(next);
   barEl = next;
   if (openLabel) next.querySelector(`.player__dd-btn[title="${openLabel}"]`)?.click();
+}
+
+let alignBtnEl = null;
+
+/* Align the primary track with the audio, left of the robot. The icon is the
+ * state: the offer, a loading circle until the first method is done, a checkmark
+ * once this video has an aligned track. The checkmark stays pressable, to make
+ * them again; methods still to come report in the pickers instead. */
+function buildAlignButton() {
+  alignBtnEl = el("button", { class: "player__gear player__align", onclick: alignPrimarySubtitles });
+  refreshAlignButton();
+  return alignBtnEl;
+}
+
+/* Repainted in place, because the host reports progress line by line and a bar
+ * rebuild per line would restart the circle. */
+function refreshAlignButton() {
+  const btn = alignBtnEl;
+  if (!btn) return;
+  const phase = state.aligning ? "busy" : hasAlignedTracks() ? "done" : "idle";
+  if (btn.dataset.phase !== phase) {
+    btn.dataset.phase = phase;
+    btn.innerHTML = { busy: ICON_LOADER, done: ICON_CHECK, idle: ICON_ALIGN }[phase];
+  }
+  btn.disabled = state.aligning || !alignSourceTrack()?.cues.length;
+  btn.title = {
+    busy: state.alignStatus || "Aligning subtitles…",
+    done: "Aligned subtitle tracks generated",
+    idle: "Align selected primary subtitle track with video's audio track",
+  }[phase];
+  btn.setAttribute("aria-label", btn.title);
 }
 
 let parseBtnEl = null;
@@ -4171,6 +4369,7 @@ function buildProcessingControls() {
 
   group.append(buildToolbarPrimaryDropdown(), buildToolbarSecondaryDropdown(), buildToolbarAudioDropdown());
 
+  if (window.KazuraDesktop) group.appendChild(buildAlignButton());
   group.appendChild(buildParseButton());
 
   const gear = el("button", { class: "player__gear", title: "Settings", html: ICON_COG });
@@ -4254,6 +4453,7 @@ function showPlaybackError(stage, risky) {
 }
 
 function backToSplash() {
+  cancelAlign();
   // Tearing the <video> out does not fire `pause`, so bank the seconds it was
   // playing for before `currentVideo` stops being the thing that was playing.
   watchTime?.sample();

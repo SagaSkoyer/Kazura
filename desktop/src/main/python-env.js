@@ -280,7 +280,7 @@ async function buildVenv(report) {
   const interpreter = await findInterpreter();
   if (!interpreter) {
     throw new Error(
-      'Python was not found. Install Python 3.12 from python.org, then press Install again.',
+      'Python was not found. Install Python 3.12 from python.org, then try again.',
     );
   }
 

@@ -23,7 +23,7 @@
  * page itself), sandboxed, so `require` reaches only `electron`.
  */
 
-const { ipcRenderer } = require('electron');
+const { ipcRenderer, webUtils } = require('electron');
 
 const config = JSON.parse(
   (process.argv.find((arg) => arg.startsWith('--kazura-extension=')) || '=').split('=').slice(1).join('=') || '{}',
@@ -274,6 +274,27 @@ const chrome = new Proxy(
 );
 
 Object.defineProperty(window, 'chrome', { value: chrome, configurable: true, writable: true });
+
+/* What this host can do that a browser cannot. Its own global rather than a
+ * `chrome.*` name, and simply absent everywhere else, so a page tests for it
+ * instead of calling something that will reject.
+ *
+ * The page hands over the File it is playing and never sees a path: only a File
+ * the user picked or dropped has one, so there is nothing here to aim. */
+if (config.type === 'tab') {
+  let onAlignProgress = null;
+  ipcRenderer.on('ext:align-progress', (_event, progress) => onAlignProgress?.(progress));
+
+  window.KazuraDesktop = Object.freeze({
+    alignSubtitles: (file, { srt, audioTrack, subLang }, onProgress) => {
+      onAlignProgress = onProgress;
+      return call('desktop.alignSubtitles', {
+        video: webUtils.getPathForFile(file), srt, audioTrack, subLang,
+      });
+    },
+    cancelAlign: () => call('desktop.cancelAlign'),
+  });
+}
 
 /* Listeners are registered once the page's scripts have run; until then the
  * main process holds messages for this context. The background page also

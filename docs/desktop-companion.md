@@ -529,6 +529,48 @@ the extension's own code paths. `test-electron/smoke.js` drives a message
 through the real `background.js`, a storage write, and a dictionary listing that
 has to stand up the offscreen document and OPFS.
 
+### The align button
+
+Left of the robot in the player's bar, on the desktop only: **Align selected
+primary subtitle track with video's audio track**. It runs the
+[Bulk Align Subtitles](#bulk-align-subtitles) engines on the one track being watched, adds
+`Aligned (method 1)` to `(method 3)` to the pickers and switches the primary to
+method 1 (or the first method that worked). There is no pairing step, so no
+speech model and no transcription. The icon is the state: the offer, a loading
+circle until the first track is ready, then a checkmark. Pressing the checkmark
+asks *Re-generate aligned subtitle tracks?* and replaces all three.
+
+**The first track does not wait for the others.** The script sends each one as
+it finishes. Until then methods 2 and 3 are in both pickers, disabled, as
+`Aligned (method 2) - generating...` with a loading circle, and when they arrive
+they only become selectable: they never move the primary slot.
+
+    player.js  --File + SRT text-->  window.KazuraDesktop (preload/extension.js)
+               -->  desktop.alignSubtitles (extension-host.js)
+               -->  alignSingle (aligner.js)  -->  align_subs.py single
+               <--  each retimed track, as text, when it is done
+
+* **`window.KazuraDesktop` is the feature test.** Chrome and the Android app have
+  no such global, and the button is not drawn there. It is not a `chrome.*` name
+  because both adapters answer for every one of those, real or not.
+* **The page never sees a path.** It passes the `File`, and the preload asks
+  `webUtils.getPathForFile`, which only knows files the user picked or dropped.
+* **Nothing is saved.** The tracks are entries in `state.subTracks` and go when
+  the video is closed. The extracted audio is in a temp folder deleted at the
+  end of the run, and the video itself is only read.
+* **Re-generating starts from the original track**, even with an aligned one
+  selected (`sourceTrackId`), so one engine's answer is never fed to another.
+* **The audio is the track being played** (`state.audioTypeIndex`). On a
+  dual-audio file, pick the audio the subtitles were written for first.
+* **The manual timing offset is reset to 0** when the new tracks land: it was
+  correcting the old timings.
+* It has its own process, apart from the batch run's, and leaving the video or
+  closing the player kills it. The first press runs the one-time install if that
+  has not finished, with its progress in the button's tooltip.
+
+`test-electron/smoke.js` presses the real button with stub engines behind the
+real `align_subs.py`.
+
 ### Rules the adapter keeps
 
 * **Chrome's semantics, not convenient ones.** Messages and storage values are
@@ -755,11 +797,19 @@ retimed by up to three engines and muxed in as a selectable track.
 **It is a port of `subs_retimer_fixed\code\retime.py`, and the retiming half is
 a port on purpose.** `extract_audio_reference`, the three engine runners,
 `embed_video`, `make_condensed_audio` and `compute_shift_stats` in
-`desktop/python/align_subs.py` carry that script's ffmpeg arguments, its track
-labels (`Retimed-Alass`, `Retimed-ffsubsync`, `Retimed-autosubsync`,
-`Untimed-Original`), its `0`/`1`/`2` engine encoding and its default-track rule.
-A video aligned here and a video aligned by that `run.bat` are the same video.
-**Change one and change the other.**
+`desktop/python/align_subs.py` carry that script's ffmpeg and engine arguments
+and its `0`/`1`/`2` engine encoding, so a subtitle aligned here and one aligned
+by that `run.bat` get the same timings. **Change one and change the other.**
+
+The track names and their order are the app's own (`ENGINE_ORDER` and
+`ENGINE_LABELS`), and the video player's align button uses the same ones:
+
+| Track | Engine |
+|---|---|
+| `Aligned (method 1)` | ffsubsync |
+| `Aligned (method 2)` | alass |
+| `Aligned (method 3)` | autosubsync |
+| `Untimed-Original` | none; the file as supplied (batch only) |
 
 Two things are not ports, and they are why the file exists.
 
@@ -1078,8 +1128,8 @@ it does not, so nothing else has to be installed by hand.
   same way. Every enabled method becomes its own track, so they can be compared
   while watching and the best one kept. **ffsubsync holds the default track**:
   it is the one the player opens on, and the one condensed audio is cut from.
-  The row order is the retimer's `ENGINE_ORDER` and says nothing about which is
-  primary — the radio does. Switching the primary off hands the default track
+  The rows are in `ENGINE_ORDER`, which is what numbers the names; the radio is
+  what decides the primary. Switching the primary off hands the default track
   to the first method still enabled, which is what the worker would do anyway.
 * **Also write a loose `.srt` per method** — off. The tracks are embedded
   either way.
