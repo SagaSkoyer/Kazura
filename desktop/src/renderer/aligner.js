@@ -25,12 +25,11 @@ function wearScheme(scheme) {
 wearScheme(new URLSearchParams(window.location.search).get('scheme'));
 window.aligner.onScheme(wearScheme);
 
-/* The retimer's own order (`ENGINE_ORDER` in align_subs.py), so the two
- * describe a run the same way. It is NOT the primary — that is whichever row's
- * "Default track" radio is on, and the markup opens with **ffsubsync**. The
- * order here only decides who inherits the default track when the primary is
- * switched off. */
-const ENGINES = ['ALASS', 'FFSUBSYNC', 'AUTOSUBSYNC'];
+/* `ENGINE_ORDER` in align_subs.py, which also numbers the track names the rows
+ * show. The primary is whichever row's "Default track" radio is on; the order
+ * here only decides who inherits the default track when that one is switched
+ * off. */
+const ENGINES = ['FFSUBSYNC', 'ALASS', 'AUTOSUBSYNC'];
 
 /* The speech model. Fixed rather than offered: the transcript is never shown,
  * embedded or kept — it exists only to rank candidate subtitle files, and
@@ -108,8 +107,7 @@ function refresh() {
  * ------------------------------------------------------------------ */
 
 function engineConfig() {
-  /* 0 off, 1 on, 2 on and the default track — the retimer's own encoding, so
-     settings.txt and this window describe a run the same way. */
+  /* 0 off, 1 on, 2 on and the default track — the retimer's own encoding. */
   const config = {};
   for (const name of ENGINES) {
     const on = el(`on-${name}`).checked;

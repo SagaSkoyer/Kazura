@@ -278,6 +278,33 @@ function dragScript(from, to) {
   `;
 }
 
+/* An Align Subtitles toolchain made of stubs, so the player's align button can be
+ * pressed without ~400 MB of wheels. align_subs.py itself is the real one. Each
+ * engine gives the first cue a start of its own, which is how the check tells
+ * whose answer it is looking at. */
+function fakeAlignToolchain() {
+  const tools = path.join(userData, 'align-tools');
+  const bin = path.join(tools, 'venv', 'bin');
+  const alass = path.join(tools, 'alass', 'alass-windows64', 'bin');
+  const onPath = path.join(userData, 'stub-bin');
+  for (const dir of [bin, alass, onPath]) fs.mkdirSync(dir, { recursive: true });
+  const script = (file, body) => fs.writeFileSync(file, `#!/bin/sh\n${body}\n`, { mode: 0o755 });
+
+  const { execFileSync } = require('node:child_process');
+  const python = execFileSync('python3', ['-c', 'import sys; print(sys.executable)']).toString().trim();
+  fs.symlinkSync(python, path.join(bin, 'python'));
+  script(path.join(bin, 'ffsubsync'), 'sed "s/00:00:01,100/00:00:01,200/" "$3" > "$5"');
+  script(path.join(alass, 'alass-cli.exe'), 'sed "s/00:00:01,100/00:00:01,300/" "$2" > "$3"');
+  script(path.join(bin, 'autosubsync'), 'sed "s/00:00:01,100/00:00:01,400/" "$2" > "$3"');
+  script(path.join(onPath, 'ffmpeg'), 'for last; do :; done; [ "$last" = -version ] || echo wav > "$last"');
+  script(path.join(onPath, 'ffprobe'), `echo '{"streams":[{"codec_type":"audio","index":1}]}'`);
+  process.env.PATH = `${onPath}${path.delimiter}${process.env.PATH}`;
+  fs.copyFileSync(
+    path.join(__dirname, '..', 'python', 'requirements.txt'),
+    path.join(tools, '.requirements.snapshot'),
+  );
+}
+
 app.whenReady().then(async () => {
   settings.load();
   /* The real handlers, not a stand-in — the ready handshake that the bridge
@@ -583,6 +610,95 @@ app.whenReady().then(async () => {
     player.win.close();
     await waitFor(() => extensionHost.contexts.size === 0, { label: 'the extension windows to close' });
   });
+
+  /* The stubs are shell scripts; the shipped toolchain is Windows' own. */
+  if (process.platform !== 'win32') {
+    await check('the player aligns its primary track and switches to method 1', async () => {
+      fakeAlignToolchain();
+      const video = path.join(userData, 'film.mp4');
+      const subs = path.join(userData, 'film.ja.srt');
+      fs.writeFileSync(video, 'not really a video');
+      /* Long enough to cross a pipe's chunk size mid-character. */
+      const cues = Array.from({ length: 1500 }, (_, i) => {
+        const at = `00:${String(Math.floor(i / 60)).padStart(2, '0')}:${String(i % 60).padStart(2, '0')}`;
+        return `${i + 1}\n${at},100 --> ${at},900\nあ日本語の字幕${i}\n`;
+      }).slice(1);
+      fs.writeFileSync(subs, cues.join('\n'));
+      const before = fs.readdirSync(os.tmpdir()).filter((name) => name.startsWith('kazura-align-'));
+
+      const player = extensionHost.openPlayer();
+      await player.ready;
+      const run = (code) => player.wc.executeJavaScript(code);
+      const button = () => run(`(() => {
+        const btn = document.querySelector('.player__align');
+        return btn && { phase: btn.dataset.phase, title: btn.title, disabled: btn.disabled,
+                        next: btn.nextElementSibling.className };
+      })()`);
+
+      /* Through the real file input: only a File from there has a path. */
+      const cdp = player.wc.debugger;
+      cdp.attach();
+      await waitFor(() => run(`!!document.querySelector('input[type=file][multiple]')`), { label: 'the splash' });
+      const { root } = await cdp.sendCommand('DOM.getDocument');
+      const { nodeId } = await cdp.sendCommand('DOM.querySelector', {
+        nodeId: root.nodeId, selector: 'input[type=file][multiple]',
+      });
+      await cdp.sendCommand('DOM.setFileInputFiles', { nodeId, files: [video, subs] });
+      cdp.detach();
+      await waitFor(async () => Boolean(await button()), { label: 'the player bar' });
+
+      assert.equal((await button()).disabled, true, 'pressable with no primary track');
+      await run(`setPrimaryTrack('file:film.ja.srt')`);
+      assert.deepEqual(await button(), {
+        phase: 'idle',
+        title: "Align selected primary subtitle track with video's audio track",
+        disabled: false,
+        next: 'player__gear player__parse',
+      });
+
+      await run(`document.querySelector('.player__align').click()`);
+      assert.deepEqual([(await button()).phase, (await button()).disabled], ['busy', true]);
+      await waitFor(async () => (await button()).phase !== 'busy', { timeout: 20000, label: 'the alignment' });
+
+      assert.equal(await run('state.subtitleError'), '');
+      const done = await button();
+      assert.deepEqual([done.phase, done.title, done.disabled],
+        ['done', 'Aligned subtitle tracks generated', false]);
+      assert.deepEqual(
+        await run(`state.subTracks.filter((t) => t.kind === 'aligned').map((t) => [t.label, t.cues[0].start])`),
+        [['Aligned (method 1)', 1.2], ['Aligned (method 2)', 1.3], ['Aligned (method 3)', 1.4]],
+      );
+      assert.equal(await run('primaryTrack().label'), 'Aligned (method 1)');
+      assert.equal(
+        await run(`trackById('aligned:FFSUBSYNC').cues.every((c, i) => c.text === 'あ日本語の字幕' + (i + 1))`),
+        true, 'the text did not survive the pipe',
+      );
+
+      /* Again: declined does nothing; accepted starts from the original track,
+         not from the aligned one that is now selected. */
+      await run(`window.confirm = (text) => { window.__asked = text; return false; };
+        document.querySelector('.player__align').click()`);
+      assert.equal(await run('window.__asked'), 'Re-generate aligned subtitle tracks?');
+      assert.equal((await button()).phase, 'done');
+      await run(`window.confirm = () => true; document.querySelector('.player__align').click()`);
+      assert.equal((await button()).phase, 'busy');
+      await waitFor(async () => (await button()).phase === 'done', { timeout: 20000, label: 'the second alignment' });
+      assert.deepEqual(
+        await run(`state.subTracks.filter((t) => t.kind === 'aligned').map((t) => [t.cues[0].start, t.sourceTrackId])`),
+        [1.2, 1.3, 1.4].map((start) => [start, 'file:film.ja.srt']),
+      );
+
+      /* Leaving the video abandons a run, and nothing is left on disk. */
+      await run(`document.querySelector('.player__align').click(); backToSplash()`);
+      assert.equal(await run('state.aligning'), false);
+      assert.equal(fs.readFileSync(video, 'utf8'), 'not really a video');
+      await waitFor(
+        () => fs.readdirSync(os.tmpdir()).filter((name) => name.startsWith('kazura-align-')).length === before.length,
+        { label: 'the work folders to be deleted' },
+      );
+      player.win.close();
+    });
+  }
 
   server.close();
 

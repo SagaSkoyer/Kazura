@@ -524,7 +524,7 @@ input:focus-visible,
   display: flex;
   align-items: center;
   gap: 6px;
-  max-width: 190px;
+  max-width: 220px; /* "Primary: Aligned (method 1)" in full */
   height: 30px;
   padding: 0 9px;
   color: var(--s-bar-text);
@@ -881,12 +881,18 @@ html.sntc-shift .subov__w:hover:not(.-open) { background: transparent; }
    `-busy` pulses it exactly as the website reader's re-parse control does
    (`animate-pulse` on <Bot>), and the streaming card's `.s-parse-btn` does the
    same — one control, three surfaces. */
-.player__parse:disabled { opacity: 0.4; cursor: default; }
-.player__parse:disabled:hover { border-color: transparent; background: transparent; }
+.player__parse:disabled, .player__align:disabled { opacity: 0.4; cursor: default; }
+.player__parse:disabled:hover, .player__align:disabled:hover { border-color: transparent; background: transparent; }
 .player__parse.-busy { opacity: 1; animation: player-parse-pulse 1.4s ease-in-out infinite; }
 @keyframes player-parse-pulse { 50% { opacity: 0.45; } }
+/* The align button, left of the robot. Its icon carries the state, so a running
+   one is not dimmed the way an unavailable one is. */
+.player__align[data-phase="busy"] { opacity: 1; }
+.player__align[data-phase="busy"] svg { animation: player-align-spin 1s linear infinite; }
+@keyframes player-align-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) {
   .player__parse.-busy { animation: none; }
+  .player__align[data-phase="busy"] svg { animation-duration: 4s; }
 }
 /* The cog's panel is the shared component in video-settings.css — the same one
    the streaming card opens. It carries its own tokens and its own backdrop, so

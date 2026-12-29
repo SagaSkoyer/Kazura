@@ -25,8 +25,10 @@ not print the event protocol.
 
 import io
 import sys
+import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -453,6 +455,52 @@ class Assignment(unittest.TestCase):
             "unrelated": "今日の天気は晴れで気温は二十度ほどになるでしょう",
         })
         self.assertNotIn(videos[0], assigned)
+
+
+class Single(unittest.TestCase):
+    """The video player's one-track run: what goes out on the event stream."""
+
+    def _run(self, runners):
+        with tempfile.TemporaryDirectory() as tmp:
+            events = []
+            with mock.patch.multiple(
+                A,
+                emit=lambda event, **fields: events.append((event, fields)),
+                probe=lambda video: {"streams": [{"codec_type": "audio", "index": 1}]},
+                extract_audio_reference=lambda video, index, work: work / "ref.wav",
+                ENGINE_RUNNERS=runners,
+            ):
+                code = A.do_single({"video": "v.mkv", "workDir": tmp,
+                                    "srt": srt([(1, "そうだ")]), "audioTrack": 1})
+        return code, dict(events)
+
+    @staticmethod
+    def _copies(ref, source, out, tools):
+        out.write_text(source.read_text(encoding="utf-8"), encoding="utf-8")
+        return out
+
+    def test_every_method_comes_back_in_order_under_its_own_name(self):
+        code, events = self._run(dict.fromkeys(A.ENGINE_ORDER, self._copies))
+        self.assertEqual(code, 0)
+        self.assertEqual(
+            [(t["engine"], t["label"]) for t in events["aligned"]["tracks"]],
+            [("FFSUBSYNC", "Aligned (method 1)"), ("ALASS", "Aligned (method 2)"),
+             ("AUTOSUBSYNC", "Aligned (method 3)")],
+        )
+        self.assertIn("そうだ", events["aligned"]["tracks"][0]["srt"])
+
+    def test_a_failed_method_is_named_and_the_rest_survive(self):
+        runners = dict.fromkeys(A.ENGINE_ORDER, self._copies)
+        runners["FFSUBSYNC"] = lambda *args: None
+        code, events = self._run(runners)
+        self.assertEqual(code, 0)
+        self.assertEqual(events["aligned"]["failed"], ["Aligned (method 1)"])
+        self.assertEqual(len(events["aligned"]["tracks"]), 2)
+
+    def test_no_method_at_all_is_an_error(self):
+        code, events = self._run(dict.fromkeys(A.ENGINE_ORDER, lambda *args: None))
+        self.assertEqual(code, 1)
+        self.assertIn("fatal", events)
 
 
 if __name__ == "__main__":

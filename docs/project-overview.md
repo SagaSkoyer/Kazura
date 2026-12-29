@@ -849,7 +849,9 @@ only way to ask for the line's full annotated parse and therefore the only thing
 that writes it to the database (lucide's `Bot`, the same glyph as the reader's
 re-parse control; disabled once the line is parsed, pulsing while it is in
 flight), and the **cog**, which opens the shared video settings panel — see
-below.
+below. In the desktop companion the player has one more, left of the robot: the
+**align button**, which retimes the primary track against the audio
+(`docs/desktop-companion.md`, "The align button").
 
 The exception is the settings that describe *how the reader reads*, which have
 to mean the same thing on all three surfaces. Those live in `user_preferences`

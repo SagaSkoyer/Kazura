@@ -265,6 +265,18 @@ app.whenReady().then(async () => {
     assert.deepEqual(state, { alass: false, ffsubsync: true, autosubsync: false });
   });
 
+  await check('the methods are listed in the order their names count', async () => {
+    const rows = await run(`[...document.querySelectorAll('.engine-on')].map((input) => [
+      input.dataset.engine,
+      input.closest('.row').querySelector('.row__label span').textContent,
+    ])`);
+    assert.deepEqual(rows, [
+      ['FFSUBSYNC', 'Aligned (method 1)'],
+      ['ALASS', 'Aligned (method 2)'],
+      ['AUTOSUBSYNC', 'Aligned (method 3)'],
+    ]);
+  });
+
   /* Switch off the PRIMARY, not a spare: turning off a method that never held
      the default track proves nothing, which is what this check used to do once
      ffsubsync took it over. */
@@ -301,8 +313,8 @@ app.whenReady().then(async () => {
     });
     win.webContents.send('aligner:event', {
       event: 'video-done', video: 'ep01.mkv', sub: 'ep01.ja.srt', status: 'ok',
-      defaultTrack: 'Retimed-Alass',
-      stats: { 'Retimed-Alass': { matched: 500, medianShift: -2.5, minShift: -3, maxShift: -2, confidence: 98.4 } },
+      defaultTrack: 'Aligned (method 2)',
+      stats: { 'Aligned (method 2)': { matched: 500, medianShift: -2.5, minShift: -3, maxShift: -2, confidence: 98.4 } },
     });
     await new Promise((resolve) => setTimeout(resolve, 200));
     const row = await run(`(() => {
@@ -326,7 +338,7 @@ app.whenReady().then(async () => {
     assert.equal(row.state, 'done');
     assert.equal(row.shown, true, 'the results panel stayed hidden');
     assert.equal(row.statusCell, 'done', 'the alignment detail is back in the table');
-    assert.match(row.logged, /\[shift] ep01\.mkv Retimed-Alass: -2\.5s/);
+    assert.match(row.logged, /\[shift] ep01\.mkv Aligned \(method 2\): -2\.5s/);
   });
 
   const BANDS = [[5, '-poor'], [9.9, '-poor'], [10, '-fair'],

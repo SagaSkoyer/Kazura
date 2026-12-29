@@ -35,6 +35,7 @@ const path = require('path');
 const { app, BrowserWindow, ipcMain, net, protocol, session, shell } = require('electron');
 const { pathToFileURL } = require('url');
 
+const aligner = require('./aligner');
 const storage = require('./extension-storage');
 
 const SCHEME = 'kazura-ext';
@@ -201,6 +202,7 @@ function openContext(type, url, options = {}) {
     contexts.delete(id);
     markReady();
     if (lastFocusedTab === context) lastFocusedTab = null;
+    aligner.cancelSingle(id);
     forgetCallsTo(id);
     broadcastEvent('tabs.onRemoved', [id, { windowId: context.windowId, isWindowClosing: true }]);
     broadcastEvent('windows.onRemoved', [context.windowId]);
@@ -451,6 +453,28 @@ const handlers = {
     return windowOf(findWindow(windowId));
   },
   'windows.remove': (_ctx, windowId) => findWindow(windowId).win.close(),
+
+  /* Not chrome.*: `window.KazuraDesktop`, which only the player's tab gets. The
+     path comes from the preload, off the File the user opened. */
+  'desktop.alignSubtitles': (ctx, { video, srt, audioTrack, subLang } = {}) => {
+    if (typeof video !== 'string' || !path.isAbsolute(video)) {
+      throw new Error('This video is not a file on this computer.');
+    }
+    if (typeof srt !== 'string' || !srt) throw new Error('There are no subtitles to align.');
+    return aligner.alignSingle(
+      ctx.id,
+      {
+        video,
+        srt,
+        audioTrack: Number.isInteger(audioTrack) && audioTrack > 0 ? audioTrack : null,
+        subLang: typeof subLang === 'string' ? subLang : '',
+      },
+      (message) => {
+        if (!ctx.wc.isDestroyed()) ctx.wc.send('ext:align-progress', message);
+      },
+    );
+  },
+  'desktop.cancelAlign': (ctx) => aligner.cancelSingle(ctx.id),
 };
 
 function announce(changes) {
