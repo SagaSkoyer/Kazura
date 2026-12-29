@@ -206,7 +206,7 @@ function refreshTrayMenu() {
       { label: 'Word lookup', accelerator: lookupHotkey || undefined, click: () => runCapture('lookup') },
       { label: 'Show / hide window', click: () => floatingWindow.toggle() },
       { label: 'Open video player', click: () => extensionHost.openPlayer() },
-      { label: 'Align subtitles…', click: () => aligner.open() },
+      { label: 'Bulk align subtitles…', click: () => aligner.open() },
       { type: 'separator' },
       { label: 'Settings…', click: () => floatingWindow.openSettings() },
       { label: 'Open Kazura in browser', click: () => shell.openExternal(settings.get().siteUrl) },

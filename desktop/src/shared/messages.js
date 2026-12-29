@@ -80,7 +80,7 @@ const PAGE_MESSAGES = {
   LOOKUP_READY: 'word-lookup-ready',
   /* The sidebar's "Watch Video" entry was pressed: open the local player. */
   OPEN_PLAYER: 'open-player',
-  /* The sidebar's "Align Subtitles" entry: open the aligner window. Like
+  /* The sidebar's "Bulk Align Subtitles" entry: open the aligner window. Like
    * OPEN_PLAYER it carries nothing — the folders it works on are chosen in the
    * OS picker, inside a local window of the app's own, and never cross this
    * bridge. */

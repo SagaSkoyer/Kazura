@@ -69,7 +69,7 @@ control in the Settings panel; restart the app after editing the file.
 | `src/main/floating-window.js` + `renderer/controls.*` | the embedded site, the corner controls over it (pin, –, ×, notice) on the full-width drag strip, the text bridge |
 | `src/main/ipc.js` | every IPC channel, shared with the integration test |
 | `src/main/extension-host.js` + `preload/extension.js` + `extension-storage.js` | the `chrome.*` adapter that runs `extension/player.html` and its background as-is |
-| `src/main/aligner.js` + `preload/aligner.js` + `renderer/aligner.*` | the Align Subtitles window — folders in, retimed videos out |
+| `src/main/aligner.js` + `preload/aligner.js` + `renderer/aligner.*` | the Bulk Align Subtitles window — folders in, retimed videos out |
 | `src/main/python-env.js` | the aligner's one-time venv + alass install, under `<userData>\align-tools\` |
 | `python/align_subs.py` | the aligner's worker: match by speech, retime, mux. A port of `subs_retimer_fixed\code\retime.py` — change both together |
 | `python/test_align_subs.py` | the matching tests (`python -m unittest test_align_subs`; not in `npm test`) |

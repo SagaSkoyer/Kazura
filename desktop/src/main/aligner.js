@@ -1,6 +1,6 @@
 'use strict';
 
-/* Align Subtitles — the window, and the Python run behind it.
+/* Bulk Align Subtitles — the window, and the Python run behind it.
  *
  * The sidebar's second Video row. A folder of videos and a folder of subtitles
  * go in; each video comes out with its own subtitle identified, retimed by up
@@ -59,7 +59,7 @@ function send(channel, payload) {
   if (win && !win.isDestroyed()) win.webContents.send(channel, payload);
 }
 
-/** The sidebar's "Align Subtitles" and the tray item: one window of it. */
+/** The sidebar's "Bulk Align Subtitles" and the tray item: one window of it. */
 function open() {
   if (win && !win.isDestroyed()) {
     if (win.isMinimized()) win.restore();
@@ -76,7 +76,7 @@ function open() {
     autoHideMenuBar: true,
     backgroundColor: BACKGROUND,
     icon: ICON,
-    title: 'Align Subtitles',
+    title: 'Bulk Align Subtitles',
     show: false,
     webPreferences: {
       preload: PRELOAD,

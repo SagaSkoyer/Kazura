@@ -139,7 +139,7 @@ function subscribe(
 
 /* ---- The desktop sidebar and the app's settings ----
  *
- * Inside the companion the sidebar grows Watch Video, Align Subtitles (under
+ * Inside the companion the sidebar grows Watch Video, Bulk Align Subtitles (under
  * Tools) and the two capture buttons, and the Settings page grows a
  * "Desktop app" group. The site draws
  * them; the app does the work. Every press is a message whose TYPE the host
@@ -200,7 +200,7 @@ export function openDesktopPlayer(): void {
 }
 
 /**
- * The sidebar's "Align Subtitles": open the companion's subtitle aligner.
+ * The sidebar's "Bulk Align Subtitles": open the companion's subtitle aligner.
  *
  * Its whole payload is its own type, exactly like Watch Video. The aligner is
  * three folder paths and a long local process, and this page is remote

@@ -711,7 +711,7 @@ one glyph 180° instead of swapping two.
 
 **The sidebar's sections are Read, Tools and Progress, and the apps add to them.**
 Read is Library, Quick Reader, Create Material, with Comics and OCR Reader before
-Create Material in both apps. Tools is Pre-Learn and Dictionary, with Align
+Create Material in both apps. Tools is Pre-Learn and Dictionary, with Bulk Align
 Subtitles last on the desktop. Both apps also get a Watch section (Watch Video)
 above Read. A new row goes in the section for what the user does there, not for
 which host draws it.
@@ -2169,7 +2169,7 @@ redeclaring the same token names with `.color-scheme-mono` from
 |---|---|
 | the local player's splash | `:root:has(.splashpage)` in `extension/player.css` |
 | the companion's corner controls | `desktop/src/renderer/site-schemes.css`, with `data-scheme` set from what the site page under them is showing |
-| the companion's Align Subtitles window | the same `site-schemes.css`, Monochrome only — it has no site page to ask |
+| the companion's Bulk Align Subtitles window | the same `site-schemes.css`, Monochrome only — it has no site page to ask |
 
 The failure this prevents is not subtle and is easy to miss in isolation: on
 the warm block a page-shaped surface is visibly *brown*, and it only reads as

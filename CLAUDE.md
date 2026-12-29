@@ -82,7 +82,7 @@ than a missing one because it gets trusted.
 - new file under `extension/` → `TOP` / `SANITY` in `tools/build_zip.py`, plus `extension/README.md`
 - colour, type, radius or spacing change → `extension/ui-tokens.css`, then `python tools/sync_ui_tokens.py`, and `docs/design-system.md`
 - desktop companion pipeline, OCR or bridge change → `docs/desktop-companion.md`, plus `client/src/lib/desktop-companion.ts` if the protocol moved
-- Align Subtitles matching, retiming or toolchain change → `docs/desktop-companion.md` ("Align Subtitles"), and `subs_retimer_fixed\code\retime.py` if the retiming half moved
+- Bulk Align Subtitles matching, retiming or toolchain change → `docs/desktop-companion.md` ("Bulk Align Subtitles"), and `subs_retimer_fixed\code\retime.py` if the retiming half moved
 - a `chrome.*` API newly used by the player, popup, `background.js` or `offscreen.js` → the adapter in `desktop/src/main/extension-host.js` + `preload/extension.js`, **and** the Android one in `Android/app/src/main/assets/kazura-host/host.js` + `chrome.js`
 - Android app tabs, WebView setup, signing or CI → `Android/README.md`
 - Comics OCR parse or relay change → `docs/project-overview.md` ("Comics"), `docs/desktop-companion.md`, `Android/README.md`, and both relays (`desktop/src/main/ocr/lens-relay.js`, `LensRelay.kt`) together
@@ -1495,10 +1495,10 @@ rather than the character, so a cell there can cover several characters; it need
 the OCR language pack for the script, and a missing one is reported as
 `no-language` too.
 
-## Align Subtitles is a port of the retimer, and the half that is not is why it exists
+## Bulk Align Subtitles is a port of the retimer, and the half that is not is why it exists
 
-Full runbook: `docs/desktop-companion.md`, "Align Subtitles". The sidebar's
-**Tools** section ends, on the desktop only, with **Align Subtitles**, which takes a folder of videos and a folder of
+Full runbook: `docs/desktop-companion.md`, "Bulk Align Subtitles". The sidebar's
+**Tools** section ends, on the desktop only, with **Bulk Align Subtitles**, which takes a folder of videos and a folder of
 subtitles, works out which subtitle belongs to which video by listening to the
 video, retimes it against that video's audio and muxes it back in.
 

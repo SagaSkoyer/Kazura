@@ -1,6 +1,6 @@
 'use strict';
 
-/* Preload for the Align Subtitles window.
+/* Preload for the Bulk Align Subtitles window.
  *
  * Local content, so it gets a real API — but a named one, the same rule the
  * corner controls follow (`preload/shell.js`). The page can ask for the

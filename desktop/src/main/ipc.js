@@ -129,7 +129,7 @@ function register({ onCapture = () => {}, onSettingsChanged = () => {}, onQuit =
     }
     /* The sidebar's "Watch Video". */
     if (message.type === PAGE_MESSAGES.OPEN_PLAYER) extensionHost.openPlayer();
-    /* The sidebar's "Align Subtitles". Opening a window is all the page can
+    /* The sidebar's "Bulk Align Subtitles". Opening a window is all the page can
        ask for: the aligner's own folders are chosen in the OS picker, in that
        window, and nothing about them comes from here. */
     if (message.type === PAGE_MESSAGES.OPEN_ALIGNER) aligner.open();

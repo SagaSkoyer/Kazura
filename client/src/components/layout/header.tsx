@@ -98,7 +98,7 @@ export default function Header() {
   const { user, updateUser } = useAuth();
   const { toast } = useToast();
   // Inside the Desktop Companion the sidebar grows its entries: Watch Video,
-  // Align Subtitles (under Tools) and the capture buttons. Fixed for
+  // Bulk Align Subtitles (under Tools) and the capture buttons. Fixed for
   // the life of the page: it is the user agent.
   const desktop = isDesktopCompanion();
   /* The Android app hosts the same player — extension/player.html, served from
@@ -452,13 +452,13 @@ export default function Header() {
         </button>
       </Link>
 
-      {/* Align Subtitles — the desktop companion alone, since it is folder paths
+      {/* Bulk Align Subtitles — the desktop companion alone, since it is folder paths
           and a long local process. A tool rather than a Watch row: it prepares
           files, and nothing is watched there. */}
       {desktop && (
-        <button className={navItem()} title="Align Subtitles" onClick={() => openDesktopAligner()}>
+        <button className={navItem()} title="Bulk Align Subtitles" onClick={() => openDesktopAligner()}>
           <Captions className="h-[18px] w-[18px] shrink-0" />
-          <span className="hidden md:inline">Align Subtitles</span>
+          <span className="hidden md:inline">Bulk Align Subtitles</span>
         </button>
       )}
 

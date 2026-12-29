@@ -1,6 +1,6 @@
 'use strict';
 
-/* The Align Subtitles toolchain, installed once into userData.
+/* The Bulk Align Subtitles toolchain, installed once into userData.
  *
  * The aligner is the only part of the companion that is not JavaScript: the
  * retiming engines (alass, ffsubsync, autosubsync) and faster-whisper have no
@@ -11,7 +11,7 @@
  * The wheels below unpack to about 400 MB; alass adds 26 MB; the speech model
  * is another ~480 MB on first transcription. Shipping that in the installer
  * would multiply a 100 MB app by six for a window most users never open. So
- * the first press of Align Subtitles pays for it once, with a progress bar
+ * the first press of Bulk Align Subtitles pays for it once, with a progress bar
  * that says so, and every press after it is instant.
  *
  * Everything lands under one directory and nothing is written anywhere else:
