@@ -977,11 +977,22 @@ Closing the window cancels too.
 ### The toolchain installs itself, once
 
 Nothing Python is bundled. `src/main/python-env.js` builds a venv under
-`<userData>\align-tools\` on first use and installs
+`<userData>\align-tools\` and installs
 `desktop/python/requirements.txt` into it, then downloads the pinned
-`alass-windows64` release beside it. The window starts that as it opens, behind
-a *one-time required dependency install (this may take a while)…* bar, because
-nothing in it works until the install has finished.
+`alass-windows64` release beside it.
+
+**It starts in the background once someone is signed in.** The site's sidebar
+sends `warm-aligner` (nothing but its type) and `warm()` in `aligner.js` starts
+the install 20 seconds later, once per launch, on Windows only. A failure there,
+such as no Python on the machine, is only logged. The window does the same check
+as it opens, behind a *one-time required dependency install (this may take a
+while)…* bar, because nothing in it works until the install has finished: it
+joins an install already running, and retries and reports one that failed.
+
+**An interrupted install is redone, not repaired.** Quitting kills it
+(`stop()` in `python-env.js`), and two files say whether it finished: the
+requirements snapshot is written last and removed before pip touches the venv,
+and the alass zip is deleted last. A venv with no snapshot is thrown away.
 
 | | |
 |---|---|

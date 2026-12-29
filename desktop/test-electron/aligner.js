@@ -84,6 +84,26 @@ app.whenReady().then(async () => {
     assert.equal(pythonEnv.installNeeded(), false);
   });
 
+  await check('an install that was cut short does not count as finished', () => {
+    const tools = path.join(userData, 'align-tools');
+    const zip = path.join(tools, 'alass', 'alass-windows64.zip');
+    fs.writeFileSync(zip, '');
+    assert.equal(pythonEnv.installNeeded(), true, 'a leftover alass zip was ignored');
+    fs.rmSync(zip);
+    const snapshot = path.join(tools, '.requirements.snapshot');
+    fs.renameSync(snapshot, `${snapshot}.off`);
+    assert.equal(pythonEnv.installNeeded(), true, 'a venv with no snapshot was trusted');
+    fs.renameSync(`${snapshot}.off`, snapshot);
+    assert.equal(pythonEnv.installNeeded(), false);
+  });
+
+  await check('two callers share one install', async () => {
+    const first = pythonEnv.ensure();
+    const second = pythonEnv.ensure();
+    assert.equal(first, second);
+    await first.catch(() => {}); // no ffmpeg on a bare CI box
+  });
+
   aligner.register();
   const win = aligner.open();
   /* A blocked subresource is a console message and nothing else — the page
