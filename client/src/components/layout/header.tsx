@@ -24,7 +24,7 @@ import {
   syncDictionaryOrder,
 } from "@/lib/dictionary-store";
 import { SELECTABLE_LANGUAGE_NAMES } from "@/lib/languages";
-import { isDesktopCompanion, openDesktopAligner, openDesktopPlayer } from "@/lib/desktop-companion";
+import { isDesktopCompanion, openDesktopPlayer } from "@/lib/desktop-companion";
 import { androidBridgeAvailable, openAndroidPlayer } from "@/lib/android-app";
 import { comicOcrAvailable } from "@/lib/comic-ocr";
 import { ocrReaderAvailable } from "@/lib/ocr-reader";
@@ -454,12 +454,15 @@ export default function Header() {
 
       {/* Align Subtitles — the desktop companion alone, since it is folder paths
           and a long local process. A tool rather than a Watch row: it prepares
-          files, and nothing is watched there. */}
+          files, and nothing is watched there. A route like the others, whose
+          pane the app fills (`@/pages/align-subtitles`). */}
       {desktop && (
-        <button className={navItem()} title="Align Subtitles" onClick={() => openDesktopAligner()}>
-          <Captions className="h-[18px] w-[18px] shrink-0" />
-          <span className="hidden md:inline">Align Subtitles</span>
-        </button>
+        <Link href="/align-subtitles">
+          <button className={navItem(location.startsWith("/align-subtitles"))} title="Align Subtitles">
+            <Captions className="h-[18px] w-[18px] shrink-0" />
+            <span className="hidden md:inline">Align Subtitles</span>
+          </button>
+        </Link>
       )}
 
       <div className="hidden md:block px-3 pb-1 pt-4 text-2xs font-semibold uppercase tracking-wider text-sidebar-foreground/40">Progress</div>
