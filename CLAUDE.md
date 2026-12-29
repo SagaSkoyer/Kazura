@@ -1503,13 +1503,26 @@ subtitles, works out which subtitle belongs to which video by listening to the
 video, retimes it against that video's audio and muxes it back in.
 
 **`desktop/python/align_subs.py`'s retiming half is a port of
-`subs_retimer_fixed\code\retime.py` and must stay one.** Same ffmpeg arguments,
-same track labels (`Retimed-Alass`, `Retimed-ffsubsync`,
-`Retimed-autosubsync`, `Untimed-Original`), same `0`/`1`/`2` engine encoding,
-same default-track rule, same condensed-audio technique. A video aligned in the
-app and a video aligned by that `run.bat` are the same video — change one and
-change the other in the same commit. That repo is outside this one, so nothing
-enforces it.
+`subs_retimer_fixed\code\retime.py` and must stay one.** Same ffmpeg and engine
+arguments, same `0`/`1`/`2` engine encoding, same condensed-audio technique, so
+a subtitle aligned in the app and one aligned by that `run.bat` get the same
+timings — change one and change the other in the same commit. That repo is
+outside this one, so nothing enforces it.
+
+**The track names and their order are the app's own**, deliberately not the
+retimer's: `Aligned (method 1)` is ffsubsync, `(method 2)` alass, `(method 3)`
+autosubsync, plus `Untimed-Original`. `ENGINE_ORDER` / `ENGINE_LABELS` in
+`align_subs.py` are the one declaration; the rows in `aligner.html` and
+`ENGINES` in `aligner.js` follow it.
+
+**The video player has an align button too, and only on the desktop.** Left of
+the robot, it aligns the primary track against the audio with all three methods
+(`single` mode of the same script) and switches to method 1. The player reaches
+it through `window.KazuraDesktop` (`preload/extension.js`), which is absent in
+Chrome and on Android, so the button is not drawn there: do not make it a
+`chrome.*` name, which the adapters answer for whether or not it exists. The
+page hands over the `File` it is playing and never sees a path. The tracks live
+in `state.subTracks` and nothing is written to the video or kept on disk.
 
 The pairing half is **not** a port, and that is the point: the retimer pairs the
 Nth subtitle with the Nth video by sort order, which is useless for a season

@@ -7,9 +7,10 @@ This is the worker behind the desktop app's **Bulk Align Subtitles** window
 `subs_retimer_fixed\code\retime.py`, and the retiming half is a port on purpose:
 `extract_audio_reference`, `run_alass` / `run_ffsubsync` / `run_autosubsync`,
 `embed_video`, `make_condensed_audio` and `compute_shift_stats` do what that
-script does, with the same ffmpeg arguments, the same track labels and the same
-default-track rule. A video retimed here and a video retimed by `run.bat` are
-the same video. Change one and change the other.
+script does, with the same ffmpeg and engine arguments, so a subtitle retimed
+here and one retimed by `run.bat` get the same timings. Change one and change
+the other. The track NAMES and their order are this app's own (`ENGINE_ORDER`,
+`ENGINE_LABELS`): "Aligned (method 1)" and so on, shared with the video player.
 
 Two things are NOT ports, and they are why this file exists:
 
@@ -37,6 +38,7 @@ that may write to it.
 Usage:
     python align_subs.py probe   < job.json    # audio tracks of the first video
     python align_subs.py run     < job.json    # the whole pipeline
+    python align_subs.py single  < job.json    # one subtitle, one video, no mux
 """
 
 import json
@@ -89,17 +91,21 @@ def log(message: str, level: str = "info") -> None:
 
 
 # ---------------------------------------------------------------------------
-# Constants shared with the retimer
+# Constants
 # ---------------------------------------------------------------------------
 
 MEDIA_EXTS = {".mkv", ".mp4", ".avi", ".m4v", ".mov", ".webm", ".flv", ".wmv", ".ts", ".m2ts"}
 SUB_EXTS = {".srt", ".ass", ".ssa", ".vtt", ".sub"}
 
-ENGINE_ORDER = ["ALASS", "FFSUBSYNC", "AUTOSUBSYNC"]
+#: The order the tracks are made, muxed and listed in. The labels are what the
+#: user sees in a player's subtitle menu, numbered in this order. The video
+#: player's align button takes both from here (`do_single`), so one method has
+#: one name everywhere.
+ENGINE_ORDER = ["FFSUBSYNC", "ALASS", "AUTOSUBSYNC"]
 ENGINE_LABELS = {
-    "ALASS": "Retimed-Alass",
-    "FFSUBSYNC": "Retimed-ffsubsync",
-    "AUTOSUBSYNC": "Retimed-autosubsync",
+    "FFSUBSYNC": "Aligned (method 1)",
+    "ALASS": "Aligned (method 2)",
+    "AUTOSUBSYNC": "Aligned (method 3)",
 }
 
 _LANG_NORM = {
@@ -777,7 +783,7 @@ def match_subtitles(videos: list, subs: list, plan: dict, transcriber: Transcrib
 
 
 # ---------------------------------------------------------------------------
-# SECOND GOAL: retiming — ported from retime.py, same ffmpeg, same labels
+# SECOND GOAL: retiming — ported from retime.py, same ffmpeg, same engines
 # ---------------------------------------------------------------------------
 
 def venv_tool(name: str) -> Path:
@@ -1143,12 +1149,11 @@ def do_run(job: dict) -> int:
         emit("fatal", message=f"No subtitle files in {sub_dir}.")
         return 1
 
-    # One engine is the default track. The retimer's rule: the one marked 2, or
-    # alass, or the first thing enabled.
+    # One engine is the default track: the one marked 2, or the first enabled.
     enabled = [k for k in ENGINE_ORDER if engines_cfg[k] != 0]
     default_engine = next((k for k in ENGINE_ORDER if engines_cfg[k] == 2), None)
     if default_engine is None and enabled:
-        default_engine = "ALASS" if "ALASS" in enabled else enabled[0]
+        default_engine = enabled[0]
 
     out_other = out_dir / "other"
 
@@ -1289,6 +1294,62 @@ def do_run(job: dict) -> int:
         shutil.rmtree(work_root, ignore_errors=True)
 
 
+def do_single(job: dict) -> int:
+    """Retime one subtitle against one video and hand the results back as text.
+
+    The video player's align button. The pairing is already decided (the user is
+    watching the video with this track on), so there is no transcription, and
+    nothing is muxed or kept: the retimed tracks go out on the event stream and
+    `workDir` is the host's to delete.
+
+    `methods` names what is coming, then each method is a `track` event the
+    moment it finishes, with `srt` null when it failed. The player shows the
+    first one while the rest are still being made.
+
+    `srt` is the track's text rather than a path, because the player's track may
+    have come out of the container or a transcription and have no file at all.
+    """
+    tools = apply_tools(job)
+    video = Path(job["video"])
+    work = Path(job["workDir"])
+
+    streams = audio_streams_of(probe(video))
+    if not streams:
+        emit("fatal", message="This video has no audio track to align with.")
+        return 1
+    audio_index = resolve_audio_index(streams, job.get("audioTrack") or None,
+                                      job.get("subLang") or "")
+
+    emit("methods", methods=[{"engine": name, "label": ENGINE_LABELS[name]}
+                             for name in ENGINE_ORDER])
+    emit("stage", stage="audio", message="Reading the video’s audio…")
+    ref = extract_audio_reference(video, audio_index, work)
+    if not ref:
+        emit("fatal", message="The audio track could not be extracted.")
+        return 1
+
+    source = work / "source.srt"
+    source.write_text(job["srt"], encoding="utf-8")
+
+    made = 0
+    for n, name in enumerate(ENGINE_ORDER, 1):
+        label = ENGINE_LABELS[name]
+        emit("stage", stage="retime", message=f"{label}, {n} of {len(ENGINE_ORDER)}…")
+        try:
+            out = ENGINE_RUNNERS[name](ref, source, work / f"{name.lower()}.srt", tools)
+        except Exception as error:  # noqa: BLE001 — the other methods still count
+            log(f"{label} failed: {error}", "warn")
+            out = None
+        made += bool(out)
+        emit("track", engine=name, label=label,
+             srt=out.read_text(encoding="utf-8", errors="replace") if out else None)
+
+    if not made:
+        emit("fatal", message="Every alignment method failed.")
+        return 1
+    return 0
+
+
 def main() -> int:
     mode = sys.argv[1] if len(sys.argv) > 1 else "run"
     job = read_job()
@@ -1296,6 +1357,8 @@ def main() -> int:
         return do_probe(job)
     if mode == "run":
         return do_run(job)
+    if mode == "single":
+        return do_single(job)
     emit("fatal", message=f"unknown mode {mode!r}")
     return 2
 

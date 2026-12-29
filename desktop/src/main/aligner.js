@@ -27,6 +27,8 @@
  */
 
 const { spawn } = require('child_process');
+const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const { WebContentsView, dialog, ipcMain, shell } = require('electron');
 
@@ -121,14 +123,17 @@ function cancel() {
 }
 
 /**
- * Run align_subs.py in one of its two modes and deliver its events.
+ * Run align_subs.py in one of its modes and deliver its events.
  *
  * The script's stdout is newline-delimited JSON and nothing else (see its
  * header), so this is a line splitter and a `JSON.parse`. A line that does not
  * parse is logged rather than thrown: the one thing that must not happen is a
  * batch dying twenty minutes in because a library wrote a banner.
+ *
+ * `onSpawn` hands over the process, for a caller that keeps its own way to
+ * stop it.
  */
-function runPython(mode, job, { onEvent }) {
+function runPython(mode, job, { onEvent, onSpawn }) {
   return new Promise((resolve) => {
     const { python, script } = job._env;
     const proc = spawn(python, ['-u', script, mode], {
@@ -144,15 +149,21 @@ function runPython(mode, job, { onEvent }) {
       },
     });
     if (mode === 'run') child = proc;
+    if (onSpawn) onSpawn(proc);
 
     const payload = { ...job };
     delete payload._env;
     proc.stdin.write(JSON.stringify(payload));
     proc.stdin.end();
 
+    /* Decoded by the stream, not per chunk: `single` answers with whole
+       subtitle files, and a chunk ends in the middle of a character. */
+    proc.stdout.setEncoding('utf8');
+    proc.stderr.setEncoding('utf8');
+
     let tail = '';
     proc.stdout.on('data', (chunk) => {
-      tail += chunk.toString('utf8');
+      tail += chunk;
       const lines = tail.split('\n');
       tail = lines.pop() || '';
       for (const line of lines) {
@@ -167,7 +178,7 @@ function runPython(mode, job, { onEvent }) {
     /* stderr is the script's own diagnostics plus whatever ffmpeg and the
        engines say. It is not the protocol, so it goes to the log pane. */
     proc.stderr.on('data', (chunk) => {
-      for (const line of chunk.toString('utf8').split(/\r?\n/)) {
+      for (const line of chunk.split(/\r?\n/)) {
         if (line.trim()) onEvent({ event: 'log', level: 'debug', message: line.trim() });
       }
     });
@@ -189,6 +200,79 @@ function runPython(mode, job, { onEvent }) {
 async function prepare(report) {
   const env = await pythonEnv.ensure(report);
   return env;
+}
+
+/* ------------------------------------------------------------------ *
+ * One subtitle, one video — the video player's align button
+ * ------------------------------------------------------------------ */
+
+/* At most one run per player window, keyed by its webContents id. Separate from
+ * `child`: a batch in the main window and a track in the player are two jobs,
+ * and cancelling either must leave the other alone. */
+const singles = new Map();
+
+function cancelSingle(owner) {
+  const run = singles.get(owner);
+  if (!run) return false;
+  singles.delete(owner);
+  run.cancelled = true;
+  killTree(run.proc);
+  return true;
+}
+
+/**
+ * Retime `srt` against the video at `video` with every method. The video is only
+ * read: the work happens in a temp folder that is deleted at the end.
+ *
+ * `onProgress` gets the script's `methods`, `stage` and `track` events as they
+ * happen. The answer repeats the tracks, because an event and the reply to a
+ * call are not promised to reach the page in the order they were sent.
+ *
+ * @param {number} owner webContents id of the player asking
+ * @returns {Promise<{cancelled: true} | {tracks: object[]}>}
+ */
+async function alignSingle(owner, { video, srt, audioTrack, subLang }, onProgress) {
+  cancelSingle(owner);
+  const run = { cancelled: false, proc: null };
+  singles.set(owner, run);
+  let workDir = null;
+  try {
+    const env = await prepare(({ message }) => {
+      if (run.cancelled) return;
+      onProgress({ event: 'stage', message: `Installing the aligner (one time): ${message}` });
+    });
+    if (run.cancelled) return { cancelled: true };
+
+    workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kazura-align-'));
+    const tracks = [];
+    let fatal = null;
+    const { code } = await runPython(
+      'single',
+      { video, srt, audioTrack, subLang, workDir, tools: env.tools, _env: env },
+      {
+        onSpawn: (proc) => { run.proc = proc; },
+        onEvent: (event) => {
+          if (run.cancelled) return;
+          if (event.event === 'track') tracks.push(event);
+          if (['methods', 'stage', 'track'].includes(event.event)) onProgress(event);
+          else if (event.event === 'fatal') fatal = event.message;
+          else if (event.level === 'warn') console.warn('[aligner] %s', event.message);
+        },
+      },
+    );
+    if (run.cancelled) return { cancelled: true };
+    if (code !== 0) throw new Error(fatal || 'The alignment did not finish.');
+    return { tracks };
+  } finally {
+    if (singles.get(owner) === run) singles.delete(owner);
+    /* Async, and a failure is swallowed: a killed tree can hold the audio file
+       open for a moment on Windows. */
+    if (workDir) {
+      fs.promises
+        .rm(workDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 })
+        .catch(() => {});
+    }
+  }
 }
 
 /* Long enough for the page's own first downloads (the analyzer, the
@@ -296,4 +380,4 @@ function register() {
   });
 }
 
-module.exports = { open, register, cancel, warm };
+module.exports = { open, register, cancel, warm, alignSingle, cancelSingle };
