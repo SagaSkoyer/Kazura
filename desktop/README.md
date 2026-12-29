@@ -66,7 +66,7 @@ control in the Settings panel; restart the app after editing the file.
 | `src/main/ocr/` | the engines — `lens.js` (protobuf to Google Lens), `windows-ocr.js`, `protobuf.js`, and the registry — plus `lens-relay.js`, which posts the Comics page's own Lens requests and hands the bytes back |
 | `src/main/site-bundle.js` + `shared/site-paths.js` | the site's UI, answered from the app's own files at kazura.io's address |
 | `src/main/updates.js` | the "new version available" state behind the site's pop-up |
-| `src/main/floating-window.js` + `renderer/controls.*` | the embedded site, the corner controls over it (pin, –, ×, notice) on the full-width drag strip, the text bridge |
+| `src/main/floating-window.js` + `renderer/controls.*` | the title bar (pin, –, ×, notice; it drags the window), the embedded site below it, the text bridge |
 | `src/main/ipc.js` | every IPC channel, shared with the integration test |
 | `src/main/extension-host.js` + `preload/extension.js` + `extension-storage.js` | the `chrome.*` adapter that runs `extension/player.html` and its background as-is |
 | `src/main/aligner.js` + `preload/aligner.js` + `renderer/aligner.*` | the Bulk Align Subtitles view, in the site's main pane — folders in, retimed videos out |

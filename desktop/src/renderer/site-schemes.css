@@ -4,7 +4,7 @@
  * rather than a strip of utility, so they take the site's palette instead of
  * the retired warm Dark block in tokens.css.
  *
- *   controls.html  lies ON the site's own page, so it takes whichever scheme
+ *   controls.html  sits against the site's own page, so it takes whichever scheme
  *                  that page is showing. The site preload reports it
  *                  (`kazura:scheme`) and controls.js sets `data-scheme` on
  *                  its <html>.

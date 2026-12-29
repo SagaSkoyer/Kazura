@@ -34,7 +34,7 @@ reaches users, and the update pop-up, are in `docs/app-releases.md`.
 
 **The reader is not reimplemented.** The floating window is a `WebContentsView`
 that loads kazura.io's own `/quick-reader`, edge to edge, with a few small
-views of our own laid over it (see [The window](#the-window-no-bar)). It is the same page a browser gets: the same word pop-up, the
+views of our own laid over it (see [The window](#the-window-a-bar-and-the-page-below-it)). It is the same page a browser gets: the same word pop-up, the
 same dictionary lookups, the same `user_words` store, the same settings, the
 same everything. **Its files are built into the app** (`src/main/site-bundle.js`),
 answered at the site's own address, so the window draws from the disk and only
@@ -67,12 +67,12 @@ these pages should take rather than a desktop-only rule.
 
 ---
 
-## The window: no bar
+## The window: a bar, and the page below it
 
-The site fills the window edge to edge. The app's one view of its own is the
-**corner** (`renderer/controls.*`): the pin, minimise, close, and the notice a
-capture reports into. It is the window's controls, so it is the app's — they
-have to work whatever the site is showing, or failing to show.
+The app's one view of its own is the **title bar** (`renderer/controls.*`): the
+pin, minimise, close, and the notice a capture reports into. It is the window's
+controls, so it is the app's — they have to work whatever the site is showing,
+or failing to show. The site fills everything below it.
 
 **Everything else the companion adds, the site draws.** Inside the companion
 (`isDesktopCompanion()`, the user-agent suffix) the site's sidebar grows a
@@ -121,9 +121,9 @@ the window's bounds are not writable from the page, and `siteUrl` is not even
 sent to it. A capture the page starts only opens the region picker; nothing is
 grabbed until the user drags.
 
-**The corner wears the site's scheme.** It sits on the site's page, so the site
+**The bar wears the site's scheme.** It sits against the site's page, so the site
 preload reads the colour-scheme class off `<html>` and reports `mono` or
-`contrast` (`kazura:scheme`), and the corner takes its colours from
+`contrast` (`kazura:scheme`), and the bar takes its colours from
 `renderer/site-schemes.css` rather than from `tokens.css`. The Bulk Align Subtitles
 view sits beside the site's sidebar, so it loads that same file and follows the
 same report. Every view links `ui-tokens.css` first — the synced copy of
@@ -131,33 +131,38 @@ same report. Every view links `ui-tokens.css` first — the synced copy of
 `tokens.css` and `site-schemes.css` only alias its tokens under the names the
 views already use; neither carries a colour of its own.
 
-**The corner view IS the window's drag strip, and that is why it is full
-width.** There is no bar to drag, so the view that holds the controls is also
-the handle: it spans the top of the window, `body` fills it, and a press
-anywhere on it that is not one of the icons moves the window — a title bar in
-everything but appearance. The renderer captures the pointer and the main
-process follows the cursor (`startDrag` / `endDrag`) rather than relying on
-`-webkit-app-region: drag`, which is unreliable inside a child view laid over
-another view. There was a grip glyph here instead until it became clear that a
-22px target is a worse answer than the whole top edge.
+**The page starts where the bar ends, and nothing of it is ever underneath.**
+`BAR_HEIGHT` in `floating-window.js` is where every site and browse rectangle
+begins (`layout`), and `--bar-height` in `controls.css` is the same number; the
+smoke test holds the two together. The bar was once a transparent strip laid
+over a page that ran the full height of the window. The top rows of every page
+showed through it but could not be clicked, page content slid under the icons,
+and each page that noticed had to pad itself clear. Do not go back to that, and
+do not pad a page of the site for the bar: the page's viewport already excludes
+it.
 
-**Its height is what is kept to the minimum, because a view blocks clicks and
-the wheel across its whole rectangle,** transparent or not. So the renderer
-measures `.chrome`'s bottom edge and reports *only* the height (`shell:height`,
-`setControlsHeight`); the width is always the window's. The cost is real and
-accepted: the top ~34px of the site cannot be clicked or scrolled. That is what
-a title bar costs, and it is the reason nothing but the icons' own height may be added to
-the strip — do not pad it, and do not give it a background to make it look like
-a bar. The site leaves room for it in one place: inside the companion the sidebar
-starts 36px down (`pt-9` in `client/src/components/layout/header.tsx`) instead
-of 16, because its first row is a button (Resume, or Watch Video) and the strip
-took the upper half of it. If the strip grows, grow that with it. No other page
-content makes room, and none should.
+The bar's height is fixed. A notice too long for one line makes the VIEW taller
+for as long as it is up (`shell:height`, `setControlsHeight`), over the page;
+the page does not move.
+
+**The bar is two colours**, the sidebar's over the sidebar and the page's over
+the rest, so each column runs to the top of the window. The site preload measures
+`.site-sidebar` and reports only its width (`kazura:sidebar-width`); it is 0, and
+the bar one colour, when signed out, under a fullscreen comic and in the OCR
+Reader, whose browsed site is what the bar sits on.
+
+**A press anywhere on the bar that is not an icon moves the window.** The
+renderer captures the pointer and the main process follows the cursor
+(`startDrag` / `endDrag`) rather than relying on `-webkit-app-region: drag`,
+which is unreliable inside a child view. Each step sets the whole bounds, with
+the size the drag started at: `setPosition` re-rounds the size on a fractionally
+scaled Windows display, so the window grows as it is dragged. The bounds are
+saved once, when the drag ends.
 
 **A site older than this has no buttons.** Its sidebar has no capture buttons
 and no Watch Video, and its Settings is a dialog with no Desktop app group. The
 hotkeys and the tray still capture and open the player, and the window still
-moves by its top edge and closes from the corner. A packaged build carries its
+moves and closes by its bar. A packaged build carries its
 own copy of the site and cannot meet this; a `siteUrl` override still can.
 
 ---
@@ -595,7 +600,7 @@ everything else here: the site draws it, the app does the work.
 |---|---|---|
 | The region selector | `src/shared/ocr-select.js` | leaves every gesture to the site until the host arms it, then turns one press into a box, reported as fractions of its own viewport. **Shared with the Android app**, which copies this exact file into its assets |
 | The preload | `src/main/preload/ocr-browse.js` | gives that script one channel out and two calls in (arming a selection; saying a divider drag is live), and runs it. Exposes nothing to the page; not sandboxed only so it can `require` the shared script |
-| The views | `floating-window.js` (`openBrowse`, `closeBrowse`, `setSplit`, `splitFraction`, `readerHeight`, `browseHeight`) | two panes that do not overlap, with the corner controls still on top so the drag strip stays reachable |
+| The views | `floating-window.js` (`openBrowse`, `closeBrowse`, `setSplit`, `splitFraction`, `readerHeight`, `browseHeight`) | two panes that do not overlap, both below the title bar |
 | The crop | `src/main/ocr-reader.js` | `capturePage()` and `NativeImage.crop`, then the `ocr-reader-region` message. `capturePage` reads the composited frame, so a reader that paints into a `<canvas>` is grabbed like any other — measured against Bilibili Manga, which has no page images at all |
 | The arithmetic | `src/shared/geometry.js` (`resolveFractionRect`, `splitPanes`, `splitFromPointer`) | pure, and pinned by `test/geometry.test.js` |
 | App links | `src/shared/web-links.js` (`isViewLoadable`, `webPageFor`) | what to do with a navigation the pane cannot load: stay on the site. Pure, pinned by `test/web-links.test.js`, twinned with Android's `WebLinks.kt` |
@@ -641,12 +646,10 @@ Nine things worth not re-deriving:
   `ocr-reader-split` with `overlay: true` (sent by the page while a
   `.reader-word-popover` is open, `false` the moment none is) makes
   `floatingWindow.setOverlay` stretch the site view from the bottom of the
-  corner strip to the bottom of the window, see-through
+  title bar to the bottom of the window, see-through
   (`setBackgroundColor('#00000000')`, set once and left), with the browse view
   untouched underneath. The page pads the stretch with a transparent spacer so
-  nothing it draws moves, and the pop-up opens upwards over the strip. Stopping
-  at the corner strip is deliberate: the pop-up's close button would otherwise
-  land under the window's ×. While it holds, a press on the strip dismisses the
+  nothing it draws moves, and the pop-up opens upwards over the strip. While it holds, a press on the strip dismisses the
   pop-up instead of scrolling — the accepted cost, and why the overlay is never
   left on. `pageMessageFor` names `overlay`, as it must every field.
 - **A crop reaches the Quick Reader as one run of text.** The page joins the
@@ -682,7 +685,7 @@ Nine things worth not re-deriving:
   (`ocr-divider-move` / `ocr-divider-end`). It is dormant whenever the reader
   pane keeps the pointer and it holds no state of its own, because two absolute
   answers cannot disagree. `buttons` is what either side checks before reporting
-  a move: a mouse released over the corner controls leaves nothing else behind.
+  a move: a mouse released over the title bar leaves nothing else behind.
 - **One chevron does the collapse, and its direction is the label.** `^^` while
   the reader pane is down to its chrome row — press to spring the parse section
   back out, to wherever the divider last was — and `vv` while it is showing;
@@ -948,8 +951,8 @@ mean widening the bridge into one that accepts arbitrary filesystem paths and
 starts processes with them.
 
 So `client/src/pages/align-subtitles.tsx` is an empty pane, and what fills it is
-a local `WebContentsView` with its own preload, laid over the site and under the
-corner controls (`showPane` in `floating-window.js`). Three messages, and none
+a local `WebContentsView` with its own preload, laid over the site and below the
+title bar (`showPane` in `floating-window.js`). Three messages, and none
 carries a path:
 
 * **`open-aligner`** with `left`, where the pane starts as a fraction of the
@@ -1141,8 +1144,8 @@ is assembled from the site's pieces and introduces none of its own:
 
 **It wears the scheme the site is showing, not the shared token block.**
 `renderer/tokens.css` carries the site's *retired* warm Dark scheme, so the view
-layers `renderer/site-schemes.css` over it, the same file the corner controls
-take. The scheme it opens under is in its URL, so there is no flash, and a
+layers `renderer/site-schemes.css` over it, the same file the title bar
+takes. The scheme it opens under is in its URL, so there is no flash, and a
 change arrives as `pane:scheme`. On eReader - Contrast the match percentage's
 two inks stand down and the bands are told by weight. `BACKGROUND` in
 `src/main/aligner.js` is each scheme's `--ui-bg-primary`.
@@ -1331,20 +1334,21 @@ the site's own entry at the foot of the sidebar. Inside the companion the page
 shows a Desktop app group beside the site's settings — the site's follow the
 account, the app's follow the machine — drawn by the site from `desktop-state`
 and written back with `desktop-settings-write` (see
-[The window](#the-window-no-bar) for what the host accepts). Keep-on-top is the
-corner's pin, so it is not a row there. `siteUrl` and `debugDumpResponses` have
+[The window](#the-window-a-bar-and-the-page-below-it) for what the host accepts). Keep-on-top is the
+bar's pin, so it is not a row there. `siteUrl` and `debugDumpResponses` have
 no control at all; they are edited in `settings.json` by hand.
 
 **Every message fades by itself; nothing is dismissed by hand.** The notice is
-a slim pill at the left end of the corner's icon row, with no close button —
-a toast that wanted a click would be one more control in a corner that holds
+a slim pill at the left end of the bar's icon row, with no close button —
+a toast that wanted a click would be one more control in a bar that holds
 only the window's own. So the timing carries the weight instead
 (`LIFETIME` in `renderer/controls.js`): a lifetime scaled to the message's
 length, with a longer floor and ceiling for a failure than for a receipt, and a
 capture in progress staying until its result replaces it. The pill grows the
-icon row leftwards along the strip, so `fitNotice()` narrows it to the room the
+icon row leftwards along the bar, so `fitNotice()` narrows it to the room the
 window leaves (`windowWidth` in the shell state) and it wraps rather than
-running off the edge.
+running off the edge. A wrapped one hangs below the bar, over the page, until it
+fades.
 
 **The app quits when its window closes.** There is a tray icon, but a companion
 that keeps global hotkeys bound after its window is gone is a program the user

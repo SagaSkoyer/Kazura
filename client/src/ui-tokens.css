@@ -100,7 +100,7 @@
 
 /* eReader - Contrast, the light e-ink scheme: the same semantic names over
    paper white. Applied by `.color-scheme-contrast` on the site and
-   `[data-scheme='contrast']` in the desktop corner controls. */
+   `[data-scheme='contrast']` in the desktop title bar. */
 .color-scheme-contrast,
 .ui-scheme-contrast,
 :root[data-scheme='contrast'] {
