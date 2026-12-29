@@ -69,11 +69,11 @@ control in the Settings panel; restart the app after editing the file.
 | `src/main/floating-window.js` + `renderer/controls.*` | the embedded site, the corner controls over it (pin, –, ×, notice) on the full-width drag strip, the text bridge |
 | `src/main/ipc.js` | every IPC channel, shared with the integration test |
 | `src/main/extension-host.js` + `preload/extension.js` + `extension-storage.js` | the `chrome.*` adapter that runs `extension/player.html` and its background as-is |
-| `src/main/aligner.js` + `preload/aligner.js` + `renderer/aligner.*` | the Align Subtitles window — folders in, retimed videos out |
+| `src/main/aligner.js` + `preload/aligner.js` + `renderer/aligner.*` | the Align Subtitles view, in the site's main pane — folders in, retimed videos out |
 | `src/main/python-env.js` | the aligner's one-time venv + alass install, under `<userData>\align-tools\` |
 | `python/align_subs.py` | the aligner's worker: match by speech, retime, mux. A port of `subs_retimer_fixed\code\retime.py` — change both together |
 | `python/test_align_subs.py` | the matching tests (`python -m unittest test_align_subs`; not in `npm test`) |
-| `test-electron/aligner.js` | the aligner window's integration test (`npm run test:aligner`) — fakes the toolchain, so it needs no venv |
+| `test-electron/aligner.js` | the aligner view's integration test (`npm run test:aligner`) — fakes the toolchain, so it needs no venv |
 | `src/shared/` | Electron-free and unit-tested: rects, settings schema, protocol |
 | `test/` | unit tests — pure, no Electron |
 | `test-electron/` | the integration smoke test — needs a real Electron |

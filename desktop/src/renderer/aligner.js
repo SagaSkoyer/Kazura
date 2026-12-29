@@ -1,6 +1,6 @@
 'use strict';
 
-/* Align Subtitles — the window's renderer.
+/* Align Subtitles — the view's renderer.
  *
  * `window.aligner` (preload/aligner.js) is the whole vocabulary: choose a
  * folder, probe the first video, install the toolchain, start a run, cancel it,
@@ -15,6 +15,15 @@
  */
 
 const el = (id) => document.getElementById(id);
+
+/* The site's sidebar is right beside this, so it wears the site's scheme: the
+ * one it opened under is in the URL, and a change arrives as a message. */
+function wearScheme(scheme) {
+  if (scheme === 'contrast') document.documentElement.dataset.scheme = 'contrast';
+  else delete document.documentElement.dataset.scheme;
+}
+wearScheme(new URLSearchParams(window.location.search).get('scheme'));
+window.aligner.onScheme(wearScheme);
 
 /* The retimer's own order (`ENGINE_ORDER` in align_subs.py), so the two
  * describe a run the same way. It is NOT the primary — that is whichever row's
@@ -138,7 +147,7 @@ function buildJob() {
 
 let installing = null;
 
-/* Started as the window opens when anything is missing, rather than waiting
+/* Started as the view opens when anything is missing, rather than waiting
  * for a press: there is nothing in here that works without it, and a user who
  * has just chosen three folders should not then be told to wait ten minutes. */
 async function ensureInstalled() {
@@ -490,7 +499,7 @@ el('open-out').addEventListener('click', () => {
   if (state.outputDir) void window.aligner.reveal(state.outputDir);
 });
 
-/* The toolchain check runs as the window paints, so a first-time user sees the
+/* The toolchain check runs as the view paints, so a first-time user sees the
    install start rather than finding out about it after choosing three
    folders. */
 void ensureInstalled();

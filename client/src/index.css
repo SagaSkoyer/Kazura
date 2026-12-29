@@ -697,7 +697,11 @@
    through behind the pop-up. A background on `html` or `body` would paint the
    strip over. `@/pages/ocr-reader` carries the class on <html> while mounted. */
 html.ocr-reader,
-html.ocr-reader body {
+html.ocr-reader body,
+/* The same for `@/pages/align-subtitles`, whose pane the app's own view shows
+   through while a menu of the page's is open over it. */
+html.aligner-pane,
+html.aligner-pane body {
   background: transparent;
 }
 

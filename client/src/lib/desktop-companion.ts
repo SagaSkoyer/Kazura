@@ -32,6 +32,8 @@ const PAGE_READY = 'quick-reader-ready';
 const PAGE_LOOKUP_READY = 'word-lookup-ready';
 const PAGE_OPEN_PLAYER = 'open-player';
 const PAGE_OPEN_ALIGNER = 'open-aligner';
+const PAGE_CLOSE_ALIGNER = 'close-aligner';
+const PAGE_ALIGNER_OVERLAY = 'aligner-overlay';
 const PAGE_WARM_ALIGNER = 'warm-aligner';
 const PAGE_CAPTURE = 'capture';
 const PAGE_STATE_REQUEST = 'desktop-state-request';
@@ -201,16 +203,26 @@ export function openDesktopPlayer(): void {
 }
 
 /**
- * The sidebar's "Align Subtitles": open the companion's subtitle aligner.
+ * Show the companion's subtitle aligner in this page's main pane, which starts
+ * at `left` (a fraction of the viewport). Sent again whenever that moves.
  *
- * Its whole payload is its own type, exactly like Watch Video. The aligner is
- * three folder paths and a long local process, and this page is remote
- * content — so the window the host opens is a local one with its own preload,
- * and nothing about which folders it works on crosses this bridge. See the
- * header of `desktop/src/main/aligner.js`.
+ * Where the pane is is all that crosses. The aligner is three folder paths and
+ * a long local process, and this page is remote content — so what fills the
+ * pane is a local view of the app's with its own preload. See
+ * `@/pages/align-subtitles` and the header of `desktop/src/main/aligner.js`.
  */
-export function openDesktopAligner(): void {
-  postToHost(PAGE_OPEN_ALIGNER);
+export function openDesktopAligner(left: number): void {
+  postToHost(PAGE_OPEN_ALIGNER, { left });
+}
+
+/** Hide it. A run in it carries on, and is there on the way back. */
+export function closeDesktopAligner(): void {
+  postToHost(PAGE_CLOSE_ALIGNER);
+}
+
+/** Put this page over the aligner while a menu of its own is open. */
+export function setDesktopAlignerOverlay(on: boolean): void {
+  postToHost(PAGE_ALIGNER_OVERLAY, { on });
 }
 
 /** Someone is signed in: the app may install the aligner's one-time

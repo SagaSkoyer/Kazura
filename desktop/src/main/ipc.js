@@ -129,10 +129,12 @@ function register({ onCapture = () => {}, onSettingsChanged = () => {}, onQuit =
     }
     /* The sidebar's "Watch Video". */
     if (message.type === PAGE_MESSAGES.OPEN_PLAYER) extensionHost.openPlayer();
-    /* The sidebar's "Align Subtitles". Opening a window is all the page can
-       ask for: the aligner's own folders are chosen in the OS picker, in that
-       window, and nothing about them comes from here. */
-    if (message.type === PAGE_MESSAGES.OPEN_ALIGNER) aligner.open();
+    /* The /align-subtitles page. Showing, placing and hiding the aligner's
+       view is all the page can ask for: its folders are chosen in the OS
+       picker, in that view, and nothing about them comes from here. */
+    if (message.type === PAGE_MESSAGES.OPEN_ALIGNER) aligner.open(message.left);
+    if (message.type === PAGE_MESSAGES.CLOSE_ALIGNER) floatingWindow.hidePane();
+    if (message.type === PAGE_MESSAGES.ALIGNER_OVERLAY) floatingWindow.setPaneOverlay(message.on === true);
     /* Someone is signed in: get its one-time install going in the background. */
     if (message.type === PAGE_MESSAGES.WARM_ALIGNER) aligner.warm();
     /* The sidebar's Parse Text / Word Lookup. Anything but 'lookup' is a read,

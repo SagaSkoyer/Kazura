@@ -6,7 +6,7 @@
          extension's own copy (see the <link> below), and without the directive
          they fall back to `default-src 'none'` and are silently blocked —
          leaving the headings in Georgia and the body in Segoe UI, which is
-         exactly the "reads as a different product" this window was fixing. -->
+         exactly the "reads as a different product" this page must not do. -->
     <meta
       http-equiv="Content-Security-Policy"
       content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self' data:; font-src 'self';"
@@ -21,34 +21,22 @@
     <link rel="stylesheet" href="../../../extension/fonts/ui.css" />
     <link rel="stylesheet" href="ui-tokens.css" />
     <link rel="stylesheet" href="tokens.css" />
-    <!-- The site's Monochrome inks, over the shared block. This window is a
-         page of app chrome, so it wears the scheme the site paints with — see
-         the header of site-schemes.css. -->
+    <!-- The site's inks, over the shared block. This is a page of app chrome
+         beside the site's own sidebar, so it wears the scheme the site is
+         showing — see the header of site-schemes.css. -->
     <link rel="stylesheet" href="site-schemes.css" />
     <link rel="stylesheet" href="aligner.css" />
   </head>
   <body>
-    <!-- The Align Subtitles window. A folder of videos and a folder of
-         subtitles go in; each video leaves with its own subtitle identified by
-         speech, retimed against that video's audio and muxed back in.
+    <!-- The Align Subtitles view, drawn in the site's main pane beside its
+         sidebar (src/main/aligner.js says why it is local all the same). A
+         folder of videos and a folder of subtitles go in; each video leaves
+         with its own subtitle identified by speech, retimed against that
+         video's audio and muxed back in.
 
-         Unlike the corner controls, this is a whole view of the app's own
-         rather than a strip over the site — see the header of
-         src/main/aligner.js for why a filesystem tool does not belong behind a
-         remote origin. It is therefore built from the same pieces as the web
-         app and the local player's splash: the sidebar's brand block as an app
-         bar, a serif page heading, and the Settings page's grouped rows
-         (client/src/components/desktop-app.tsx). -->
-
-    <!-- The sidebar's brand block, worn as a bar — the same thing the player's
-         splash does (`.appbar` in extension/player.css): the bare cream mark,
-         no tile, beside the serif wordmark, on the sidebar ground a step below
-         the page. -->
-    <header class="appbar">
-      <img class="brandmark" src="../../../extension/icons/logo-cream.png" alt="" />
-      <span class="appbar__name">Kazura</span>
-    </header>
-
+         It has no app bar: the site's sidebar is already there. The rest is
+         the site's own pieces: a page heading over the Settings page's grouped
+         rows (client/src/components/desktop-app.tsx). -->
     <main class="page">
       <header class="head">
         <h1>Align Subtitles</h1>
@@ -63,7 +51,7 @@
            in another window (`.analyzer-setup`, extension/popup.css): the same
            kind of message, that something this needs is not on the device yet.
            Hidden unless something is missing; when it is, it starts by itself
-           as the window opens, because there is nothing useful to press until
+           as the page opens, because there is nothing useful to press until
            it has finished. -->
       <section class="notice" id="install" hidden>
         <div class="notice__text">
