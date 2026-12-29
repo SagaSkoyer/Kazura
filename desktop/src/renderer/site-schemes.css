@@ -38,9 +38,9 @@
   --danger: var(--ui-text-primary);        /* --destructive                    */
   /* Neither scheme has an amber, so the warning pair flattens to the same
      grey the player's splash gives `--amber`. A surface that used hue to mark
-     a status has to mark it by weight or inversion instead — the aligner's row
-     states are drawn that way. Its match percentage is NOT: that is the
-     product's second colour exception and declares its own two inks locally,
+     a status has to mark it by weight or inversion instead — the aligner's
+     running states are drawn that way. Its status icons are NOT: they are the
+     product's second colour exception and declare their own three inks locally,
      deliberately outside this file so no scheme can see them. Reasoning in
      aligner.css and in the colour section of CLAUDE.md. */
   --warning: var(--ui-text-secondary);

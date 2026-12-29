@@ -59,6 +59,21 @@ const DEFAULT_SETTINGS = Object.freeze({
    * default: the responses hold a screenshot of whatever was on screen. */
   debugDumpResponses: false,
 
+  /* Bulk Align Subtitles: the folders last chosen in the OS picker (null
+   * `subsDir` is "with the videos", null `outputDir` is an Aligned folder inside
+   * them) and its Advanced options. Written by src/main/aligner.js alone and
+   * never sent to the page. */
+  aligner: Object.freeze({
+    videoDir: null,
+    subsDir: null,
+    outputDir: null,
+    method: 'FFSUBSYNC',
+    otherMethods: true,
+    saveSubtitles: false,
+    condensedAudio: false,
+    condensedPadding: 0.5,
+  }),
+
   /* Remembered across restarts. null until the window has been placed once. */
   windowBounds: null,
 });
@@ -160,6 +175,26 @@ function distinctToggleHotkey(input, d) {
   return taken.includes(d.toggleWindowHotkey.toLowerCase()) ? '' : d.toggleWindowHotkey;
 }
 
+const ALIGN_METHODS = ['FFSUBSYNC', 'ALASS', 'AUTOSUBSYNC'];
+
+function asAligner(value) {
+  const input = value && typeof value === 'object' ? value : {};
+  const d = DEFAULT_SETTINGS.aligner;
+  const folder = (dir) => (typeof dir === 'string' && dir ? dir : null);
+  return {
+    videoDir: folder(input.videoDir),
+    subsDir: folder(input.subsDir),
+    outputDir: folder(input.outputDir),
+    method: ALIGN_METHODS.includes(input.method) ? input.method : d.method,
+    otherMethods: asBoolean(input.otherMethods, d.otherMethods),
+    saveSubtitles: asBoolean(input.saveSubtitles, d.saveSubtitles),
+    condensedAudio: asBoolean(input.condensedAudio, d.condensedAudio),
+    condensedPadding: Number.isFinite(input.condensedPadding)
+      ? Math.min(10, Math.max(0, input.condensedPadding))
+      : d.condensedPadding,
+  };
+}
+
 /** Fold anything read off disk into a complete, safe settings object. */
 function normalizeSettings(raw) {
   const input = raw && typeof raw === 'object' ? raw : {};
@@ -184,6 +219,7 @@ function normalizeSettings(raw) {
     fallbackEngine: typeof input.fallbackEngine === 'string' && input.fallbackEngine ? input.fallbackEngine : null,
     ocrLanguage: typeof input.ocrLanguage === 'string' ? input.ocrLanguage.trim().slice(0, 16) : d.ocrLanguage,
     debugDumpResponses: asBoolean(input.debugDumpResponses, d.debugDumpResponses),
+    aligner: asAligner(input.aligner),
     windowBounds: asBounds(input.windowBounds),
   };
 }

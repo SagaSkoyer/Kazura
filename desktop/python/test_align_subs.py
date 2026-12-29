@@ -289,6 +289,39 @@ class Acceptance(unittest.TestCase):
         """There has to be a band that is taken AND flagged, or the note is dead."""
         self.assertGreater(A.TIE_NOTE_MARGIN, A.MIN_MARGIN)
 
+    def test_every_measured_correct_pairing_is_confident(self):
+        self.assertTrue(A.is_confident(*self.WORST_CORRECT))
+
+    def test_an_accepted_pairing_can_still_ask_for_a_look(self):
+        for best, runner in ((17.2, 2.6), (30.0, 9.0 + 1.5)):
+            self.assertFalse(A.is_confident(best, runner))
+        self.assertTrue(A.accept(17.2, 2.6))
+
+
+class TestDescribeAudio(unittest.TestCase):
+    def test_tracks_are_numbered_among_the_audio_and_languages_normalized(self):
+        info = {"streams": [
+            {"codec_type": "video"},
+            {"codec_type": "audio", "codec_name": "aac", "channels": 2,
+             "tags": {"language": "eng"}, "disposition": {"default": 1}},
+            {"codec_type": "subtitle"},
+            {"codec_type": "audio", "codec_name": "flac", "channels": 2,
+             "tags": {"language": "jpn", "title": "Main"}},
+            {"codec_type": "audio", "tags": {"language": "und"}},
+            {"codec_type": "audio"},
+        ]}
+        tracks = A.describe_audio(info)
+        self.assertEqual([t["ordinal"] for t in tracks], [1, 2, 3, 4])
+        self.assertEqual([t["lang"] for t in tracks], ["en", "ja", None, None])
+        self.assertEqual([t["default"] for t in tracks], [True, False, False, False])
+        self.assertEqual(tracks[1]["title"], "Main")
+
+    def test_the_position_shown_is_the_stream_used(self):
+        streams = [{"index": 1, "tags": {"language": "jpn"}},
+                   {"index": 2, "tags": {"language": "eng"}}]
+        self.assertEqual(A.resolve_audio_index(streams, 2, "ja"), 2)
+        self.assertEqual(A.resolve_audio_index(streams, None, "ja"), 1)
+
 
 class Duplicates(unittest.TestCase):
     """`dedupe_candidates` — two copies of one subtitle are one answer.

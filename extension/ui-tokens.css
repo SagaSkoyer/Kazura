@@ -19,7 +19,7 @@
  *   - No hue. There is no accent colour. Selection and "on" states are shown by
  *     inversion (button-primary fill, button-primary-text type), status by
  *     weight. The three recorded exceptions in CLAUDE.md (flag SVGs, the
- *     aligner's match bands, comic pages) are not tokens and stay where they are.
+ *     aligner's status icons, comic pages) are not tokens and stay where they are.
  *   - Do not add a token, a neutral or a type step without a concrete need; when
  *     one is needed it lands here first and in docs/design-system.md.
  */

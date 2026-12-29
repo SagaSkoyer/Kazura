@@ -271,11 +271,14 @@ if (!protocol) {
       if (typeof data.url === 'string' && data.url.length <= MAX_URL_CHARS) message.url = data.url;
       return message;
     }
-    /* The aligner's pane: where it starts, and whether the page needs to be on
-       top of it. Never a folder — see src/main/aligner.js. */
+    /* The aligner's pane: where it starts, the language to open on, and
+       whether the page needs to be on top of it. Never a folder — see src/main/aligner.js. */
     if (alignerTypes.includes(data.type)) {
       if (Number.isFinite(data.left)) message.left = data.left;
       if (typeof data.on === 'boolean') message.on = data.on;
+      if (typeof data.language === 'string' && data.language.length <= MAX_LANGUAGE_CHARS) {
+        message.language = data.language;
+      }
       return message;
     }
     if (data.mode === 'read' || data.mode === 'lookup') message.mode = data.mode;

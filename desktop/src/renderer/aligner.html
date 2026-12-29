@@ -29,224 +29,172 @@
   </head>
   <body>
     <!-- The Bulk Align Subtitles view, drawn in the site's main pane beside its
-         sidebar (src/main/aligner.js says why it is local all the same). A
-         folder of videos and a folder of subtitles go in; each video leaves
-         with its own subtitle identified by speech, retimed against that
-         video's audio and muxed back in.
+         sidebar (src/main/aligner.js says why it is local all the same). One
+         thing at a time: the set-up form, then the run, then what came of it.
+         aligner.js shows one of the three `.view`s.
 
-         It has no app bar: the site's sidebar is already there. The rest is
-         the site's own pieces: a page heading over the Settings page's grouped
-         rows (client/src/components/desktop-app.tsx). -->
+         The select-like buttons are filled in by `picker()` in aligner.js, each
+         with its menu in the `.menu` of the same name. -->
     <main class="page">
-      <header class="head">
-        <h1>Bulk Align Subtitles</h1>
-        <p class="lede">
-          Point at a folder of videos and a folder of subtitles. Each video is
-          listened to, matched to its own subtitle file, retimed against its
-          audio and written out with the retimed tracks muxed in.
+      <header>
+        <h1>
+          <svg class="icon" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="14" x="3" y="5" rx="2" /><path d="M7 15h4M15 15h2M7 11h2M13 11h4" /></svg>
+          Bulk Align Subtitles
+        </h1>
+        <p class="lede" id="lede">
+          Finds the subtitle file for each video, fixes its timing, and saves a
+          copy of the video with it inside.
         </p>
       </header>
 
-      <!-- The one-time toolchain install. The popup's analyzer-download notice
-           in another window (`.analyzer-setup`, extension/popup.css): the same
-           kind of message, that something this needs is not on the device yet.
-           Hidden unless something is missing; when it is, it starts by itself
-           as the page opens, because there is nothing useful to press until
-           it has finished. -->
-      <section class="notice" id="install" hidden>
-        <div class="notice__text">
-          <strong id="install-title">One-time required dependency install (this may take a while)…</strong>
-          <span id="install-note">Preparing…</span>
+      <!-- The one-time toolchain install. It starts by itself as the page opens. -->
+      <section class="rows box" id="install" hidden>
+        <div>
+          <strong class="box__title" id="install-title"></strong>
+          <span class="hint" id="install-note"></span>
         </div>
-        <div class="bar" id="install-bar" role="progressbar" aria-labelledby="install-title">
-          <div class="bar__fill" id="install-fill"></div>
-        </div>
-        <button class="btn btn--sm" id="install-retry" type="button" hidden>Try again</button>
+        <div class="bar" id="install-bar" role="progressbar" aria-labelledby="install-title"><div class="bar__fill"></div></div>
+        <button class="btn" id="install-retry" type="button" hidden>Try again</button>
       </section>
 
-      <section class="group" id="form">
-        <h2>Folders</h2>
-        <div class="rows">
-          <div class="row field">
-            <span class="field__label">Videos</span>
-            <span class="field__control">
-              <button class="btn btn--sm" id="pick-video" type="button">Choose folder…</button>
-              <span class="field__path" id="path-video">No folder chosen</span>
-            </span>
-          </div>
-
+      <div class="view" id="setup">
+        <section class="rows">
           <div class="row">
-            <label class="row__label" for="subs-same">
-              <span>Subtitles are in the same folder as the videos</span>
-            </label>
-            <input class="switch-input" type="checkbox" id="subs-same" checked />
+            <div class="row__label">
+              <span>Videos</span>
+              <span class="hint hint--path"><span class="path" id="path-video"></span><span id="video-count"></span></span>
+            </div>
+            <button class="btn" id="pick-video" type="button">Choose folder</button>
           </div>
+          <div class="row">
+            <div class="row__label">
+              <span>Subtitles</span>
+              <span class="hint hint--path"><span class="path" id="path-subs"></span></span>
+            </div>
+            <button class="btn" id="pick-subs" type="button" aria-label="Change the subtitles folder">Change</button>
+          </div>
+          <div class="row">
+            <div class="row__label">
+              <span>Save to</span>
+              <span class="hint hint--path"><span class="path" id="path-out"></span></span>
+            </div>
+            <button class="btn" id="pick-out" type="button" aria-label="Change where videos are saved">Change</button>
+          </div>
+          <div class="row">
+            <div class="row__label">
+              <span id="language-label">Language</span>
+              <span class="hint">What the videos are spoken in</span>
+            </div>
+            <button class="btn select" id="language" type="button"></button>
+          </div>
+          <div class="menu" id="language-menu" hidden></div>
+          <div class="row" id="audio-row" hidden>
+            <svg class="icon mark -check" id="audio-warn" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" hidden><path d="M12 3 2 20.5h20Z" /><path d="M12 10v4.5M12 17.4v.1" /></svg>
+            <div class="row__label">
+              <span id="audio-label">Audio track</span>
+              <span class="hint" id="audio-hint"></span>
+            </div>
+            <button class="btn select" id="audio" type="button" hidden></button>
+          </div>
+          <div class="menu" id="audio-menu" hidden></div>
+        </section>
 
-          <div class="row field" id="subs-row" hidden>
-            <span class="field__label">Subtitles</span>
-            <span class="field__control">
-              <button class="btn btn--sm" id="pick-subs" type="button">Choose folder…</button>
-              <span class="field__path" id="path-subs">No folder chosen</span>
-            </span>
+        <details class="fold" id="advanced">
+          <summary>Advanced</summary>
+          <div class="rows">
+            <div class="row">
+              <div class="row__label">
+                <span id="method-label">Timing method</span>
+                <span class="hint">The subtitle track the video opens with</span>
+              </div>
+              <button class="btn select" id="method" type="button"></button>
+            </div>
+            <div class="menu" id="method-menu" hidden></div>
+            <div class="row">
+              <label class="row__label" for="other-methods">
+                <span>Include the other methods</span>
+                <span class="hint">
+                  They become extra tracks to switch between. Your original timing
+                  is always included.
+                </span>
+              </label>
+              <input class="switch-input" type="checkbox" id="other-methods" />
+            </div>
+            <div class="row">
+              <label class="row__label" for="save-subs"><span>Also save .srt files</span></label>
+              <input class="switch-input" type="checkbox" id="save-subs" />
+            </div>
+            <div class="row">
+              <label class="row__label" for="condensed">
+                <span>Condensed audio</span>
+                <span class="hint">A speech-only .mp3 for each video. Slow.</span>
+              </label>
+              <input class="switch-input" type="checkbox" id="condensed" />
+            </div>
+            <div class="row row--sub" id="padding-row" hidden>
+              <span class="row__label" id="padding-label">Padding around each line</span>
+              <button class="btn select" id="padding" type="button"></button>
+            </div>
+            <div class="menu" id="padding-menu" hidden></div>
           </div>
+        </details>
 
-          <div class="row field">
-            <span class="field__label">Output</span>
-            <span class="field__control">
-              <button class="btn btn--sm" id="pick-out" type="button">Choose folder…</button>
-              <span class="field__path" id="path-out">No folder chosen</span>
-            </span>
-          </div>
+        <div class="actions">
+          <button class="btn btn--primary" id="run" type="button" disabled>Align</button>
+          <span class="status" id="status" role="status"></span>
         </div>
-        <p class="hint">
-          Finished videos go straight into the output folder. Condensed audio and
-          loose subtitle copies, if you turn them on, go into an
-          <code>other</code> folder beside them.
-        </p>
-      </section>
-
-      <section class="group">
-        <h2>Audio</h2>
-        <div class="rows">
-          <div class="row">
-            <label class="row__label" for="sub-lang">
-              <span>Subtitle language</span>
-              <span class="row__hint">
-                Two-letter code. Used to pick the matching audio track and to
-                tag the embedded subtitles.
-              </span>
-            </label>
-            <input class="input input--short" id="sub-lang" type="text" value="ja" maxlength="8" spellcheck="false" />
-          </div>
-          <div class="row row--stacked">
-            <label class="row__label" for="audio-track">
-              <span>Audio track</span>
-              <span class="row__hint">
-                Read from the first video and applied to every video by
-                position. Many releases put the English dub first and mark it
-                default, so check this before a long run — aligning against the
-                wrong language gives wildly wrong timings.
-              </span>
-            </label>
-            <select class="input input--wide" id="audio-track">
-              <option value="">Auto — the track tagged with the subtitle language</option>
-            </select>
-          </div>
-        </div>
-      </section>
-
-      <section class="group">
-        <h2>Retiming methods</h2>
-        <div class="rows">
-          <div class="row row--head">
-            <span class="row__label"><span>Method</span></span>
-            <span class="engines__heads">
-              <span>Include</span>
-              <span>Default track</span>
-            </span>
-          </div>
-          <div class="row">
-            <label class="row__label" for="on-FFSUBSYNC">
-              <span>Aligned (method 1)</span>
-              <span class="row__hint">ffsubsync, audio-based sync</span>
-            </label>
-            <span class="engines__cells">
-              <input type="checkbox" class="switch-input engine-on" id="on-FFSUBSYNC" data-engine="FFSUBSYNC" aria-label="Include Aligned (method 1)" checked />
-              <input type="radio" name="default-engine" class="radio-input engine-default" id="def-FFSUBSYNC" data-engine="FFSUBSYNC" aria-label="Aligned (method 1) is the default track" checked />
-            </span>
-          </div>
-          <div class="row">
-            <label class="row__label" for="on-ALASS">
-              <span>Aligned (method 2)</span>
-              <span class="row__hint">alass, voice-activity alignment</span>
-            </label>
-            <span class="engines__cells">
-              <input type="checkbox" class="switch-input engine-on" id="on-ALASS" data-engine="ALASS" aria-label="Include Aligned (method 2)" checked />
-              <input type="radio" name="default-engine" class="radio-input engine-default" id="def-ALASS" data-engine="ALASS" aria-label="Aligned (method 2) is the default track" />
-            </span>
-          </div>
-          <div class="row">
-            <label class="row__label" for="on-AUTOSUBSYNC">
-              <span>Aligned (method 3)</span>
-              <span class="row__hint">autosubsync, speech-detection sync</span>
-            </label>
-            <span class="engines__cells">
-              <input type="checkbox" class="switch-input engine-on" id="on-AUTOSUBSYNC" data-engine="AUTOSUBSYNC" aria-label="Include Aligned (method 3)" checked />
-              <input type="radio" name="default-engine" class="radio-input engine-default" id="def-AUTOSUBSYNC" data-engine="AUTOSUBSYNC" aria-label="Aligned (method 3) is the default track" />
-            </span>
-          </div>
-        </div>
-        <p class="hint">
-          Every method you enable becomes its own subtitle track in the output
-          video, so you can switch between them while watching and keep the one
-          that fits. Your original file is always embedded too, as
-          <strong>Untimed-Original</strong>.
-        </p>
-      </section>
-
-      <section class="group">
-        <h2>Extras</h2>
-        <div class="rows">
-          <div class="row">
-            <label class="row__label" for="save-subs">
-              <span>Also write a loose <code>.srt</code> per method</span>
-              <span class="row__hint">The tracks are embedded either way.</span>
-            </label>
-            <input class="switch-input" type="checkbox" id="save-subs" />
-          </div>
-          <div class="row">
-            <label class="row__label" for="condensed">
-              <span>Condensed audio</span>
-              <span class="row__hint">
-                A speech-only <code>.mp3</code> per video, cut from the default
-                retimed track. Slow — it re-cuts and re-encodes the whole
-                episode.
-              </span>
-            </label>
-            <input class="switch-input" type="checkbox" id="condensed" />
-          </div>
-          <div class="row row--sub" id="padding-row" hidden>
-            <label class="row__label" for="padding">
-              <span>Padding</span>
-              <span class="row__hint">Seconds kept either side of each cue.</span>
-            </label>
-            <input class="input input--short" id="padding" type="number" value="0.5" min="0" max="10" step="0.1" />
-          </div>
-        </div>
-      </section>
-
-      <div class="actions">
-        <button class="btn btn--primary" id="run" type="button" disabled>Align subtitles</button>
-        <button class="btn" id="cancel" type="button" hidden>Cancel</button>
-        <button class="btn" id="open-out" type="button" hidden>Open output folder</button>
-        <span class="actions__status" id="status"></span>
       </div>
 
-      <section class="group" id="results-panel" hidden>
-        <h2>Results</h2>
-        <div class="bar bar--run" id="run-bar"><div class="bar__fill" id="run-fill"></div></div>
-        <div class="rows rows--table">
-          <table class="results">
-            <thead>
-              <tr>
-                <th scope="col">Video</th>
-                <th scope="col">Matched subtitle</th>
-                <th scope="col" class="num">Match</th>
-                <th scope="col">Status</th>
-              </tr>
-            </thead>
-            <tbody id="results"></tbody>
-          </table>
-        </div>
-      </section>
+      <div class="view" id="running" hidden>
+        <section class="rows box">
+          <div class="box__head">
+            <div>
+              <strong class="box__title" id="run-title" role="status"></strong>
+              <span class="hint" id="run-note"></span>
+            </div>
+            <button class="btn" id="cancel" type="button">Cancel</button>
+          </div>
+          <div class="bar" id="run-bar" role="progressbar" aria-labelledby="run-title"><div class="bar__fill"></div></div>
+        </section>
+        <p class="aside">You can leave this page. It keeps going while Kazura is open.</p>
+        <section class="group" id="run-group" hidden>
+          <h2>Videos</h2>
+          <div class="rows" id="run-list"></div>
+        </section>
+      </div>
 
-      <section class="group">
-        <details id="log-wrap">
-          <summary>Log</summary>
-          <pre class="log" id="log"></pre>
-        </details>
-      </section>
+      <div class="view" id="finished" hidden>
+        <section class="rows box">
+          <div>
+            <strong class="box__title" id="done-title" role="status"></strong>
+            <span class="hint" id="done-note"></span>
+          </div>
+          <div class="actions">
+            <button class="btn btn--primary" id="open-out" type="button">Open folder</button>
+            <button class="btn btn--tall" id="again" type="button">Align more</button>
+          </div>
+        </section>
+        <section class="group" id="check-group">
+          <h2>Check these</h2>
+          <div class="rows" id="check-list"></div>
+        </section>
+        <section class="group" id="good-group">
+          <h2>Aligned</h2>
+          <div class="rows" id="good-list"></div>
+        </section>
+        <section class="group" id="left-group">
+          <h2>Not reached</h2>
+          <div class="rows" id="left-list"></div>
+        </section>
+      </div>
+
+      <details class="fold" id="log-wrap" hidden>
+        <summary>Log</summary>
+        <pre class="log" id="log"></pre>
+      </details>
     </main>
+    <script src="../shared/align-view.js"></script>
+    <script src="flags.js"></script>
     <script src="aligner.js"></script>
   </body>
 </html>
