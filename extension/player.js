@@ -268,7 +268,7 @@ const DEFAULT_OPTS = {
   // Manual subtitle/audio sync correction, in milliseconds. Positive delays
   // the subtitles (they appear later relative to the video); negative
   // advances them. Alt+Left/Alt+Right nudge this by 100ms during playback
-  // (see onCueHotkey), and the cog's Subtitle timing section also edits it
+  // (see onCueHotkey), and the cog's Timing row also edits it
   // directly. Local-only and NOT one of the keys the streaming card shares
   // through `kazura_player_opts` (see the storage.onChanged listener
   // below) — a mistimed .srt is a property of the file the user dropped into
@@ -331,9 +331,10 @@ function setSubOffsetMs(ms) {
   saveOpts();
   if (overlayRefresh) overlayRefresh(true);
   const stage = document.querySelector(".player__stage");
-  if (stage) {
+  // The open Settings panel already shows the number.
+  if (stage && !KazuraVideoSettings.isOpen()) {
     const sign = opts.subOffsetMs > 0 ? "+" : "";
-    showPlayerToast(stage, `Subtitle timing: ${sign}${opts.subOffsetMs}ms`);
+    showPlayerToast(stage, `Subtitle timing: ${sign}${opts.subOffsetMs / 1000} s`);
   }
   return opts.subOffsetMs;
 }
@@ -444,7 +445,7 @@ async function writeProgress(videoKey, videoName, time, duration) {
     store[videoKey] = entry;
     await chrome.storage.local.set({
       [PROGRESS_KEY]: store,
-      [LAST_KEY]: { videoName, videoKey, time, updatedAt: entry.updatedAt },
+      [LAST_KEY]: { videoName, videoKey, time, duration: entry.duration, updatedAt: entry.updatedAt },
     });
   } catch (_) {}
 }
@@ -1474,8 +1475,6 @@ async function filesFromDataTransfer(dt) {
 const ICON_UPLOAD = `<svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>`;
 /* Sized for the site's icon chip — a ~24px glyph inside a tinted rounded square,
    the way every feature and action icon is drawn on the web app. */
-const ICON_FILM = `<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="18" rx="2"/><path d="M7 3v18M17 3v18M2 8h5M2 16h5M17 8h5M17 16h5"/></svg>`;
-const ICON_PLAY = `<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.53.85l10-6.5a1 1 0 0 0 0-1.7l-10-6.5A1 1 0 0 0 8 5.5z"/></svg>`;
 const ICON_COG = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>`;
 
 // lucide's `audio-lines`, `loader-circle` and `check`: the align button's three
@@ -1497,42 +1496,35 @@ async function renderSplash() {
   const fileInput = el("input", { type: "file", multiple: "", hidden: "", accept: acceptAttr(), onchange: (e) => { ingestFiles(e.target.files); e.target.value = ""; } });
   const dirInput = el("input", { type: "file", hidden: "", webkitdirectory: "", onchange: (e) => { ingestFiles(e.target.files); e.target.value = ""; } });
 
+  // `fileInput` has no button of its own: the Continue watching row opens it.
+  const formats = [...VIDEO_EXTS, ...SUB_EXTS].join(", ").toUpperCase();
   const zone = el("div", { class: "dropzone" }, [
-    el("div", { class: "dropzone__icon", html: ICON_FILM }),
-    el("h2", { class: "dropzone__title" }, "Drop a video and its subtitles"),
-    el("p", { class: "dropzone__hint" }, "Drag files (or a folder) anywhere here, or pick them below."),
-    el("div", { class: "dropzone__actions" }, [
-      el("button", { class: "-primary", onclick: () => fileInput.click() }, "Choose files"),
-      el("button", { class: "-secondary", onclick: () => dirInput.click() }, "Choose folder"),
-    ]),
+    el("div", { class: "dropzone__title" }, "Drag a video & subtitles"),
+    el("button", { class: "dropzone__pick", type: "button", onclick: () => dirInput.click() }, "Choose folder"),
     el("div", { class: "dropzone__formats" }, [
-      el("span", { html: `Video: <code>${VIDEO_EXTS.join(", ")}</code>` }),
-      el("br"),
-      el("span", { html: `Subtitles: <code>${SUB_EXTS.join(", ")}</code>` }),
+      "Supported formats",
+      // A button, so the list also opens on a tap and from the keyboard.
+      el("button", {
+        class: "dropzone__info", type: "button", html: ICON_INFO,
+        "aria-label": "Show supported formats", "aria-describedby": "dropzone-formats",
+      }),
+      el("span", { class: "dropzone__tip", id: "dropzone-formats", role: "tooltip" }, formats),
     ]),
     fileInput,
     dirInput,
   ]);
 
-  // The site's chrome is a sidebar whose first block is the bare brand mark plus
-  // the Literata wordmark; a full-width page wears the same block as a bar.
-  const appbar = el("header", { class: "appbar" }, [
-    el("img", { class: "brandmark", src: "icons/logo-cream.png", alt: "" }),
-    el("span", { class: "appbar__name" }, "Kazura"),
-    buildLanguageControl("appbar"),
-  ]);
-
-  // And the page itself opens the way the dashboard does: a serif heading with
-  // one muted line under it.
+  // A page of the site, laid out like its Library: a serif title, then rows. It
+  // carries no brand block, as the site's sidebar carries none. This is also the
+  // one place the study language is picked; the player's toolbar has no flag.
   const head = el("div", { class: "splash__head" }, [
-    el("h1", {}, "Watch something."),
-    el("p", {}, "Play video files with dual subtitles, word pop-ups, or SRS card mining."),
+    el("h1", {}, "Watch Video"),
+    buildLanguageControl(),
   ]);
 
   const splash = el("div", { class: "splash" }, [head, zone]);
-  // Drag state + drop handling covers the app bar as well as the splash, so a
-  // file dropped at the very top of the window still lands.
-  const page = el("div", { class: "splashpage" }, [appbar, splash]);
+  // Drag state + drop handling covers the whole window, not just the column.
+  const page = el("div", { class: "splashpage" }, [splash]);
 
   let depth = 0; // dragenter/leave fire per child; count to avoid flicker.
   page.addEventListener("dragenter", (e) => { e.preventDefault(); depth++; zone.classList.add("-dragging"); });
@@ -1548,36 +1540,43 @@ async function renderSplash() {
 
   ROOT.appendChild(page);
 
-  // Piece 4 needs a signed-in user for word colours and meanings, so this says
-  // what it costs you if you aren't. The mined backlog shares the row:
-  // exporting an .apkg shouldn't require re-opening the film it came from.
-  const meta = el("div", { class: "splash__meta" });
-  if (!state.user) {
-    meta.appendChild(el("p", { class: "splash__hint" },
-      "Sign in to get word colours, readings and meanings on your subtitles."));
-  }
-  if (mineQueueCount > 0) {
-    meta.appendChild(el("button", { class: "splash__cards -secondary", onclick: openMinePanel },
-      `Mined cards (${mineQueueCount})`));
-  }
-  // An empty row would still spend the column's 20px gap.
-  if (meta.childElementCount) splash.appendChild(meta);
+  // Piece 2: "continue watching" for the most recent video. Local files have no
+  // persistable handle, so we can't silently re-open the file — the row opens
+  // the file picker; re-selecting the same file resumes playback.
+  const [last, queue] = await Promise.all([readLastPlayed(), readMineQueue()]);
+  if (last && last.time > RESUME_MIN) splash.appendChild(buildLastPlayedRow(last, fileInput));
 
-  // Piece 2: "continue watching" card for the most recent video. Local files
-  // have no persistable handle, so we can't silently re-open the file — the
-  // card opens the file picker; re-selecting the same file resumes playback.
-  const last = await readLastPlayed();
-  if (last && last.time > RESUME_MIN) {
-    splash.insertBefore(buildLastPlayedCard(last, fileInput), zone);
+  // Drawn only while the queue holds something, which is rare: a card lands there
+  // when neither Anki nor the account could take it. In the desktop and Android
+  // apps this row is the only way to those cards.
+  if (queue.length) {
+    const waiting = queue.filter(isCardPending).length;
+    splash.appendChild(el("div", { class: "splash__row" }, [
+      el("span", {}, "Mined cards"),
+      el("span", { class: "splash__cap" }, waiting ? `${waiting} waiting` : "All in Anki"),
+      el("button", { onclick: openMinePanel }, "Open"),
+    ]));
+  }
+  if (!state.user) {
+    splash.appendChild(el("div", { class: "splash__row" }, [
+      el("span", {}, "Sign in to underline the words you don't know yet"),
+      el("button", { onclick: signIn }, "Sign in"),
+    ]));
   }
 }
 
-function buildLastPlayedCard(last, fileInput) {
-  return el("div", { class: "lastplayed", title: "Re-open this file to resume", onclick: () => fileInput.click() }, [
-    el("div", { class: "lastplayed__thumb", html: ICON_PLAY, "aria-hidden": "true" }),
-    el("div", { class: "lastplayed__text" }, [
-      el("div", { class: "lastplayed__name", title: last.videoName }, last.videoName),
-      el("div", { class: "lastplayed__meta" }, `Stopped at ${fmtTime(last.time)} · re-open the file to resume`),
+function buildLastPlayedRow(last, fileInput) {
+  // Entries saved before the length was stored have no bar to draw.
+  const percent = last.duration > 0 ? Math.min(100, (last.time / last.duration) * 100) : null;
+  return el("div", { class: "splash__section" }, [
+    el("h2", { class: "splash__label" }, "Continue watching"),
+    el("button", { class: "lastplayed", type: "button", title: last.videoName, onclick: () => fileInput.click() }, [
+      el("div", { class: "lastplayed__name" }, baseName(last.videoName)),
+      percent === null ? null : el("div", { class: "lastplayed__bar" }, [
+        el("span", { style: { width: `${percent}%` } }),
+      ]),
+      el("div", { class: "splash__cap" },
+        `Stopped at ${fmtTime(last.time)}. Choose the same file to resume.`),
     ]),
   ]);
 }
@@ -1701,10 +1700,10 @@ async function setPrimaryTrack(id) {
   commitPrimaryTrack(id);
 }
 
-function buildLanguageControl(placement = "") {
+function buildLanguageControl() {
   const activeName = state.language || resolveLanguage();
   const active = languageByName(activeName);
-  const control = el("div", { class: "playerlang" + (placement ? ` playerlang--${placement}` : "") });
+  const control = el("div", { class: "playerlang" });
   const btn = el("button", {
     class: "playerlang__btn",
     title: `Language: ${activeName}`,
@@ -1712,6 +1711,7 @@ function buildLanguageControl(placement = "") {
   }, [
     el("span", { class: "playerlang__flag", html: active.svg, "aria-hidden": "true" }),
     el("span", { class: "playerlang__name" }, activeName),
+    el("span", { class: "player__dd-caret", html: ICON_CARET }),
   ]);
   const menu = el("div", { class: "playerlang__menu hidden" });
 
@@ -2557,7 +2557,16 @@ function renderPlayer() {
 
   // Deliberately NOT `autoplay`. The primary track still has to be parsed into
   // words before the first lines mean anything.
-  const video = el("video", { src: state.videoUrl, controls: "" });
+  //
+  // `nofullscreen`: the native button enlarges the <video> alone and leaves the
+  // subtitles, the pop-up and the toolbar behind. toggleFullscreen is the one
+  // way in.
+  const video = el("video", { src: state.videoUrl, controls: "", controlslist: "nofullscreen" });
+  video.addEventListener("dblclick", (e) => {
+    // The bottom strip is the native controls, where two quick presses are two
+    // presses.
+    if (e.offsetY < video.clientHeight - NATIVE_CONTROLS_PX) toggleFullscreen();
+  });
   currentVideo = video;
 
   // Subtitle overlay (piece 3): the target-language line, and one translation
@@ -2804,7 +2813,7 @@ function renderPlayer() {
     refreshBar();
     if (state.resumeTime > RESUME_MIN && state.resumeTime < video.duration - RESUME_END_PAD) {
       video.currentTime = state.resumeTime;
-      showResumeToast(stage, video, state.resumeTime);
+      showPlayerToast(stage, `Resumed at ${fmtTime(state.resumeTime)}`);
     }
     syncOverlay(true);
   });
@@ -2909,6 +2918,24 @@ let cueHotkeysInstalled = false;
 // repeated presses keep repeating the same line rather than walking backwards.
 const CUE_REPLAY_GRACE = 0.4;
 
+// Chrome's own control strip, along the bottom of the <video>.
+const NATIVE_CONTROLS_PX = 80;
+
+/* Fullscreen is the whole page root, not the <video> and not the stage: the
+ * Settings and Mined cards panels mount on the root, and an element outside the
+ * fullscreen one is not drawn at all. */
+function toggleFullscreen() {
+  const change = document.fullscreenElement ? document.exitFullscreen() : ROOT.requestFullscreen();
+  change.catch((e) => console.warn("[Kazura] fullscreen failed:", e));
+}
+
+function buildFullscreenButton(className) {
+  return el("button", {
+    class: className, type: "button", title: "Fullscreen (F)", "aria-label": "Fullscreen",
+    html: ICON_FULLSCREEN, onclick: toggleFullscreen,
+  });
+}
+
 function installCueHotkeys() {
   if (cueHotkeysInstalled) return;
   cueHotkeysInstalled = true;
@@ -2923,6 +2950,13 @@ function isTypingTarget(node) {
 }
 
 function onCueHotkey(e) {
+  if ((e.key === "f" || e.key === "F") && currentVideo && !e.repeat
+      && !isTypingTarget(e.target) && !e.ctrlKey && !e.metaKey && !e.altKey
+      && !document.querySelector(".smce-overlay")) {
+    e.preventDefault();
+    toggleFullscreen();
+    return;
+  }
   if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
   // Never steal arrows from the deck-name field or a language picker, and leave
   // the ctrl/meta/shift variants (word-by-word, native shortcuts) alone.
@@ -3039,7 +3073,7 @@ function prevCueIndex(cues, t) {
  * Unlike the streaming card — which puts this in its toolbar because it is four
  * subtitle rows tall and `overflow: hidden` — the player has a whole stage, so
  * it gets the same pill every other one-off notice uses. It does NOT auto-fade:
- * `showPlayerToast` clears itself after ~4.5s, which is right for "Start over?"
+ * `showPlayerToast` clears itself after ~4.5s, which is right for "Resumed at"
  * and wrong for a download measured in tens of seconds. It is mounted in
  * `.player__stage` rather than <body> for the reason the word pop-up is: a
  * body-mounted node disappears when the stage goes fullscreen.
@@ -3112,7 +3146,7 @@ function showPlayerToast(stage, msg, isError = false) {
   if (old) old.remove();
   const toast = el("div", { class: "resume-toast" + (isError ? " -error" : "") }, [
     el("span", { class: "resume-toast__msg" }, msg),
-    el("button", { class: "resume-toast__x", title: "Dismiss", onclick: () => toast.remove() }, "✕"),
+    el("button", { class: "resume-toast__x", title: "Dismiss", "aria-label": "Dismiss", html: ICON_X, onclick: () => toast.remove() }),
   ]);
   stage.appendChild(toast);
   setTimeout(() => { if (toast.isConnected) toast.classList.add("-fade"); }, 4200);
@@ -3126,6 +3160,7 @@ const ICON_REPLAY = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none"
 /* The streaming card's `CARET_SVG` (content.js) — lucide `chevron-down`. The
    dropdowns used to close on a "⌄" character, which rendered at whatever
    size and weight the font gave it. */
+const ICON_FULLSCREEN = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg>`;
 const ICON_CARET = `<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>`;
 const ICON_INFO = `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 10v6"/><path d="M12 7h.01"/></svg>`;
 
@@ -3202,6 +3237,9 @@ function buildBarPeek() {
   return el("div", { class: "player__peek-controls" }, [
     btn,
     el("button", { class: "player__peek", title: "Replay this subtitle line", html: ICON_REPLAY, onclick: replaySubtitleLine }),
+    // The bar starts collapsed and the native button is off, so fullscreen has
+    // to be reachable from here too.
+    buildFullscreenButton("player__peek"),
   ]);
 }
 
@@ -3458,15 +3496,10 @@ async function runMine({ cue, cueIdx, parsed, wordIndex, wordOverride, mineBtn, 
       // side already knew.
       if (r?.ok && !r.skipped && overlayRefresh) overlayRefresh(true);
     }).catch(() => {});
-    // Once now, since the send queues the card as it starts, and again when it
-    // settles — the badge counts cards still owed to Anki, and which of those
-    // two numbers is right is not known until the delivery lands.
     sendMinedCardInBackground({
       card,
       userId: state.user?.id,
-      onResult: () => refreshMineCount(),
     });
-    refreshMineCount();
     // Shorter than it was: the pop-up no longer has a delivery result to show,
     // only the line that says one is on its way.
     setTimeout(() => { if (wordPopupEl && wordPopupEl === myPopup) closeWordPopup(); }, 900);
@@ -3535,10 +3568,6 @@ async function runMineForEdit({ cue, cueIdx, parsed, wordIndex, wordOverride, mi
     rewindToCueStart(cue);
     if (!result?.cancelled) {
       status.classList.add("-ok");
-      // Now and again on the delivery, for the reason in runMine above: the
-      // send queues the card as it starts and drops it again once it lands.
-      refreshMineCount();
-      result?.delivery?.then(() => refreshMineCount()).catch(() => {});
     }
   } catch (error) {
     loader?.close();
@@ -3745,7 +3774,7 @@ function closeDisplayOptions() {
   KazuraVideoSettings.close();
 }
 
-// One of the cog's two Translated subtitle controls. Both write the shared
+// One of the cog's two Translation line controls. Both write the shared
 // `kazura_player_opts` keys the streaming card reads.
 function translationAccessor(key) {
   return {
@@ -3784,7 +3813,7 @@ function toggleDisplayOptions() {
       resetPosition: resetSubPos,
     },
     // Local-player-only: presence of this key is what makes the panel show
-    // the Subtitle timing section at all (see video-settings.js buildTimingSection).
+    // the Timing row at all (see video-settings.js timingRow).
     // The streaming card's config never sets it, since Alt+Arrow sync
     // correction only exists for a dropped-in local subtitle file.
     timing: {
@@ -3808,13 +3837,7 @@ function toggleDisplayOptions() {
 // The queue is the safety net: every mined card lands there first, so Anki
 // being closed never costs a card. This panel is where the user sends the
 // backlog to Anki or exports the whole lot as one .apkg.
-let mineQueueCount = 0;
 let minePanelEl = null;
-
-async function refreshMineCount() {
-  mineQueueCount = (await readMineQueue()).length;
-  return mineQueueCount;
-}
 
 function closeMinePanel() {
   if (!minePanelEl) return;
@@ -3822,43 +3845,54 @@ function closeMinePanel() {
   minePanelEl = null;
 }
 
+// Still owed to Anki.
+function isCardPending(card) { return card.status !== "sent" && card.status !== "duplicate"; }
+
+// The user closing it, as opposed to a render tearing it down: the Files page
+// behind it counts the cards still waiting, so it is drawn again.
+function dismissMinePanel() {
+  closeMinePanel();
+  if (!currentVideo) renderSplash();
+}
+
 async function openMinePanel() {
   closeMinePanel();
   const body = el("div", { class: "minepanel__body" }, "Loading…");
   const status = el("div", { class: "minepanel__status hidden" });
+  const foot = el("div", { class: "minepanel__foot" });
 
   const panel = el("div", { class: "minepanel" }, [
-    el("div", { class: "minepanel__card" }, [
+    el("div", { class: "minepanel__card", role: "dialog", "aria-label": "Mined cards" }, [
       el("div", { class: "minepanel__head" }, [
         el("h2", {}, "Mined cards"),
-        el("button", { class: "minepanel__x", title: "Close", onclick: closeMinePanel }, "✕"),
+        el("button", { class: "minepanel__x", title: "Close", "aria-label": "Close", html: ICON_X, onclick: dismissMinePanel }),
       ]),
       body,
       status,
+      foot,
     ]),
   ]);
   // Click the backdrop (but not the card) to dismiss.
-  panel.addEventListener("mousedown", (e) => { if (e.target === panel) closeMinePanel(); });
+  panel.addEventListener("mousedown", (e) => { if (e.target === panel) dismissMinePanel(); });
 
   ROOT.appendChild(panel);
   minePanelEl = panel;
-  await renderMinePanelBody(body, status);
+  await renderMinePanelBody(body, status, foot);
 }
 
-async function renderMinePanelBody(body, status) {
+async function renderMinePanelBody(body, status, foot) {
   const list = await readMineQueue();
-  await refreshMineCount();
   body.innerHTML = "";
+  foot.innerHTML = "";
 
   const say = (t, kind) => {
     status.textContent = t;
     status.classList.remove("hidden", "-error", "-ok");
     if (kind) status.classList.add(kind);
   };
-  const rerender = () => renderMinePanelBody(body, status);
+  const rerender = () => renderMinePanelBody(body, status, foot);
 
-  body.appendChild(buildAnkiStatusRow());
-  body.appendChild(buildMineSettingsRow());
+  body.appendChild(el("div", { class: "minegroup" }, [buildAnkiStatusRow(), ...buildMineSettingsRows()]));
 
   if (!list.length) {
     body.appendChild(el("p", { class: "minepanel__empty" },
@@ -3866,8 +3900,8 @@ async function renderMinePanelBody(body, status) {
     return;
   }
 
-  const pending = list.filter((c) => c.status !== "sent" && c.status !== "duplicate");
-  const rows = el("div", { class: "minelist" });
+  const pending = list.filter(isCardPending);
+  const rows = el("div", { class: "minegroup" });
   // Newest first — that's the card the user just made and might want to drop.
   for (const card of [...list].reverse()) rows.appendChild(buildMineRow(card, rerender));
   body.appendChild(rows);
@@ -3884,7 +3918,7 @@ async function renderMinePanelBody(body, status) {
     rerender();
   });
 
-  const exportBtn = el("button", {}, `Export ${list.length} as .apkg`);
+  const exportBtn = el("button", {}, "Export .apkg");
   exportBtn.addEventListener("click", async () => {
     exportBtn.disabled = true;
     try {
@@ -3896,53 +3930,50 @@ async function renderMinePanelBody(body, status) {
     exportBtn.disabled = false;
   });
 
-  const sentIds = list.filter((c) => c.status === "sent" || c.status === "duplicate").map((c) => c.id);
-  const clearSentBtn = el("button", {}, `Remove ${sentIds.length} already in Anki`);
-  clearSentBtn.disabled = !sentIds.length;
+  const sentIds = list.filter((c) => !isCardPending(c)).map((c) => c.id);
+  const clearSentBtn = el("button", {
+    title: `Remove ${sentIds.length} already in Anki from this list`,
+  }, "Clear sent");
   clearSentBtn.addEventListener("click", async () => {
     await removeMineQueueItems(sentIds);
     say(`Removed ${sentIds.length} card${sentIds.length === 1 ? "" : "s"} from the queue.`, "-ok");
     rerender();
   });
 
-  body.appendChild(el("div", { class: "minepanel__actions" }, [sendBtn, exportBtn, clearSentBtn]));
-  body.appendChild(el("p", { class: "minepanel__hint" },
-    "Cards stay here until you remove them, so exporting an .apkg and sending to Anki are both safe to do twice."));
+  if (sentIds.length) foot.appendChild(clearSentBtn);
+  foot.append(el("span", { class: "minepanel__gap" }), exportBtn, sendBtn);
 }
 
 function buildMineRow(card, rerender) {
-  const badge = card.status === "sent" ? el("span", { class: "minerow__badge -sent" }, "in Anki")
-    : card.status === "duplicate" ? el("span", { class: "minerow__badge -dupe" }, "duplicate")
-    : el("span", { class: "minerow__badge" }, "queued");
+  const status = card.status === "sent" ? "In Anki" : card.status === "duplicate" ? "Duplicate" : "Waiting";
 
   const bits = [];
   if (card.imageName) bits.push("image");
   if (card.audioName) bits.push("audio");
   if (card.wordAudioName) bits.push("word audio");
+  const source = [card.videoName, bits.length ? bits.join(", ") : "no media"].filter(Boolean).join(" · ");
 
-  return el("div", { class: "minerow" }, [
+  return el("div", { class: "minerow", title: source }, [
     el("div", { class: "minerow__main" }, [
-      el("div", { class: "minerow__word" }, [
-        el("span", {}, card.word || card.wordSurface || "(no word)"),
-        badge,
-      ]),
+      el("div", { class: "minerow__word" }, card.word || card.wordSurface || "(no word)"),
       // Plain text on purpose: card.sentenceHighlighted is pre-escaped HTML
       // built for Anki, and re-inserting it here would be a needless
       // injection surface for subtitle text from an arbitrary file.
       el("div", { class: "minerow__sentence" }, card.sentence || ""),
-      el("div", { class: "minerow__meta" }, [
-        card.videoName ? `${card.videoName} · ${fmtTime(card.cueStart)}` : fmtTime(card.cueStart),
-        bits.length ? ` · ${bits.join(", ")}` : " · no media",
-      ].join("")),
       card.lastError ? el("div", { class: "minerow__err" }, card.lastError) : null,
     ]),
+    el("span", { class: "minerow__meta" }, `${status} · ${fmtTime(card.cueStart)}`),
     el("button", {
-      class: "minerow__x",
-      title: "Remove this card from the queue",
+      class: "minepanel__x",
+      title: "Remove this card from the list",
+      "aria-label": "Remove this card from the list",
+      html: ICON_X,
       onclick: async () => { await removeMineQueueItems([card.id]); rerender(); },
-    }, "✕"),
+    }),
   ]);
 }
+
+const ICON_X = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>`;
 
 // Connected / not connected is a checkmark and an X rather than a green and a
 // red dot — see mined.js CONN_CHECK_SVG for why a coloured dot stopped carrying
@@ -3956,7 +3987,7 @@ function buildAnkiStatusRow() {
   const text = el("span", { class: "minepanel__conn" }, "Checking Anki…");
   const help = el("div", { class: "minepanel__help hidden" });
 
-  const recheck = el("button", { class: "minepanel__recheck" }, "Recheck");
+  const recheck = el("button", {}, "Check again");
   const probe = async () => {
     text.textContent = "Checking Anki…";
     // Empty while the probe is in flight: the text already says so, and a third
@@ -3978,23 +4009,23 @@ function buildAnkiStatusRow() {
       help.innerHTML = "";
       help.appendChild(el("p", {}, "In Anki: Tools → Add-ons → AnkiConnect → Config, and add this to \"webCorsOriginList\":"));
       help.appendChild(el("code", { class: "minepanel__origin" }, r.origin));
-      help.appendChild(el("p", {}, "Then restart Anki and press Recheck."));
+      help.appendChild(el("p", {}, "Then restart Anki and press Check again."));
     } else if (r.kind === "unreachable") {
       help.classList.remove("hidden");
       help.innerHTML = "";
-      help.appendChild(el("p", {}, "Start Anki (with the AnkiConnect add-on installed) and press Recheck. Until then, mined cards stay queued here."));
+      help.appendChild(el("p", {}, "Start Anki (with the AnkiConnect add-on installed) and press Check again. Mined cards wait here until then."));
     }
   };
   recheck.addEventListener("click", probe);
   probe();
 
-  return el("div", { class: "minepanel__conn-row" }, [
+  return el("div", { class: "minerow minerow--stack" }, [
     el("div", { class: "minepanel__conn-line" }, [icon, text, recheck]),
     help,
   ]);
 }
 
-function buildMineSettingsRow() {
+function buildMineSettingsRows() {
   const deckInput = el("input", {
     class: "minepanel__input",
     type: "text",
@@ -4009,17 +4040,17 @@ function buildMineSettingsRow() {
     resetAnkiSetupCache();
   });
 
-  const autoSend = el("input", { type: "checkbox", class: "minepanel__check" });
+  const autoSend = el("input", { type: "checkbox", class: "svs__switch" });
   autoSend.checked = !!opts.ankiEnabled;
   autoSend.addEventListener("change", () => { opts.ankiEnabled = autoSend.checked; saveOpts(); });
 
   // Where a mined word lands is no longer decided here: it follows the
   // "SRS - Vocabulary Mining" preferences (toolbar popup → Settings), which all
   // three mining surfaces read, so this pane only owns the Anki side.
-  return el("div", { class: "minepanel__settings" }, [
-    el("label", {}, [el("span", {}, "Deck"), deckInput]),
-    el("label", { class: "minepanel__inline" }, [autoSend, el("span", {}, "Send to Anki as I mine")]),
-  ]);
+  return [
+    el("label", { class: "minerow" }, [el("span", { class: "minerow__main" }, "Deck"), deckInput]),
+    el("label", { class: "minerow" }, [el("span", { class: "minerow__main" }, "Send to Anki as I mine"), autoSend]),
+  ];
 }
 
 // ---------- player bar ----------
@@ -4074,7 +4105,12 @@ function toolbarDropdown(label, value, items, { disabled = false } = {}) {
         }
         refreshBar();
       },
-    }, item.label);
+    }, [
+      el("span", { class: "player__dd-tick", html: item.active ? ICON_CHECK : "" }),
+      el("span", { class: "player__dd-name" }, item.label),
+      item.detail ? el("span", { class: "player__dd-detail" }, item.detail) : null,
+    ]);
+    if (item.active) entry.setAttribute("aria-current", "true");
     if (item.loading) {
       entry.appendChild(el("span", { class: "player__dd-spinner", html: ICON_LOADER }));
     }
@@ -4107,7 +4143,23 @@ function toolbarDropdown(label, value, items, { disabled = false } = {}) {
 function trackPickerLabel(track, pendingId) {
   if (!track) return "None";
   if (track.generating) return `${track.label} - generating...`;
-  return track.id === pendingId || track.loading ? `${track.label} — loading…` : track.label;
+  const { name } = trackDisplayName(track);
+  return track.id === pendingId || track.loading ? `${name} — loading…` : name;
+}
+
+/* A subtitle file is named by its language, with what is left of its file name
+ * once the video's own is taken off beside it. Files dropped with a video all
+ * start with that video's name, so the full names were cut off by the picker at
+ * the same place and read alike. Every other kind of track already carries a
+ * descriptive label, and a file whose language we can't tell keeps its name. */
+function trackDisplayName(track) {
+  const language = track.kind === "file" ? codeToLanguageName(track.lang) : "";
+  if (!language) return { name: track.label, detail: "" };
+  const file = track.id.replace(/^file:/, "");
+  const video = baseName(state.videoName);
+  const detail = file.toLowerCase().startsWith(video.toLowerCase())
+    ? file.slice(video.length).replace(/^[.\-_ ]+/, "") : file;
+  return { name: language, detail };
 }
 
 function buildToolbarPrimaryDropdown() {
@@ -4134,6 +4186,8 @@ function buildToolbarPrimaryDropdown() {
     { label: "None", active: state.primaryId === NO_TRACK_ID, onClick: () => setPrimaryTrack(NO_TRACK_ID) },
     ...tracks.map((track) => ({
       label: trackPickerLabel(track, pending),
+      detail: trackDisplayName(track).detail,
+      title: track.label,
       active: track.id === state.primaryId,
       disabled: !!track.generating,
       loading: !!track.generating,
@@ -4141,7 +4195,7 @@ function buildToolbarPrimaryDropdown() {
     })),
     "divider",
     {
-      label: state.creatingLocalCaptions ? "Generating captions…" : "✦ Generate captions from audio",
+      label: state.creatingLocalCaptions ? "Generating captions…" : "Generate captions from audio",
       action: true,
       disabled: state.creatingLocalCaptions || !state.videoFile,
       onClick: generateLocalCaptions,
@@ -4171,7 +4225,7 @@ function buildToolbarSecondaryDropdown() {
     : trackPickerLabel(active, pending);
   return toolbarDropdown("Secondary", label, [
     {
-      label: state.translatingSubtitles ? "Translating…" : `✦ Generate ${targetLanguage} subtitles`,
+      label: state.translatingSubtitles ? "Translating…" : `Generate ${targetLanguage} subtitles`,
       action: true,
       disabled: state.translatingSubtitles || !primaryTrack(),
       onClick: generateSecondarySubtitles,
@@ -4180,6 +4234,8 @@ function buildToolbarSecondaryDropdown() {
     { label: "None", active: state.secondaryId === NO_TRACK_ID, onClick: () => setSecondaryTrack(NO_TRACK_ID) },
     ...tracks.map((track) => ({
       label: trackPickerLabel(track, pending),
+      detail: trackDisplayName(track).detail,
+      title: track.label,
       active: track.id === state.secondaryId,
       disabled: !!track.generating,
       loading: !!track.generating,
@@ -4230,7 +4286,7 @@ function buildBar() {
       el("button", { class: "player__peek", title: "Replay this subtitle line", html: ICON_REPLAY, onclick: replaySubtitleLine }),
     ]),
     el("button", { class: "player__back", onclick: backToSplash }, "← Files"),
-    el("div", { class: "player__title", title: state.videoName }, state.videoName),
+    el("div", { class: "player__title", title: state.videoName }, baseName(state.videoName)),
     buildProcessingControls(),
     subtitleError,
   ]);
@@ -4374,7 +4430,7 @@ function buildProcessingControls() {
 
   const gear = el("button", { class: "player__gear", title: "Settings", html: ICON_COG });
   gear.addEventListener("click", () => toggleDisplayOptions());
-  group.appendChild(gear);
+  group.append(gear, buildFullscreenButton("player__gear"));
 
   // PARSE_SENTENCE is per-user — word colours and underlines come from the
   // signed-in user's vocabulary — so without a user we can only show raw text.
@@ -4387,8 +4443,6 @@ function buildProcessingControls() {
     return group;
   }
 
-  group.appendChild(buildLanguageControl("toolbar"));
-
   return group;
 }
 
@@ -4400,19 +4454,6 @@ async function signIn() {
     } catch (_) {}
   }
   alert("Open the Kazura toolbar popup to sign in with your username and password.");
-}
-
-function showResumeToast(stage, video, time) {
-  const old = stage.querySelector(".resume-toast");
-  if (old) old.remove();
-  const toast = el("div", { class: "resume-toast" }, [
-    el("span", {}, `Resumed at ${fmtTime(time)}`),
-    el("button", { class: "resume-toast__btn", onclick: () => { video.currentTime = 0; toast.remove(); } }, "Start over"),
-    el("button", { class: "resume-toast__x", title: "Dismiss", onclick: () => toast.remove() }, "✕"),
-  ]);
-  stage.appendChild(toast);
-  setTimeout(() => { if (toast.isConnected) toast.classList.add("-fade"); }, 5000);
-  setTimeout(() => { if (toast.isConnected) toast.remove(); }, 5600);
 }
 
 function showPlaybackError(stage, risky) {
@@ -4457,6 +4498,7 @@ function backToSplash() {
   // Tearing the <video> out does not fire `pause`, so bank the seconds it was
   // playing for before `currentVideo` stops being the thing that was playing.
   watchTime?.sample();
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   if (currentVideo && state.videoKey) writeProgress(state.videoKey, state.videoName, currentVideo.currentTime, currentVideo.duration);
   if (state.videoUrl) { URL.revokeObjectURL(state.videoUrl); state.videoUrl = null; }
   if (state.remuxUrl) { URL.revokeObjectURL(state.remuxUrl); state.remuxUrl = ""; }
@@ -4509,8 +4551,6 @@ async function boot() {
   // Paint from the cached mirror before anything renders; refreshPrefs() below
   // confirms it once the user and language are resolved.
   await loadPrefs();
-  // Keep the queue count current for the splash's optional backlog entry.
-  await refreshMineCount();
   // Piece 4 needs the signed-in user before any cue can be parsed. Not being
   // signed in is not fatal: the player still plays and shows plain cues.
   const r = await bg({ type: "AUTH_GET_USER" });

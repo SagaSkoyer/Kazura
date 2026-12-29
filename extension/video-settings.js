@@ -8,17 +8,19 @@
  * checkboxes while the extension popup's became switches). There is one panel
  * now, and both surfaces hand it the same three sections:
  *
- *   Translated subtitle  Show / Blur / Hide, twice -> `opts.translationMode`
- *                                                    `opts.translationModeNoUnknown`
- *   Video behavior       the two pause switches   -> `user_preferences`
- *   Subtitle display     sizes, plate, position   -> per-surface local options
- *   Subtitle timing      manual sync offset (ms)  -> local player only,
- *                                                     `opts.subOffsetMs`
+ *   Translation line   Show / Blur / Hide, twice -> `opts.translationMode`
+ *                                                  `opts.translationModeNoUnknown`
+ *   Playback           the two pause switches    -> `user_preferences`
+ *   Subtitle display   sizes, plate, position    -> per-surface local options
+ *                      timing (sync offset)      -> local player only,
+ *                                                   `opts.subOffsetMs`
  *
- * In that order: the three that decide what appears on screen at all (and,
- * for timing, when) come before the one that decides how big it is — except
- * timing itself, which trails Subtitle display because it is the one section
- * that does not exist on every host (see below).
+ * In that order: what appears on screen at all comes before how big it is. They
+ * are the site's Settings page's grouped rows — label left, control right.
+ *
+ * The panel sits in the top right corner under the bar and nothing behind it is
+ * dimmed or blurred, because most of what it changes is the subtitle, and a size
+ * slider you cannot see the subtitle past is set blind.
  *
  * The host supplies accessors rather than values, because the same setting is
  * stored differently on each surface: the card keys its subtitle sizes by site
@@ -27,10 +29,10 @@
  * one `kazura_player_opts` key for them, so the control writes them once and
  * the other surface picks them up from storage.onChanged.
  *
- * Subtitle timing is the one section that is NOT shared by both hosts: a
+ * Timing is the one row that is NOT shared by both hosts: a
  * manual sync correction only makes sense for a subtitle file the user
  * dropped in themselves, so only the local player's config carries a `timing`
- * accessor, and `build()` renders the section only when one is present. The
+ * accessor, and `build()` renders the row only when one is present. The
  * streaming card (YouTube/Bilibili/Netflix) never gets it — those subtitles
  * come from the platform already in sync with its own video.
  *
@@ -78,11 +80,21 @@
     { value: "off", label: "Hide" },
   ];
 
+  // Label left, control right. `<label>` only where a click on the words should
+  // reach the control; a segmented control has three of them.
+  function row(label, control, { tag = "div", title } = {}) {
+    return h(tag, { class: "svs__row", title }, [h("span", { class: "svs__label" }, label), ...[].concat(control)]);
+  }
+
   // One Show/Blur/Hide segmented control, labelled with the case it applies to.
   function translationModeRow(label, accessor) {
-    const group = h("div", { class: "svs__seg" });
+    const group = h("div", { class: "svs__seg", role: "group", "aria-label": label });
     const paint = (mode) => {
-      for (const btn of group.children) btn.classList.toggle("-on", btn.getAttribute("data-mode") === mode);
+      for (const btn of group.children) {
+        const on = btn.getAttribute("data-mode") === mode;
+        btn.classList.toggle("-on", on);
+        btn.setAttribute("aria-pressed", String(on));
+      }
     };
     for (const mode of TRANSLATION_MODES) {
       const btn = h("button", { class: "svs__segbtn", type: "button", "data-mode": mode.value }, mode.label);
@@ -93,7 +105,7 @@
       group.appendChild(btn);
     }
     paint(accessor.get());
-    return h("div", { class: "svs__seg-row" }, [h("div", { class: "svs__seg-label" }, label), group]);
+    return row(label, group);
   }
 
   // Two settings, not one: a line whose words the reader already knows is a
@@ -102,11 +114,9 @@
   // whole point. Which of the two a cue gets is decided per line by the host,
   // from the word-state store (see KazuraWordStates.hasUnknownWords).
   function buildTranslationSection(config) {
-    return section("Translated subtitle", [
-      translationModeRow("Default", config.translation.default),
-      translationModeRow("Lines without unknown words:", config.translation.noUnknown),
-      h("div", { class: "svs__hint" },
-        "Blur keeps it hidden until you hover it, so you try the target language first."),
+    return section("Translation line", [
+      translationModeRow("Lines with new words", config.translation.default),
+      translationModeRow("Lines you fully know", config.translation.noUnknown),
     ]);
   }
 
@@ -123,49 +133,34 @@
     });
     // Persist on release rather than on every pixel of the drag.
     input.addEventListener("change", () => commit && commit());
-    return h("label", { class: "svs__slider-row" }, [h("span", {}, label), input, output]);
+    return row(label, [input, output], { tag: "label" });
   }
 
-  // A labelled -/[number]/+ stepper, for a value edited by nudging as often as
-  // by typing. Unlike `slider`, every change (button or typed) commits
-  // immediately — there's no drag to wait out — and the accessor itself
+  // The sync offset: a -/[seconds]/+ stepper over an accessor in milliseconds,
+  // for a value edited by nudging as often as by typing. Unlike `slider`, every
+  // change commits immediately — there's no drag to wait out — and the accessor
   // clamps and rounds, so this never has to duplicate those bounds.
-  function stepperRow(label, accessor, step, format, hint) {
-    const fmt = format || ((v) => String(v));
-    const input = h("input", { class: "svs__number", type: "number", step: String(step) });
-    input.value = String(accessor.get());
-    const commit = (value) => {
-      const applied = accessor.set(value);
-      input.value = String(applied != null ? applied : accessor.get());
+  function timingRow(timing) {
+    const step = timing.step || 100;
+    const show = (ms) => (ms % 100 ? String(ms / 1000) : (ms / 1000).toFixed(1));
+    const input = h("input", {
+      class: "svs__number", type: "number", step: String(step / 1000), "aria-label": "Timing in seconds",
+    });
+    input.value = show(timing.get());
+    const commit = (ms) => {
+      const applied = timing.set(ms);
+      input.value = show(applied != null ? applied : timing.get());
     };
     input.addEventListener("change", () => {
-      const parsed = parseInt(input.value, 10);
-      commit(Number.isFinite(parsed) ? parsed : accessor.get());
+      const seconds = parseFloat(input.value);
+      commit(Number.isFinite(seconds) ? Math.round(seconds * 1000) : timing.get());
     });
-    const dec = h("button", {
-      class: "svs__stepbtn", type: "button", "aria-label": `Decrease ${label}`,
-    }, "−");
-    dec.addEventListener("click", () => commit((parseInt(input.value, 10) || 0) - step));
-    const inc = h("button", {
-      class: "svs__stepbtn", type: "button", "aria-label": `Increase ${label}`,
-    }, "+");
-    inc.addEventListener("click", () => commit((parseInt(input.value, 10) || 0) + step));
-    const row = h("label", { class: "svs__stepper-row" }, [
-      h("span", {}, label),
-      h("div", { class: "svs__stepper" }, [dec, input, inc]),
-    ]);
-    return hint ? h("div", { class: "svs__stepper-group" }, [row, h("div", { class: "svs__hint" }, hint)]) : row;
-  }
-
-  // Local player only — see the header comment above. `config.timing` is the
-  // one accessor the streaming card never supplies, which is what keeps this
-  // section off its cog.
-  function buildTimingSection(config) {
-    return section("Subtitle timing", [
-      stepperRow("Sync offset (ms)", config.timing, config.timing.step || 100, (v) => `${v > 0 ? "+" : ""}${v}`,
-        "Alt+← / Alt+→ nudge this during playback. Positive delays the "
-        + "subtitles; negative brings them forward."),
-    ]);
+    const nudge = (label, text, by) => h("button", {
+      class: "svs__stepbtn", type: "button", "aria-label": label, onclick: () => commit(timing.get() + by),
+    }, text);
+    return row("Timing (seconds)", h("div", { class: "svs__stepper" }, [
+      nudge("Show subtitles earlier", "−", -step), input, nudge("Show subtitles later", "+", step),
+    ]), { title: "More shows the subtitles later, less shows them earlier. Alt+← and Alt+→ do the same while you watch." });
   }
 
   function buildDisplaySection(config) {
@@ -177,8 +172,10 @@
       // Deliberately one control for both lines: two plates at different
       // opacities reads as a mistake rather than as a choice.
       slider("Background", d.background, 0, 1, 0.05, pct, d.commit),
-      h("div", { class: "svs__hint" }, "Drag the subtitle box up or down to move it. It stays centred."),
-      h("button", { class: "svs__button", type: "button", onclick: () => d.resetPosition() }, "Reset position"),
+      // Local player only — see the header comment.
+      config.timing ? timingRow(config.timing) : null,
+      row("Position", h("button", { class: "svs__button", type: "button", onclick: () => d.resetPosition() }, "Reset"),
+        { title: "Drag the subtitle up or down to move it." }),
     ];
     return section("Subtitle display", rows);
   }
@@ -199,12 +196,12 @@
         input.disabled = false;
       }
     });
-    return h("label", { class: "svs__switch-row" }, [h("span", {}, label), input]);
+    return row(label, input, { tag: "label" });
   }
 
   function buildBehaviorSection(config) {
-    return section("Video behavior", [
-      switchRow(config, "Pause after each subtitle line plays", "videoPauseAfterLine"),
+    return section("Playback", [
+      switchRow(config, "Pause after each line", "videoPauseAfterLine"),
       switchRow(config, "Pause on subtitle hover", "videoPauseOnHover"),
     ]);
   }
@@ -220,12 +217,12 @@
     const close = () => config.onClose && config.onClose();
     const backdrop = h("div", { class: "svs-backdrop" + (config.fixed ? " -fixed" : "") });
     // The title and the close button are children of the panel, not of the
-    // scrolling area beneath them: the panel is taller than the video on a
+    // scrolling area beneath them: the panel can be taller than the video on a
     // small player, and a close that scrolls away with the first section is a
     // close you have to scroll back up to find. Keeping the header outside
     // `.svs__scroll` also starts that element's scrollbar below the close
     // button rather than running the track up behind it.
-    const panel = h("div", { class: "svs" }, [
+    const panel = h("div", { class: "svs", role: "dialog", "aria-label": "Settings" }, [
       h("button", {
         class: "svs__close", type: "button", title: "Close", "aria-label": "Close",
         html: CLOSE_SVG, onclick: close,
@@ -235,7 +232,6 @@
         buildTranslationSection(config),
         buildBehaviorSection(config),
         buildDisplaySection(config),
-        config.timing ? buildTimingSection(config) : null,
       ]),
     ]);
     // Dismiss on `click`, not `mousedown`. The backdrop covers the cog that

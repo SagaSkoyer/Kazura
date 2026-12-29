@@ -173,8 +173,8 @@ python tools/build_icons.py
 ```
 
 It also writes `extension/icons/logo-cream.png`, the same art cropped to its own
-ink rather than padded to a square, for the player splash's app bar and the
-mined page — both draw it bare, in a 36px box. The site's own sidebar carries no
+ink rather than padded to a square, for the mined page, which draws it bare in a
+36px box. The site's own sidebar carries no
 mark and no wordmark: its first row is Resume.
 
 The same run also writes the desktop companion's three icons, and they are the
@@ -205,8 +205,8 @@ The script lives outside `extension/` on purpose: everything under
 
 **The extension's and desktop app's icons, and the site's tab icon, are TwoTone and everything else is
 bare cream, and that split is the point.** The mark ships with no background, so its ink has to survive
-whatever is behind it. Everywhere cream is kept — the popup app bar, the player
-splash, the mined page, the signed-out word page — the surface behind it is one we
+whatever is behind it. Everywhere cream is kept — the popup app bar,
+the mined page, the signed-out word page — the surface behind it is one we
 draw ourselves, and dark. Chrome's toolbar is not: `#F1F3F4` in light mode and
 `#292A2D` in dark, with `chrome://extensions` drawing the 48 and 128 on a white
 card. Cream `#F7F4EE` is 1.01:1 against the light one, which is to say gone.
@@ -312,10 +312,11 @@ in sync. Reasoning in the traps section of `docs/project-overview.md`.
 
 When a surface needs a new component, copy the shape of the site's
 equivalent rather than inventing one — the popup's tile is the dashboard's
-feature card, its settings are the Settings page's grouped rows, and
-the splash's app bar is the brand block (the bare cream mark, no tile, beside
-the serif wordmark), which the site itself now draws only on the signed-out word
-page. Do not put it back on the sidebar: it was removed for simplicity.
+feature card, its settings and the cog's are the Settings page's
+grouped rows, and the local player's Files page is the Library. The brand block
+(the bare cream mark, no tile, beside the serif wordmark) is drawn by the site
+only on the signed-out word page. Do not put it back on the sidebar or on the
+player's Files page: it was removed from both for simplicity.
 
 ## The colour scheme is a deliberate constraint — ask before adding a colour
 
@@ -812,8 +813,9 @@ the streaming card and the local player open — same reasoning as the word pop-
 below, and the same failure mode if they are split again (the player grew a
 Translation line control the card never got; the card's toggles stayed
 checkboxes while the popup's became switches). Its three sections run
-Translated subtitle, Video behavior, Subtitle display — what appears on screen
-at all before how big it is. Its "Video behavior" switches are
+Translation line, Playback, Subtitle display — what appears on screen at all
+before how big it is. It opens in the corner with nothing dimmed, so the
+subtitle being changed stays in view. Its "Playback" switches are
 the *same* `user_preferences` rows the extension popup's Settings writes, so all
 three surfaces have to agree — including on which language row they write, which
 is the account's language and not the caption track's. See the traps section of

@@ -1,68 +1,48 @@
-/* The shared video settings modal — see video-settings.js for why it is one
- * component rather than a panel per surface.
+/* The shared video settings panel — see video-settings.js for why it is one
+ * component rather than a panel per surface, and why nothing behind it is
+ * dimmed.
  *
- * Like word-popup.css this carries its own token block instead of inheriting
- * the host's, because the two hosts scope their tokens differently (the card
- * hangs them off `#kazura-video-overlay`, the player off `:root`) and the
- * panel has to look identical in both. The values are the same
- * `.color-scheme-dark` ones in client/src/index.css that content.css,
- * player.css and word-popup.css already map back to — all of them move
- * together.
+ * It reads the --ui-* spec directly rather than the host's tokens, because the
+ * two hosts scope theirs differently (the card hangs them off
+ * `#kazura-video-overlay`, the player off `:root`) and the panel has to look
+ * identical in both.
  *
- * The switch is deliberately the extension popup's `.switch-input` (popup.css),
- * pixel for pixel: the two pause settings in this panel ARE the popup's two
- * pause settings, so a control that looked different here would suggest a
- * different setting.
+ * The rows, group labels and switch are the site's Settings page
+ * (client/src/pages/settings.tsx, components/ui/switch.tsx).
  */
 
+/* Covers the video without drawing on it: a press anywhere off the panel closes
+   it, and on YouTube never reaches the player underneath. */
 .svs-backdrop {
   /* Absolute by default so the card can confine it to the player box; the
      local player passes `fixed` because its mount is the page root. */
   position: absolute;
   inset: 0;
   z-index: 60;
-  display: grid;
-  place-items: center;
-  padding: 14px;
-  background: rgba(0, 0, 0, 0.48);
-  backdrop-filter: blur(5px);
-  -webkit-backdrop-filter: blur(5px);
+  display: flex;
+  justify-content: flex-end;
+  align-items: flex-start;
+  /* The top clears the bar, which is 44px on both surfaces. */
+  padding: 52px 12px 12px;
   /* The card's overlay is pointer-events: none, so re-enable them here. */
   pointer-events: auto;
 }
 .svs-backdrop.-fixed { position: fixed; }
 
 .svs {
-  --svs-panel: var(--ui-bg-secondary);         /* --popover    */
-  --svs-border: var(--ui-border);        /* --border     */
-  --svs-text: var(--ui-n100);          /* --foreground */
-  --svs-muted: color-mix(in srgb, var(--ui-n100) 58%, transparent);  /* --muted-foreground */
-  --svs-faint: color-mix(in srgb, var(--ui-n100) 42%, transparent);
-  --svs-fill: rgba(255, 255, 255, 0.04);  /* --card, over the panel */
-  --svs-fill-hover: rgba(255, 255, 255, 0.08);
-  --svs-primary: hsl(0, 0%, 80%);         /* --primary, flattened to grey */
-  --svs-primary-text: var(--ui-n950);   /* --primary-foreground */
-  --svs-ui: "Inter", "Noto Sans", "Noto Sans JP", "Noto Sans KR", "Noto Sans SC",
-    ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-
   /* The panel itself does not scroll — `.svs__scroll` inside it does. That is
-     what lets the title and the close button sit in this corner permanently,
-     above that element's scrollbar, instead of scrolling out of reach with the
-     first section on a short player. */
+     what lets the title and the close button stay put on a short player. */
   position: relative;
-  width: min(390px, calc(100% - 20px));
-  max-height: calc(100% - 28px);
+  width: min(380px, 100%);
+  max-height: 100%;
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  border: 1px solid var(--svs-border);
-  border-radius: 10px;
-  background: var(--svs-panel);
-  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.56);
-  color: var(--svs-text);
-  font-family: var(--svs-ui);
-  font-size: 13px;
-  line-height: 1.4;
+  border-radius: var(--ui-radius-lg);
+  background: var(--ui-surface-elevated);
+  box-shadow: var(--ui-shadow-elevated);
+  color: var(--ui-text-primary);
+  font: var(--ui-type-body);
   letter-spacing: 0;
   text-align: left;
   text-shadow: none;
@@ -70,159 +50,120 @@
 .svs *,
 .svs *::before,
 .svs *::after { box-sizing: border-box; }
+.svs :focus-visible { outline: 2px solid var(--ui-focus-ring); outline-offset: 2px; }
 
-.svs__scroll { min-height: 0; overflow-y: auto; padding: 0 15px 15px; }
-
-/* Pinned above `.svs__scroll` rather than inside it, so the scrollbar track
-   begins below the close button instead of running up behind it. The right
-   padding is what keeps the title clear of that button. */
-.svs__head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex: 0 0 auto;
-  padding: 15px 37px 13px 15px;
-}
-.svs__title { flex: 1 1 auto; font-size: 16px; font-weight: 700; }
-
-/* Verbatim from word-popup.css's `.swp__close` — the same dismissal on the
-   same two surfaces, so the same bare glyph rather than a boxed button. */
+.svs__head { flex: 0 0 auto; padding: 14px 48px 10px 14px; }
+.svs__title { font: var(--ui-type-component); }
 .svs__close {
   position: absolute;
-  top: 6px;
-  right: 6px;
+  top: 12px;
+  right: 10px;
   z-index: 1;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 4px;
-  border: 0;
-  border-radius: 4px;
-  background: transparent;
-  color: inherit;
-  opacity: 0.4;
-  cursor: pointer;
-  transition: background-color 0.15s ease, opacity 0.15s ease;
-}
-.svs__close:hover { background: var(--svs-fill-hover); opacity: 1; }
-.svs__close svg { display: block; }
-
-.svs__section { display: grid; gap: 10px; }
-.svs__section + .svs__section {
-  margin-top: 14px;
-  padding-top: 14px;
-  border-top: 1px solid var(--ui-surface-hover);
-}
-.svs__section-title {
-  color: var(--svs-primary);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-.svs__section-body { display: grid; gap: 10px; }
-
-.svs__hint { color: var(--svs-faint); font-size: 11px; line-height: 1.45; }
-
-.svs__button {
-  width: 100%;
-  min-height: 30px;
-  padding: 6px 12px;
-  border-radius: var(--ui-radius-md);
-  background: var(--ui-surface-hover);
-  color: var(--svs-text);
-  font: inherit;
-  font-size: 11px;
-  cursor: pointer;
-  font-weight: 600;
-  border: 0;
-}
-.svs__button:hover { background: color-mix(in srgb, var(--ui-text-primary) 8%, var(--ui-surface-hover)); }
-
-/* One labelled segmented control. The Translated subtitle section stacks two of
-   these — the default, and the one lines with no unknown words get — so each
-   needs to say which case it is, above the buttons rather than beside them:
-   the three segments already want the panel's full width. */
-.svs__seg-row { display: grid; gap: 5px; }
-.svs__seg-label { color: var(--svs-muted); font-size: 11px; }
-
-/* Segmented control — the site's ToggleGroup shape. */
-.svs__seg {
   display: grid;
-  grid-auto-columns: 1fr;
-  grid-auto-flow: column;
-  gap: 4px;
-  padding: 3px;
-  border-radius: var(--ui-radius-md);
-  background: var(--ui-surface-hover);
-  border: 0;
-}
-.svs__segbtn {
-  min-height: 26px;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
   border: 0;
   border-radius: var(--ui-radius-sm);
   background: transparent;
-  color: var(--svs-muted);
+  color: var(--ui-text-secondary);
+  cursor: pointer;
+}
+.svs__close:hover { background: var(--ui-surface-hover); color: var(--ui-text-primary); }
+.svs__close svg { display: block; }
+
+.svs__scroll { min-height: 0; overflow-y: auto; padding: 0 14px 14px; display: grid; gap: 14px; }
+.svs__section-title {
+  margin-bottom: 6px;
+  font: var(--ui-type-label);
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--ui-text-secondary);
+}
+.svs__section-body { border-radius: var(--ui-radius-soft); background: var(--ui-bg-secondary); }
+
+.svs__row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 40px;
+  margin: 0;
+  padding: 5px 12px;
+  color: inherit;
   font: inherit;
-  font-size: 12px;
+}
+.svs__row + .svs__row { border-top: 1px solid var(--ui-surface-hover); }
+label.svs__row { cursor: pointer; }
+.svs__label { flex: 1 1 auto; min-width: 0; }
+
+.svs__button {
+  padding: 4px 12px;
+  border: 0;
+  border-radius: var(--ui-radius-md);
+  background: var(--ui-button-secondary);
+  color: inherit;
+  font: inherit;
   font-weight: 600;
   cursor: pointer;
-  transition: background-color 120ms ease, color 120ms ease;
 }
-.svs__segbtn:hover { background: var(--svs-fill-hover); color: var(--svs-text); }
-.svs__segbtn.-on { background: var(--svs-primary); color: var(--svs-primary-text); }
-.svs__segbtn.-on:hover { background: var(--svs-primary); filter: brightness(1.06); }
+.svs__button:hover { background: var(--ui-button-secondary-hover); }
 
-.svs__slider-row {
-  display: grid;
-  grid-template-columns: 86px minmax(0, 1fr) 40px;
-  align-items: center;
-  gap: 8px;
-  color: var(--svs-muted);
-  font-size: 11px;
-}
-.svs__slider { width: 100%; min-width: 0; accent-color: var(--svs-primary); }
-.svs__value { color: var(--svs-text); text-align: right; font-variant-numeric: tabular-nums; }
-
-/* The Subtitle timing stepper — local player only, see video-settings.js. */
-.svs__stepper-group { display: grid; gap: 5px; }
-.svs__stepper-row {
+.svs__seg {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  color: var(--svs-muted);
-  font-size: 11px;
-}
-.svs__stepper {
-  display: flex;
-  align-items: stretch;
+  flex: none;
+  padding: 3px;
   border-radius: var(--ui-radius-md);
-  background: var(--ui-surface-hover);
-  overflow: hidden;
-  border: 0;
+  background: var(--ui-button-secondary);
 }
-.svs__stepbtn {
-  width: 26px;
+.svs__segbtn {
+  padding: 3px 10px;
   border: 0;
+  border-radius: 7px;
   background: transparent;
-  color: var(--svs-text);
-  font: inherit;
-  font-size: 14px;
-  line-height: 1;
+  color: var(--ui-text-secondary);
+  font: var(--ui-type-support);
+  font-weight: 600;
   cursor: pointer;
 }
-.svs__stepbtn:hover { background: var(--svs-fill-hover); }
-.svs__number {
-  width: 64px;
-  min-width: 0;
+.svs__segbtn:hover { background: var(--ui-button-secondary-hover); color: var(--ui-text-primary); }
+.svs__segbtn.-on,
+.svs__segbtn.-on:hover { background: var(--ui-button-primary); color: var(--ui-button-primary-text); }
+
+.svs__slider { flex: 0 0 130px; width: 130px; min-width: 0; margin: 0; accent-color: var(--ui-button-primary); }
+.svs__value { flex: 0 0 40px; text-align: right; font-variant-numeric: tabular-nums; }
+
+/* Timing — local player only, see video-settings.js. */
+.svs__stepper {
+  display: flex;
+  flex: none;
+  overflow: hidden;
+  border-radius: var(--ui-radius-md);
+  background: var(--ui-button-secondary);
+}
+.svs__stepbtn {
+  width: 32px;
+  height: 30px;
+  padding: 0;
   border: 0;
-  border-left: 1px solid var(--ui-bg-secondary);
-  border-right: 1px solid var(--ui-bg-secondary);
+  border-radius: 0;
   background: transparent;
-  color: var(--svs-text);
+  color: inherit;
   font: inherit;
-  font-size: 12px;
+  cursor: pointer;
+}
+.svs__stepbtn:hover { background: var(--ui-button-secondary-hover); }
+.svs :is(.svs__stepbtn, .svs__number):focus-visible { outline-offset: -2px; }
+.svs__number {
+  width: 52px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
   text-align: center;
   -moz-appearance: textfield;
@@ -230,43 +171,32 @@
 .svs__number::-webkit-outer-spin-button,
 .svs__number::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 
-.svs__switch-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  color: var(--svs-text);
-  font-size: 12px;
-  cursor: pointer;
-}
-
-/* Verbatim from popup.css's .switch-input — the same setting, so the same
-   control. */
+/* components/ui/switch.tsx. Also the switch in the player's Mined cards panel. */
 .svs__switch {
-  width: 38px;
-  height: 22px;
-  flex-shrink: 0;
+  width: 44px;
+  height: 24px;
+  flex: none;
   appearance: none;
   -webkit-appearance: none;
   position: relative;
   margin: 0;
+  border: 0;
   border-radius: 999px;
-  background: var(--ui-surface-hover);
+  background: var(--ui-border);
   cursor: pointer;
-  transition: background .15s, border-color .15s;
-  border: 1px solid transparent;
+  transition: background .15s;
 }
 .svs__switch::after {
   content: "";
   position: absolute;
   top: 2px;
   left: 2px;
-  width: 16px;
-  height: 16px;
+  width: 20px;
+  height: 20px;
   border-radius: 50%;
-  background: var(--svs-muted);
-  transition: transform .15s, background .15s;
+  background: var(--ui-bg-primary);
+  transition: transform .15s;
 }
-.svs__switch:checked { background: var(--svs-primary); border-color: var(--svs-primary); }
-.svs__switch:checked::after { transform: translateX(16px); background: var(--svs-primary-text); }
+.svs__switch:checked { background: var(--ui-button-primary); }
+.svs__switch:checked::after { transform: translateX(20px); }
 .svs__switch:disabled { opacity: 0.6; cursor: default; }

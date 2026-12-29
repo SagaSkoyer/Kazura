@@ -3,8 +3,8 @@
    block below for the mapping back to client/src/index.css — except the
    splash, which overrides it with the site's Monochrome inks (the
    `:root:has(.splashpage)` block further down). The splash in
-   particular is built from the same pieces as the web app: an app bar carrying
-   the sidebar's brand block, a serif page heading, and the dashboard's cards.
+   particular is built from the same pieces as the web app: a serif page title
+   over the Library's rows.
    Keep the token block below in sync with the identical one in popup.css. */
 
 :root {
@@ -136,8 +136,8 @@ h1, h2, h3, h4 {
 ::-webkit-scrollbar-thumb:hover { background: var(--ui-n500); }
 
 /* ---------- The splash wears the site's Monochrome scheme ----------
-   The splash is a page of the site's own chrome — sidebar brand block,
-   dashboard heading, drop zone, "Continue watching" card — so it takes the
+   The splash is a page of the site's own chrome — Library title, drop zone,
+   "Continue watching" row — so it takes the
    site's palette: `.color-scheme-mono` in client/src/index.css, the scheme the
    site paints with, mapped onto the token names above. The warm block above is
    the retired Dark scheme and stays only for the player view, where it is
@@ -170,9 +170,6 @@ h1, h2, h3, h4 {
   --danger: var(--ui-text-primary);                      /* --destructive                   */
   --amber: var(--ui-text-secondary);                       /* --amber-500                     */
   --sidebar: var(--ui-bg-secondary);                     /* --sidebar-background            */
-  /* The dashboard's book block runs from-primary to --book-edge. */
-  --book-edge: var(--ui-n600);                   /* --book-edge                     */
-  --book-ink: var(--ui-n100);
 }
 :root:has(.splashpage) * { scrollbar-color: var(--ui-n600) var(--ui-bg-primary); }
 :root:has(.splashpage) ::-webkit-scrollbar-track { background: var(--ui-bg-primary); }
@@ -180,122 +177,103 @@ h1, h2, h3, h4 {
 :root:has(.splashpage) ::-webkit-scrollbar-thumb:hover { background: var(--ui-n500); }
 
 #player-root { min-height: 100vh; display: flex; flex-direction: column; }
+/* What toggleFullscreen enlarges, so the UA's black shows nowhere behind it. */
+#player-root:fullscreen { background: var(--bg); overflow: auto; }
 
-/* App bar + splash together, so a drop anywhere on the page is caught. */
 .splashpage { flex: 1; display: flex; flex-direction: column; }
 
-/* ---------- App bar ----------
-   The web app's chrome is a sidebar whose top block is the brand: a
-   gradient tile with the cream mark, then "Kazura" in Literata
-   (components/layout/header.tsx). A full-width page can't carry a sidebar, so
-   the splash wears the same block as a bar, on Monochrome's #1A1A1A sidebar
-   ground a step below the #252525 page, so it reads as chrome over it. */
-
-.appbar {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 12px 20px;
-  background: var(--sidebar);
-  border-bottom: 1px solid var(--ui-border-soft);
-}
-/* header.tsx: the bare cream mark, `h-9 w-9 object-contain`, with no tile
-   behind it — the sidebar dropped its gradient tile and this bar follows. The
-   site draws the source PNG, which carries ~10% transparent padding that
-   icons/logo-cream.png has cropped away, so 32px here lands the ink at the same
-   optical size as the site's 36px box. */
-.brandmark {
-  display: block;
-  width: 32px;
-  height: 32px;
-  flex-shrink: 0;
-  object-fit: contain;
-}
-
-.appbar__name {
-  margin: 0;
-  font-family: var(--serif);
-  font-size: 18px;   /* text-lg, matching the sidebar wordmark */
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  color: #fff;
-}
 /* ---------- Splash ---------- */
 
 .splash {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 20px;
-  padding: 40px 24px 64px;
+  width: min(720px, 100% - 48px);
+  margin: 0 auto;
+  padding: 44px 0 64px;
+  display: grid;
+  gap: 22px;
+  font: var(--ui-type-body);
 }
 
-/* A serif h1, as the dashboard opens with (pages/dashboard-simple.tsx), and one
-   muted line under it, so the page has a head instead of a
-   floating logo. */
-.splash__head {
-  width: min(620px, 100%);
-  margin-bottom: 2px;
-}
-.splash__head h1 {
-  margin: 0;
-  font-size: 30px;      /* text-3xl */
+.splash__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.splash__head h1 { margin: 0; font: var(--ui-type-title); letter-spacing: 0; }
+
+.splash__cap { font: var(--ui-type-support); color: var(--muted); }
+/* The Settings page's group label. */
+.splash__label {
+  margin: 0 0 6px;
+  font: var(--ui-type-label);
   font-weight: 600;
-  letter-spacing: -0.02em;
-}
-.splash__head p {
-  margin: 6px 0 0;
-  font-size: 15px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
   color: var(--muted);
 }
 
-/* The drop zone doubles as the "add files" card. The site's file drop targets
-   are `border-2 border-dashed rounded-lg p-6 text-center` (pages/vocabulary.tsx,
-   components/pre-learn-upload-dialog.tsx). Their hover highlight is deliberately
-   not copied: those zones are themselves clickable, this one delegates to the
-   buttons inside it. */
+/* The drop zone doubles as the "add files" row. The site's file drop targets
+   are dashed boxes too (components/pre-learn-upload-dialog.tsx). Their hover
+   highlight is deliberately not copied: those zones are themselves clickable,
+   this one delegates to the buttons inside it. */
 .dropzone {
-  width: min(620px, 100%);
-  background: var(--ui-bg-secondary);
-  border-radius: var(--ui-radius-lg);
-  padding: 36px 32px;
-  text-align: center;
-  transition: border-color .15s, background .15s;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+  padding: 24px 20px;
   border: 2px dashed var(--ui-border);
+  border-radius: var(--ui-radius-soft);
+  transition: border-color .15s, background .15s;
 }
 .dropzone.-dragging {
   border-color: var(--primary);
   background: var(--card-hover);
 }
-
-/* The site puts feature and action icons in a tinted rounded square rather than
-   loose on the surface: h-11 w-11 rounded-xl bg-primary/10 text-primary. */
-.dropzone__icon {
+.dropzone__title { flex: 1 1 240px; min-width: 0; font: var(--ui-type-component); }
+/* The last line of the box, whether or not the button wrapped above it. */
+.dropzone__formats {
+  position: relative;
+  flex: 1 0 100%;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  font: var(--ui-type-support);
+  color: var(--muted);
+}
+.dropzone__info {
   display: grid;
   place-items: center;
-  width: 52px;
-  height: 52px;
-  margin: 0 auto 14px;
-  border-radius: var(--radius-card);
-  background: var(--primary-soft);
-  color: var(--primary-strong);
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  background: transparent;
+  color: inherit;
 }
-.dropzone__title {
-  font-family: var(--serif);
-  font-size: 19px;
-  font-weight: 600;
-  margin: 0 0 5px;
+.dropzone__info svg { display: block; width: 14px; height: 14px; }
+.dropzone__info:is(:hover, :focus) { background: transparent; color: var(--text); }
+.dropzone__tip {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 5;
+  max-width: 100%;
+  padding: 8px 12px;
+  border-radius: var(--ui-radius-soft);
+  background: var(--ui-surface-elevated);
+  box-shadow: var(--ui-shadow-elevated);
+  color: var(--text);
+  visibility: hidden;
 }
-.dropzone__hint { font-size: 13.5px; color: var(--muted); margin: 0 0 20px; }
+.dropzone__info:is(:hover, :focus) + .dropzone__tip { visibility: visible; }
 
-.dropzone__actions {
+/* A row of the Settings page. */
+.splash__row {
   display: flex;
-  gap: 10px;
-  justify-content: center;
-  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 8px 12px;
+  background: var(--ui-bg-secondary);
+  border-radius: var(--ui-radius-soft);
 }
+.splash__row > :first-child { flex: 1; min-width: 0; }
+.splash__row button { padding: 7px 14px; }
 
 /* components/ui/button.tsx: rounded-md h-10 px-4 text-sm font-medium, primary
    hovering to `bg-primary/90` (which darkens against the page, rather than the
@@ -340,29 +318,6 @@ input:focus-visible,
   outline-offset: 2px;
 }
 
-.dropzone__formats {
-  margin-top: 18px;
-  font-size: 12px;
-  color: var(--faint);
-  line-height: 1.5;
-}
-.dropzone__formats code {
-  color: var(--muted);
-  font-family: ui-monospace, "SF Mono", Menlo, monospace;
-  font-size: 11px;
-}
-
-/* Sign-in state and the mined-cards backlog sit on one row under the drop zone
-   rather than stacking as two more centred blocks. */
-.splash__meta {
-  width: min(620px, 100%);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 14px;
-  flex-wrap: wrap;
-}
-
 /* ---------- Player view ---------- */
 
 .player {
@@ -396,10 +351,6 @@ input:focus-visible,
   --s-bar-text: var(--ui-n100);
   --s-bar-muted: color-mix(in srgb, var(--ui-n100) 58%, transparent);
   --s-bar-primary: hsl(0, 0%, 80%);
-  /* The flag menu is the one popover that opens out of the bar without being
-     part of its row of controls, so it takes content.css's flat `--s-panel`
-     rather than the bar's glass — same split as the streaming card. */
-  --s-bar-panel: color-mix(in srgb, var(--ui-n800) 90%, transparent);
 }
 
 .player__bar {
@@ -528,7 +479,7 @@ input:focus-visible,
   height: 30px;
   padding: 0 9px;
   color: var(--s-bar-text);
-  background: color-mix(in srgb, var(--ui-n100) 10%, transparent);
+  background: var(--ui-surface);
   border-radius: var(--ui-radius-md);
   font: inherit;
   font-size: 12px;
@@ -537,7 +488,7 @@ input:focus-visible,
   font-weight: 600;
 }
 .player__dd-btn:hover {
-  background: color-mix(in srgb, var(--ui-n100) 16%, transparent);
+  background: var(--ui-surface-hover);
 }
 /* A track the picker committed to but hasn't finished loading yet — see
    fillEmbeddedTrackInBackground. */
@@ -545,7 +496,7 @@ input:focus-visible,
   opacity: 0.42;
   cursor: default;
 }
-.player__dd-btn:disabled:hover { background: color-mix(in srgb, var(--ui-n100) 10%, transparent); }
+.player__dd-btn:disabled:hover { background: var(--ui-surface); }
 .player__dd-label { flex: 0 0 auto; color: var(--s-bar-muted); white-space: nowrap; }
 .player__dd-value { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
 .player__dd-caret { display: inline-flex; flex: 0 0 auto; color: var(--s-bar-muted); }
@@ -576,8 +527,13 @@ input:focus-visible,
 .player__dd-menu.hidden { display: none; }
 .player__dd-item { display: flex; align-items: center; gap: 6px; padding: 7px 9px; color: var(--s-bar-text); background: transparent; border: 0; border-radius: 5px; font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
 .player__dd-item:hover { background: rgba(255,255,255,.08); }
-/* Green marks the selected track only — not the Generate action items. */
-.player__dd-item.-active { color: var(--s-bar-primary); font-weight: 600; }
+/* The tick marks the selected track; its slot is held on every row so the names
+   line up. */
+.player__dd-item.-active { font-weight: 600; }
+.player__dd-tick { flex: 0 0 14px; height: 14px; }
+.player__dd-tick svg { display: block; width: 14px; height: 14px; }
+.player__dd-name { flex: 1 1 auto; min-width: 0; }
+.player__dd-detail { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--s-bar-muted); font-weight: 400; }
 .player__dd-item:disabled { opacity: 0.42; cursor: default; }
 .player__dd-item:disabled:hover { background: transparent; }
 /* On a track still being generated, at the row's right edge. */
@@ -623,6 +579,10 @@ input:focus-visible,
 .player__stage video:focus-visible {
   outline: none;
 }
+
+/* `controlslist="nofullscreen"` only greys the native button out. It enlarges the
+   <video> without its subtitles, so it goes: see toggleFullscreen. */
+.player__stage video::-webkit-media-controls-fullscreen-button { display: none; }
 
 /* ---------- Drop-to-attach overlay ----------
    Shown while files are dragged over the player, so subtitles can be attached
@@ -856,12 +816,9 @@ html.sntc-shift .subov__w:hover:not(.-open) { background: transparent; }
   max-width: calc(100% - 16px);
 }
 
-/* Same `sm` button size as the splash sign-in link next to it. */
-.splash__cards { padding: 6px 12px; font-size: 13px; }
-
 /* ---------- Display options popover (piece 6) ---------- */
-/* The card's `.s-btn` / `.s-cog-btn`: a bare muted glyph that only grows a
-   hairline on hover. It used to be a filled `--card` chip, which was the one
+/* The card's `.s-btn` / `.s-cog-btn`: a bare glyph that only grows a faint
+   wash on hover. It used to be a filled `--card` chip, which was the one
    opaque page-coloured object sitting in the middle of the glass bar. */
 .player__gear {
   display: grid;
@@ -871,7 +828,7 @@ html.sntc-shift .subov__w:hover:not(.-open) { background: transparent; }
   padding: 0 6px;
   border: 1px solid transparent;
   border-radius: 6px;
-  color: var(--s-bar-muted);
+  color: var(--s-bar-text);
   background: transparent;
 }
 .player__gear:hover {
@@ -905,7 +862,7 @@ html.sntc-shift .subov__w:hover:not(.-open) { background: transparent; }
 .minepanel {
   position: fixed;
   inset: 0;
-  background: color-mix(in srgb, #000 72%, transparent);
+  background: rgba(0, 0, 0, 0.6);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -913,36 +870,59 @@ html.sntc-shift .subov__w:hover:not(.-open) { background: transparent; }
   z-index: 40;
 }
 .minepanel__card {
-  width: min(680px, 100%);
+  width: min(600px, 100%);
   max-height: 100%;
   display: flex;
   flex-direction: column;
-  background: var(--ui-bg-secondary);
-  border-radius: var(--radius-card);
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
-  overflow: hidden;
-  border: 0;
+  gap: 14px;
+  padding: 16px;
+  background: var(--ui-surface-elevated);
+  border-radius: var(--ui-radius-lg);
+  box-shadow: var(--ui-shadow-elevated);
+  font: var(--ui-type-body);
 }
-.minepanel__head {
+.minepanel__card button { padding: 7px 14px; }
+.minepanel__head { display: flex; align-items: center; }
+.minepanel__head h2 { margin: 0; font: var(--ui-type-component); letter-spacing: 0; flex: 1; }
+.minepanel__card .minepanel__x {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  background: transparent;
+  color: var(--muted);
+}
+.minepanel__card .minepanel__x:hover { background: var(--ui-surface-hover); color: var(--text); }
+.minepanel__body { display: grid; gap: 14px; overflow-y: auto; }
+
+/* Grouped rows with hairlines between them, as on the Settings page. */
+.minegroup { background: var(--ui-bg-secondary); border-radius: var(--ui-radius-soft); }
+.minerow {
   display: flex;
   align-items: center;
-  padding: 14px 18px;
-  border-bottom: 1px solid var(--ui-surface-hover);
+  gap: 12px;
+  min-height: 44px;
+  padding: 8px 12px;
 }
-.minepanel__head h2 { margin: 0; font-size: 16px; flex: 1; }
-.minepanel__x { border: none; background: transparent; color: var(--muted); padding: 4px 8px; }
-.minepanel__x:hover { background: transparent; color: var(--text); }
-.minepanel__body { padding: 16px 18px; overflow-y: auto; }
+.minerow + .minerow { border-top: 1px solid var(--ui-surface-hover); }
+.minerow--stack { display: block; }
+.minerow__main { flex: 1; min-width: 0; }
+.minerow__word { font: 600 16px/24px var(--ui-font-read); }
+.minerow__sentence {
+  font: var(--ui-type-support);
+  font-family: var(--ui-font-read);
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.minerow__meta { flex: none; font: var(--ui-type-label); color: var(--faint); }
+.minerow__err { font: var(--ui-type-label); color: var(--text); margin-top: 2px; }
 
-.minepanel__conn-row {
-  background: var(--ui-button-soft);
-  border-radius: var(--ui-radius-soft);
-  padding: 10px 12px;
-  margin-bottom: 12px;
-  border: 0;
-}
-.minepanel__conn-line { display: flex; align-items: center; gap: 9px; font-size: 12px; }
-.minepanel__conn { flex: 1; color: var(--muted); }
+.minepanel__conn-line { display: flex; align-items: center; gap: 10px; }
+.minepanel__conn { flex: 1; }
 /* Connected is a checkmark and not-connected an X — see mined.css .conn__icon
    for why a coloured dot no longer carries this. Both glyphs take the pane's
    text ink and differ only in shape; empty while the probe is in flight. */
@@ -952,116 +932,38 @@ html.sntc-shift .subov__w:hover:not(.-open) { background: transparent; }
   width: 14px;
   height: 14px;
   flex-shrink: 0;
-  color: var(--text);
 }
 .minepanel__icon svg { display: block; }
-.minepanel__recheck { padding: 4px 10px; font-size: 11px; border-radius: 999px; }
-.minepanel__help { margin-top: 9px; font-size: 12px; color: var(--muted); line-height: 1.5; }
+.minepanel__help { margin-top: 6px; font: var(--ui-type-support); color: var(--muted); }
 .minepanel__help p { margin: 0 0 6px; }
 .minepanel__origin {
   display: block;
   margin: 0 0 6px;
   padding: 7px 9px;
   background: var(--bg);
-  border-radius: 6px;
-  font-family: ui-monospace, Menlo, monospace;
-  font-size: 11px;
-  color: var(--primary);
+  border-radius: var(--ui-radius-sm);
+  font-family: var(--ui-font-mono);
+  font-size: 12px;
   user-select: all;
   word-break: break-all;
-  border: 0;
 }
-
-.minepanel__settings {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  align-items: flex-end;
-  margin-bottom: 14px;
-}
-.minepanel__settings label { display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: var(--muted); }
-.minepanel__settings label.minepanel__inline { flex-direction: row; align-items: center; gap: 7px; padding-bottom: 8px; }
 .minepanel__input {
-  font-family: inherit;
-  font-size: 13px;
+  width: 200px;
+  font: inherit;
   color: var(--text);
   background: transparent;
-  border-radius: var(--ui-radius-soft);
-  padding: 7px 9px;
   border: 1px solid var(--ui-surface-hover);
-}
-.minepanel__check { accent-color: var(--primary); width: 15px; height: 15px; }
-
-.minepanel__empty, .minepanel__hint {
-  font-size: 12px;
-  color: var(--muted);
-  line-height: 1.5;
-  margin: 10px 0 0;
-}
-
-.minelist {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-bottom: 14px;
-}
-.minerow {
-  display: flex;
-  gap: 10px;
-  align-items: flex-start;
-  background: var(--ui-button-soft);
   border-radius: var(--ui-radius-soft);
-  padding: 10px 12px;
-  border: 0;
+  padding: 6px 12px;
 }
-.minerow__main { flex: 1; min-width: 0; }
-.minerow__word {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-family: var(--sans-cjk);
-  font-size: 15px;
-  font-weight: 700;
-  color: var(--primary);
-}
-/* Default state is "queued", i.e. still owed to Anki — amber (the site's
-   --amber-500) reads as pending against the grey of one that's landed. */
-.minerow__badge {
-  padding: 1px 7px;
-  border-radius: 999px;
-  font-size: 10px;
-  font-weight: 600;
-  color: var(--amber);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  border: 0;
-  background: var(--ui-surface-hover);
-}
-.minerow__badge.-sent {
-  color: var(--primary-strong);
-}
-.minerow__badge.-dupe { color: var(--muted);  }
-.minerow__sentence {
-  font-family: var(--sans-cjk);
-  font-size: 13px;
-  color: var(--text);
-  margin-top: 3px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.minerow__meta { font-size: 11px; color: var(--faint); margin-top: 3px; }
-.minerow__err { font-size: 11px; color: var(--danger); margin-top: 3px; }
-.minerow__x { border: none; background: transparent; color: var(--faint); padding: 4px 6px; font-size: 11px; }
-.minerow__x:hover { background: transparent; color: var(--danger); }
+.minepanel__empty { margin: 0; color: var(--muted); }
 
-.minepanel__actions { display: flex; gap: 10px; flex-wrap: wrap; }
-.minepanel__actions button { font-size: 13px; padding: 9px 14px; }
-.minepanel__actions button:disabled { opacity: 0.45; cursor: default; }
-.minepanel__actions button:disabled:hover { background: var(--ui-surface-hover); }
-.minepanel__status { padding: 0 18px 16px; font-size: 12px; color: var(--muted); }
-.minepanel__status.-ok { color: var(--primary-strong); }
-.minepanel__status.-error { color: var(--danger); }
+.minepanel__foot { display: flex; flex-wrap: wrap; gap: 8px; }
+.minepanel__foot:empty { display: none; }
+.minepanel__gap { flex: 1; }
+.minepanel__foot button:disabled { opacity: 0.45; cursor: default; }
+.minepanel__status { font: var(--ui-type-support); color: var(--muted); }
+.minepanel__status.-error { color: var(--text); }
 
 /* Resume toast (piece 2) */
 .resume-toast {
@@ -1072,42 +974,38 @@ html.sntc-shift .subov__w:hover:not(.-open) { background: transparent; }
   display: flex;
   align-items: center;
   gap: 12px;
-  background: color-mix(in srgb, var(--bg-2) 92%, transparent);
-  border-radius: 999px;
-  padding: 8px 10px 8px 18px;
-  font-size: 13px;
+  background: var(--ui-surface-elevated);
+  border-radius: var(--ui-radius-soft);
+  padding: 8px 8px 8px 16px;
+  font: var(--ui-type-body);
   z-index: 8;
-  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.5);
   transition: opacity .5s;
-  border: 0;
 }
+/* Clear of the toolbar, which is drawn over the stage and would cover them. */
+.player.-barpinned .resume-toast,
+.player.-barpinned .analyzer-toast { top: 58px; }
+/* A picker's menu opens over the same spot, and its glass would let the notice's
+   text through its own. */
+.player:has(.player__dd-menu:not(.hidden)) :is(.resume-toast, .analyzer-toast) { visibility: hidden; }
 .resume-toast.-fade { opacity: 0; }
 /* Also used for one-off notices (a subtitle file attached, or one that couldn't
-   be read) — same pill, so the player only has one kind of transient message. */
-.resume-toast.-error { border-color: color-mix(in srgb, var(--danger) 60%, var(--border-strong)); }
+   be read) — same box, so the player only has one kind of transient message. */
 .resume-toast__msg { max-width: min(52ch, 70vw); line-height: 1.4; }
-.resume-toast__btn {
-  padding: 5px 12px;
-  font-size: 12px;
-  border-radius: 999px;
-  background: var(--primary);
-  border-color: var(--primary);
-  color: var(--primary-text);
-}
 .resume-toast__x {
-  padding: 4px 8px;
-  font-size: 11px;
-  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  background: transparent;
   color: var(--muted);
 }
+.resume-toast__x:hover { background: var(--ui-surface-hover); }
 
 /* One-time analyzer download (Japanese and Korean only).
 
-   The .resume-toast pill, squared off and given a bar: this one carries two
-   lines of state rather than one line and a button, and it stays for tens of
-   seconds rather than four, so a 999px pill would stretch oddly wide. Same
-   glass, same corner of the stage, same z-index — it is the player's one kind
-   of transient message, not a second one. */
+   The .resume-toast box with a bar in it, and the same place on the stage: it
+   is the player's one kind of transient message, not a second one. */
 
 .analyzer-toast {
   position: absolute;
@@ -1116,17 +1014,11 @@ html.sntc-shift .subov__w:hover:not(.-open) { background: transparent; }
   transform: translateX(-50%);
   min-width: 260px;
   max-width: min(46ch, 76vw);
-  background: color-mix(in srgb, var(--bg-2) 92%, transparent);
+  background: var(--ui-surface-elevated);
   border-radius: var(--ui-radius-soft);
   padding: 10px 14px;
-  font-size: 13px;
-  line-height: 1.4;
+  font: var(--ui-type-support);
   z-index: 8;
-  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.5);
-  border: 0;
-}
-.analyzer-toast.-error {
-  border-color: color-mix(in srgb, var(--danger) 60%, var(--border-strong));
 }
 .analyzer-toast__bar {
   margin-top: 8px;
@@ -1144,62 +1036,36 @@ html.sntc-shift .subov__w:hover:not(.-open) { background: transparent; }
   transition: width 0.2s linear;
 }
 
-/* ---------- "Continue watching" card (piece 2) ----------
-   The dashboard's former "Pick up where you left off" card (the site now draws
-   the book and Resume straight on the page, with no card), straight across: a
-   rounded-xl card washed with `bg-gradient-to-br from-card to-primary/5`, a
-   gradient media block on the left, an uppercase label over a serif title, and
-   the resume action on the right (pages/dashboard-simple.tsx). The book spine
-   there becomes a landscape frame here, since this one is a film. */
+/* ---------- "Continue watching" (piece 2) ----------
+   A Library row: the title, its progress bar, one line of detail. */
 .lastplayed {
-  width: min(620px, 100%);
-  display: flex;
-  align-items: center;
-  gap: 16px;
+  display: block;
+  width: 100%;
+  padding: 14px 12px;
+  text-align: left;
+  font: var(--ui-type-body);
   background: var(--ui-bg-secondary);
-  border-radius: var(--ui-radius-lg);
-  box-shadow: none;
-  padding: 16px;
-  cursor: pointer;
-  transition: border-color .15s, box-shadow .15s, transform .15s;
-  border: 0;
+  border-radius: var(--ui-radius-soft);
 }
-.lastplayed:hover {
-  transform: translateY(-2px);
-  background: var(--ui-button-soft);
-}
-.lastplayed__thumb {
-  display: grid;
-  place-items: center;
-  width: 62px;
-  height: 42px;
-  flex-shrink: 0;
-  border-radius: var(--radius-md);
-  background: linear-gradient(to bottom right, var(--primary), var(--book-edge));
-  color: var(--book-ink);
-  box-shadow: 0 4px 10px -4px rgba(0, 0, 0, 0.3);
-}
-.lastplayed__text { flex: 1; min-width: 0; }
-.lastplayed__name {
-  font-family: var(--serif);
-  font-size: 18px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  margin-top: 1px;
-  white-space: nowrap;
+.lastplayed:hover { background: var(--ui-surface-hover); }
+.lastplayed__name { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lastplayed__bar {
+  height: 8px;
+  margin: 8px 0 6px;
+  border-radius: 999px;
+  background: var(--ui-surface-hover);
   overflow: hidden;
-  text-overflow: ellipsis;
 }
-.lastplayed__meta { font-size: 12px; color: var(--muted); margin-top: 3px; }
+.lastplayed:hover .lastplayed__bar { background: var(--ui-button-secondary-hover); }
+.lastplayed__bar > span { display: block; height: 100%; border-radius: 999px; background: var(--primary); }
 
 /* ---------- Language selector ----------
-   Same compact flag-first control as the extension popup, reused on the splash
-   appbar and in the player's hovered toolbar. */
+   Same compact flag-first control as the extension popup, drawn on the
+   splash's title row and nowhere else. */
 .playerlang {
   position: relative;
   flex-shrink: 0;
 }
-.playerlang--appbar { margin-left: auto; }
 .playerlang__btn {
   display: flex;
   align-items: center;
@@ -1232,17 +1098,6 @@ html.sntc-shift .subov__w:hover:not(.-open) { background: transparent; }
   height: 15px;
   border-radius: 2px;
   overflow: hidden;
-}
-.playerlang--toolbar .playerlang__name {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
 }
 .playerlang__name {
   font-size: 12.5px;
@@ -1277,49 +1132,7 @@ html.sntc-shift .subov__w:hover:not(.-open) { background: transparent; }
   text-align: left;
 }
 .playerlang__option:hover { background: var(--card-hover); }
-.playerlang__option.-active { color: var(--primary-strong); }
-
-/* In the toolbar the control is the card's `.s-flag-btn` / `.s-flag-menu`: a
-   bare flag over the video, and a flat panel below it. On the splash's app bar
-   it stays the site-coloured chip above, because that bar IS site chrome. */
-.player__bar .playerlang__btn {
-  min-width: 28px;
-  height: 28px;
-  padding: 0 5px;
-  color: var(--s-bar-text);
-  background: transparent;
-  border: 1px solid transparent;
-  border-radius: 6px;
-}
-.player__bar .playerlang__btn:hover {
-  background: rgba(255, 255, 255, 0.08);
-}
-.player__bar .playerlang__flag,
-.player__bar .playerlang__flag svg { width: 18px; height: 13px; }
-.player__bar .playerlang__menu {
-  width: 188px;
-  max-height: 320px;
-  padding: 4px;
-  color: var(--s-bar-text);
-  /* Flat, and deliberately NOT the bar's glass — see `--s-bar-panel` above and
-     the card's `.s-flag-menu`, which is the same flat panel with no blur. The
-     blur that used to be here made this the one popover whose transparency
-     differed between the two surfaces. */
-  background: var(--s-bar-panel);
-  border-radius: var(--ui-radius-soft);
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
-  border: 0;
-}
-.player__bar .playerlang__option { border-radius: 5px; font-size: 12px; }
-.player__bar .playerlang__option:hover { background: rgba(255, 255, 255, 0.08); }
-.player__bar .playerlang__option.-active { color: var(--s-bar-primary); font-weight: 600; }
-
-/* The consequence of not being signed in, spelled out under the drop zone. */
-.splash__hint {
-  margin: 0;
-  font-size: 12.5px;
-  color: var(--muted);
-}
+.playerlang__option.-active { font-weight: 600; }
 
 /* Playback error card (unsupported container, etc.) */
 .player__error {
@@ -1346,4 +1159,9 @@ html.sntc-shift .subov__w:hover:not(.-open) { background: transparent; }
 .hidden { display: none !important; }
 
 /* On a panel the soft fill is one step up, as `.soft-panel` does on the site. */
-.minepanel__card button:not(.-primary):not(.minepanel__x):not(.minerow__x) { background: var(--ui-surface-hover); }
+.dropzone__pick,
+.splash__row button,
+.minepanel__card button:not(.-primary):not(.minepanel__x) { background: var(--ui-surface-hover); }
+.dropzone__pick:hover,
+.splash__row button:hover,
+.minepanel__card button:not(.-primary):not(.minepanel__x):hover { background: var(--ui-button-secondary-hover); }
