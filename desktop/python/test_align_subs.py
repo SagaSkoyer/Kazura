@@ -472,35 +472,45 @@ class Single(unittest.TestCase):
             ):
                 code = A.do_single({"video": "v.mkv", "workDir": tmp,
                                     "srt": srt([(1, "そうだ")]), "audioTrack": 1})
-        return code, dict(events)
+        return code, events
+
+    @staticmethod
+    def _tracks(events):
+        return [fields for event, fields in events if event == "track"]
 
     @staticmethod
     def _copies(ref, source, out, tools):
         out.write_text(source.read_text(encoding="utf-8"), encoding="utf-8")
         return out
 
-    def test_every_method_comes_back_in_order_under_its_own_name(self):
+    def test_every_method_is_announced_then_answered_in_order(self):
         code, events = self._run(dict.fromkeys(A.ENGINE_ORDER, self._copies))
         self.assertEqual(code, 0)
-        self.assertEqual(
-            [(t["engine"], t["label"]) for t in events["aligned"]["tracks"]],
-            [("FFSUBSYNC", "Aligned (method 1)"), ("ALASS", "Aligned (method 2)"),
-             ("AUTOSUBSYNC", "Aligned (method 3)")],
-        )
-        self.assertIn("そうだ", events["aligned"]["tracks"][0]["srt"])
+        named = [("FFSUBSYNC", "Aligned (method 1)"), ("ALASS", "Aligned (method 2)"),
+                 ("AUTOSUBSYNC", "Aligned (method 3)")]
+        self.assertEqual(events[0][0], "methods")
+        self.assertEqual([(m["engine"], m["label"]) for m in events[0][1]["methods"]], named)
+        self.assertEqual([(t["engine"], t["label"]) for t in self._tracks(events)], named)
+        self.assertIn("そうだ", self._tracks(events)[0]["srt"])
+
+    def test_each_track_goes_out_before_the_next_method_starts(self):
+        """The player shows method 1 while the others are still running."""
+        _, events = self._run(dict.fromkeys(A.ENGINE_ORDER, self._copies))
+        order = [event for event, fields in events
+                 if event == "track" or fields.get("stage") == "retime"]
+        self.assertEqual(order, ["stage", "track"] * 3)
 
     def test_a_failed_method_is_named_and_the_rest_survive(self):
         runners = dict.fromkeys(A.ENGINE_ORDER, self._copies)
         runners["FFSUBSYNC"] = lambda *args: None
         code, events = self._run(runners)
         self.assertEqual(code, 0)
-        self.assertEqual(events["aligned"]["failed"], ["Aligned (method 1)"])
-        self.assertEqual(len(events["aligned"]["tracks"]), 2)
+        self.assertEqual([bool(t["srt"]) for t in self._tracks(events)], [False, True, True])
 
     def test_no_method_at_all_is_an_error(self):
         code, events = self._run(dict.fromkeys(A.ENGINE_ORDER, lambda *args: None))
         self.assertEqual(code, 1)
-        self.assertIn("fatal", events)
+        self.assertEqual(events[-1][0], "fatal")
 
 
 if __name__ == "__main__":

@@ -533,17 +533,22 @@ has to stand up the offscreen document and OPFS.
 
 Left of the robot in the player's bar, on the desktop only: **Align selected
 primary subtitle track with video's audio track**. It runs the
-[Align Subtitles](#align-subtitles) engines on the one track being watched, adds
+[Bulk Align Subtitles](#bulk-align-subtitles) engines on the one track being watched, adds
 `Aligned (method 1)` to `(method 3)` to the pickers and switches the primary to
 method 1 (or the first method that worked). There is no pairing step, so no
 speech model and no transcription. The icon is the state: the offer, a loading
-circle while it works, then a checkmark. Pressing the checkmark asks
-*Re-generate aligned subtitle tracks?* and replaces all three.
+circle until the first track is ready, then a checkmark. Pressing the checkmark
+asks *Re-generate aligned subtitle tracks?* and replaces all three.
+
+**The first track does not wait for the others.** The script sends each one as
+it finishes. Until then methods 2 and 3 are in both pickers, disabled, as
+`Aligned (method 2) - generating...` with a loading circle, and when they arrive
+they only become selectable: they never move the primary slot.
 
     player.js  --File + SRT text-->  window.KazuraDesktop (preload/extension.js)
                -->  desktop.alignSubtitles (extension-host.js)
                -->  alignSingle (aligner.js)  -->  align_subs.py single
-               <--  the retimed tracks, as text
+               <--  each retimed track, as text, when it is done
 
 * **`window.KazuraDesktop` is the feature test.** Chrome and the Android app have
   no such global, and the button is not drawn there. It is not a `chrome.*` name

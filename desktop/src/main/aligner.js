@@ -221,12 +221,15 @@ function cancelSingle(owner) {
 }
 
 /**
- * Retime `srt` against the video at `video` with every method, and answer with
- * the retimed tracks as text. The video is only read: the work happens in a
- * temp folder that is deleted before this returns.
+ * Retime `srt` against the video at `video` with every method. The video is only
+ * read: the work happens in a temp folder that is deleted at the end.
+ *
+ * `onProgress` gets the script's `methods`, `stage` and `track` events as they
+ * happen. The answer repeats the tracks, because an event and the reply to a
+ * call are not promised to reach the page in the order they were sent.
  *
  * @param {number} owner webContents id of the player asking
- * @returns {Promise<{cancelled: true} | {tracks: object[], failed: string[]}>}
+ * @returns {Promise<{cancelled: true} | {tracks: object[]}>}
  */
 async function alignSingle(owner, { video, srt, audioTrack, subLang }, onProgress) {
   cancelSingle(owner);
@@ -235,29 +238,31 @@ async function alignSingle(owner, { video, srt, audioTrack, subLang }, onProgres
   let workDir = null;
   try {
     const env = await prepare(({ message }) => {
-      if (!run.cancelled) onProgress(`Installing the aligner (one time): ${message}`);
+      if (run.cancelled) return;
+      onProgress({ event: 'stage', message: `Installing the aligner (one time): ${message}` });
     });
     if (run.cancelled) return { cancelled: true };
 
     workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kazura-align-'));
-    let answer = null;
+    const tracks = [];
     let fatal = null;
-    await runPython(
+    const { code } = await runPython(
       'single',
       { video, srt, audioTrack, subLang, workDir, tools: env.tools, _env: env },
       {
         onSpawn: (proc) => { run.proc = proc; },
         onEvent: (event) => {
-          if (event.event === 'aligned') answer = { tracks: event.tracks, failed: event.failed };
+          if (run.cancelled) return;
+          if (event.event === 'track') tracks.push(event);
+          if (['methods', 'stage', 'track'].includes(event.event)) onProgress(event);
           else if (event.event === 'fatal') fatal = event.message;
-          else if (event.event === 'stage') onProgress(event.message);
           else if (event.level === 'warn') console.warn('[aligner] %s', event.message);
         },
       },
     );
     if (run.cancelled) return { cancelled: true };
-    if (!answer) throw new Error(fatal || 'The alignment did not finish.');
-    return answer;
+    if (code !== 0) throw new Error(fatal || 'The alignment did not finish.');
+    return { tracks };
   } finally {
     if (singles.get(owner) === run) singles.delete(owner);
     /* Async, and a failure is swallowed: a killed tree can hold the audio file

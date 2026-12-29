@@ -278,10 +278,12 @@ function dragScript(from, to) {
   `;
 }
 
-/* An Align Subtitles toolchain made of stubs, so the player's align button can be
+/* A Bulk Align Subtitles toolchain made of stubs, so the player's align button can be
  * pressed without ~400 MB of wheels. align_subs.py itself is the real one. Each
  * engine gives the first cue a start of its own, which is how the check tells
- * whose answer it is looking at. */
+ * whose answer it is looking at. Methods 2 and 3 wait for a file to appear, so
+ * the time while they are still running can be looked at; answers the function
+ * that lets them go, or holds them again. */
 function fakeAlignToolchain() {
   const tools = path.join(userData, 'align-tools');
   const bin = path.join(tools, 'venv', 'bin');
@@ -290,12 +292,15 @@ function fakeAlignToolchain() {
   for (const dir of [bin, alass, onPath]) fs.mkdirSync(dir, { recursive: true });
   const script = (file, body) => fs.writeFileSync(file, `#!/bin/sh\n${body}\n`, { mode: 0o755 });
 
+  const gate = path.join(userData, 'engines-may-finish');
+  const wait = `while [ ! -f '${gate}' ]; do sleep 0.05; done; `;
+
   const { execFileSync } = require('node:child_process');
   const python = execFileSync('python3', ['-c', 'import sys; print(sys.executable)']).toString().trim();
   fs.symlinkSync(python, path.join(bin, 'python'));
   script(path.join(bin, 'ffsubsync'), 'sed "s/00:00:01,100/00:00:01,200/" "$3" > "$5"');
-  script(path.join(alass, 'alass-cli.exe'), 'sed "s/00:00:01,100/00:00:01,300/" "$2" > "$3"');
-  script(path.join(bin, 'autosubsync'), 'sed "s/00:00:01,100/00:00:01,400/" "$2" > "$3"');
+  script(path.join(alass, 'alass-cli.exe'), `${wait}sed "s/00:00:01,100/00:00:01,300/" "$2" > "$3"`);
+  script(path.join(bin, 'autosubsync'), `${wait}sed "s/00:00:01,100/00:00:01,400/" "$2" > "$3"`);
   script(path.join(onPath, 'ffmpeg'), 'for last; do :; done; [ "$last" = -version ] || echo wav > "$last"');
   script(path.join(onPath, 'ffprobe'), `echo '{"streams":[{"codec_type":"audio","index":1}]}'`);
   process.env.PATH = `${onPath}${path.delimiter}${process.env.PATH}`;
@@ -303,6 +308,7 @@ function fakeAlignToolchain() {
     path.join(__dirname, '..', 'python', 'requirements.txt'),
     path.join(tools, '.requirements.snapshot'),
   );
+  return (go) => (go ? fs.writeFileSync(gate, '') : fs.rmSync(gate, { force: true }));
 }
 
 app.whenReady().then(async () => {
@@ -693,7 +699,7 @@ app.whenReady().then(async () => {
   /* The stubs are shell scripts; the shipped toolchain is Windows' own. */
   if (process.platform !== 'win32') {
     await check('the player aligns its primary track and switches to method 1', async () => {
-      fakeAlignToolchain();
+      const release = fakeAlignToolchain();
       const video = path.join(userData, 'film.mp4');
       const subs = path.join(userData, 'film.ja.srt');
       fs.writeFileSync(video, 'not really a video');
@@ -727,6 +733,8 @@ app.whenReady().then(async () => {
       await waitFor(async () => Boolean(await button()), { label: 'the player bar' });
 
       assert.equal((await button()).disabled, true, 'pressable with no primary track');
+      /* The pickers are greyed out until the file's own tracks are known. */
+      await waitFor(() => run('!subtitleTracksSettling()'), { timeout: 20000, label: 'the file probe' });
       await run(`setPrimaryTrack('file:film.ja.srt')`);
       assert.deepEqual(await button(), {
         phase: 'idle',
@@ -738,6 +746,32 @@ app.whenReady().then(async () => {
       await run(`document.querySelector('.player__align').click()`);
       assert.deepEqual([(await button()).phase, (await button()).disabled], ['busy', true]);
       await waitFor(async () => (await button()).phase !== 'busy', { timeout: 20000, label: 'the alignment' });
+
+      /* Method 1 is in use while the other two are held back. */
+      const menu = (label) => run(`[...document.querySelector('.player__dd-btn[title="${label}"]')
+        .nextElementSibling.querySelectorAll('.player__dd-item')]
+        .filter((row) => row.textContent.startsWith('Aligned'))
+        .map((row) => [row.textContent, row.disabled, !!row.querySelector('.player__dd-spinner svg')])`);
+      const waiting = [
+        ['Aligned (method 2) - generating...', true, true],
+        ['Aligned (method 3) - generating...', true, true],
+      ];
+      assert.equal((await button()).phase, 'done');
+      assert.equal(await run('primaryTrack().label'), 'Aligned (method 1)');
+      assert.deepEqual(await menu('Primary'), [['Aligned (method 1)', false, false], ...waiting]);
+      assert.deepEqual(await menu('Secondary'), waiting);
+
+      /* With the menu open, and the reader gone back to the original track. */
+      await run(`setPrimaryTrack('file:film.ja.srt');
+        document.querySelector('.player__dd-btn[title="Primary"]').click()`);
+      release(true);
+      await waitFor(() => run('alignRun === null'), { timeout: 20000, label: 'methods 2 and 3' });
+      assert.deepEqual(await menu('Primary'),
+        [1, 2, 3].map((n) => [`Aligned (method ${n})`, false, false]));
+      assert.equal(await run(`!!document.querySelector('.player__dd-menu:not(.hidden)')`), true,
+        'the open menu closed when a track arrived');
+      assert.equal(await run('state.primaryId'), 'file:film.ja.srt', 'a later method took the slot');
+      await run(`setPrimaryTrack('aligned:FFSUBSYNC')`);
 
       assert.equal(await run('state.subtitleError'), '');
       const done = await button();
@@ -761,14 +795,23 @@ app.whenReady().then(async () => {
       assert.equal((await button()).phase, 'done');
       await run(`window.confirm = () => true; document.querySelector('.player__align').click()`);
       assert.equal((await button()).phase, 'busy');
-      await waitFor(async () => (await button()).phase === 'done', { timeout: 20000, label: 'the second alignment' });
+      await waitFor(() => run('alignRun === null'), { timeout: 20000, label: 'the second alignment' });
       assert.deepEqual(
         await run(`state.subTracks.filter((t) => t.kind === 'aligned').map((t) => [t.cues[0].start, t.sourceTrackId])`),
         [1.2, 1.3, 1.4].map((start) => [start, 'file:film.ja.srt']),
       );
 
+      /* Pressing again before the run is over replaces it. */
+      release(false);
+      await run(`document.querySelector('.player__align').click()`);
+      await waitFor(async () => (await button()).phase === 'done', { timeout: 20000, label: 'method 1' });
+      await run(`document.querySelector('.player__align').click()`);
+      assert.equal(await run('state.subTracks.some((t) => t.generating)'), false);
+      await waitFor(async () => (await button()).phase === 'done', { timeout: 20000, label: 'method 1 again' });
+      assert.deepEqual(await menu('Secondary'), waiting);
+
       /* Leaving the video abandons a run, and nothing is left on disk. */
-      await run(`document.querySelector('.player__align').click(); backToSplash()`);
+      await run('backToSplash()');
       assert.equal(await run('state.aligning'), false);
       assert.equal(fs.readFileSync(video, 'utf8'), 'not really a video');
       await waitFor(

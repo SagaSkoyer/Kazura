@@ -1302,6 +1302,10 @@ def do_single(job: dict) -> int:
     nothing is muxed or kept: the retimed tracks go out on the event stream and
     `workDir` is the host's to delete.
 
+    `methods` names what is coming, then each method is a `track` event the
+    moment it finishes, with `srt` null when it failed. The player shows the
+    first one while the rest are still being made.
+
     `srt` is the track's text rather than a path, because the player's track may
     have come out of the container or a transcription and have no file at all.
     """
@@ -1316,6 +1320,8 @@ def do_single(job: dict) -> int:
     audio_index = resolve_audio_index(streams, job.get("audioTrack") or None,
                                       job.get("subLang") or "")
 
+    emit("methods", methods=[{"engine": name, "label": ENGINE_LABELS[name]}
+                             for name in ENGINE_ORDER])
     emit("stage", stage="audio", message="Reading the video’s audio…")
     ref = extract_audio_reference(video, audio_index, work)
     if not ref:
@@ -1325,7 +1331,7 @@ def do_single(job: dict) -> int:
     source = work / "source.srt"
     source.write_text(job["srt"], encoding="utf-8")
 
-    tracks, failed = [], []
+    made = 0
     for n, name in enumerate(ENGINE_ORDER, 1):
         label = ENGINE_LABELS[name]
         emit("stage", stage="retime", message=f"{label}, {n} of {len(ENGINE_ORDER)}…")
@@ -1334,16 +1340,13 @@ def do_single(job: dict) -> int:
         except Exception as error:  # noqa: BLE001 — the other methods still count
             log(f"{label} failed: {error}", "warn")
             out = None
-        if out:
-            tracks.append({"engine": name, "label": label,
-                           "srt": out.read_text(encoding="utf-8", errors="replace")})
-        else:
-            failed.append(label)
+        made += bool(out)
+        emit("track", engine=name, label=label,
+             srt=out.read_text(encoding="utf-8", errors="replace") if out else None)
 
-    if not tracks:
+    if not made:
         emit("fatal", message="Every alignment method failed.")
         return 1
-    emit("aligned", tracks=tracks, failed=failed)
     return 0
 
 

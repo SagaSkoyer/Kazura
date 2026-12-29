@@ -560,7 +560,7 @@ input:focus-visible,
   z-index: 30;
   display: grid;
   gap: 1px;
-  min-width: 220px;
+  min-width: 260px; /* "Aligned (method 2) - generating..." and its circle on one line */
   max-width: 340px;
   max-height: 320px;
   overflow-y: auto;
@@ -580,6 +580,9 @@ input:focus-visible,
 .player__dd-item.-active { color: var(--s-bar-primary); font-weight: 600; }
 .player__dd-item:disabled { opacity: 0.42; cursor: default; }
 .player__dd-item:disabled:hover { background: transparent; }
+/* On a track still being generated, at the row's right edge. */
+.player__dd-spinner { margin-left: auto; display: inline-flex; flex: 0 0 auto; }
+.player__dd-spinner svg { width: 12px; height: 12px; animation: player-align-spin 1s linear infinite; }
 .player__dd-divider { height: 1px; margin: 4px 2px; background: var(--s-bar-border); }
 /* The brighter on-video green, like every other accent in this bar — the page
    `--primary` is tuned to sit on the flat splash and goes muddy over film. */
@@ -892,7 +895,7 @@ html.sntc-shift .subov__w:hover:not(.-open) { background: transparent; }
 @keyframes player-align-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) {
   .player__parse.-busy { animation: none; }
-  .player__align[data-phase="busy"] svg { animation-duration: 4s; }
+  .player__align[data-phase="busy"] svg, .player__dd-spinner svg { animation-duration: 4s; }
 }
 /* The cog's panel is the shared component in video-settings.css — the same one
    the streaming card opens. It carries its own tokens and its own backdrop, so

@@ -469,8 +469,8 @@ const handlers = {
         audioTrack: Number.isInteger(audioTrack) && audioTrack > 0 ? audioTrack : null,
         subLang: typeof subLang === 'string' ? subLang : '',
       },
-      (message) => {
-        if (!ctx.wc.isDestroyed()) ctx.wc.send('ext:align-progress', message);
+      (event) => {
+        if (!ctx.wc.isDestroyed()) ctx.wc.send('ext:align-progress', event);
       },
     );
   },

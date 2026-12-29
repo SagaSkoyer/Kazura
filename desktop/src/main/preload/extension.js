@@ -283,7 +283,7 @@ Object.defineProperty(window, 'chrome', { value: chrome, configurable: true, wri
  * the user picked or dropped has one, so there is nothing here to aim. */
 if (config.type === 'tab') {
   let onAlignProgress = null;
-  ipcRenderer.on('ext:align-progress', (_event, message) => onAlignProgress?.(message));
+  ipcRenderer.on('ext:align-progress', (_event, progress) => onAlignProgress?.(progress));
 
   window.KazuraDesktop = Object.freeze({
     alignSubtitles: (file, { srt, audioTrack, subLang }, onProgress) => {
