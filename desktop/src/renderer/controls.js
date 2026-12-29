@@ -1,19 +1,17 @@
 'use strict';
 
-/* The floating corner's behaviour.
+/* The title bar's behaviour.
  *
  * Three jobs beyond wiring buttons to `window.kazura`:
  *
- *  1. Report this view's height whenever it changes. The view spans the
- *     window's full width — it is the drag strip — and it blocks every click
- *     inside its rectangle, so its HEIGHT is kept to exactly what the icons
- *     need and no more: every pixel of it is a pixel of the site that cannot
- *     be clicked or scrolled. The main process cannot measure this document,
- *     so a ResizeObserver tells it.
+ *  1. Report the height this view needs. It is the bar's, except while a notice
+ *     too long for one line hangs below the bar: the view then grows over the
+ *     page for as long as the notice is up. The page itself never moves. The
+ *     main process cannot measure this document, so a ResizeObserver tells it.
  *
- *  2. Move the window. The strip is the handle — a press anywhere on it that
- *     is not one of the icons, the way a title bar behaves — and the main
- *     process follows the cursor while the pointer is down.
+ *  2. Move the window. The bar is the handle — a press anywhere on it that is
+ *     not one of the icons — and the main process follows the cursor while the
+ *     pointer is down.
  *
  *  3. Decide how long a message stays. Every message fades by itself — there
  *     is no close button — so the time is what has to be right: long enough to
@@ -42,24 +40,18 @@ const MS_PER_CHAR = 55;
  * (and the view shrinks) only once it has finished fading. */
 const FADE_OUT_MS = 450;
 
-/* `.chrome`'s inset from the top-right corner (controls.css), and the room the
- * notice's shadow needs beyond the pill itself. The strip is as tall as the
- * inset plus the icons, and the two are what `fitNotice` has to leave for. */
+/* `.chrome`'s inset from the right edge (controls.css), and the room the
+ * notice's shadow needs beyond the pill itself. */
 const MARGIN = 6;
 const SHADOW_ROOM = 8;
 
 let dismissTimer = null;
 let fadeTimer = null;
 
-/* Only the height: the strip is as wide as the window, because dragging it is
- * the point and a drag surface that stopped partway along the top would be the
- * grip again with no glyph on it. The height is `.chrome`'s bottom edge — its
- * 6px inset included — rather than its height plus two margins, so the strip
- * ends where the icons do and the site keeps every row below them. */
+/* With no notice the bar is the whole view. The main process holds the bar's
+ * height as the floor, so 0 is "just the bar". */
 function reportHeight() {
-  const box = chrome.getBoundingClientRect();
-  const shadow = notice.hidden ? 0 : SHADOW_ROOM;
-  api.reportHeight(box.bottom + shadow);
+  api.reportHeight(notice.hidden ? 0 : chrome.getBoundingClientRect().bottom + SHADOW_ROOM);
 }
 
 new ResizeObserver(reportHeight).observe(chrome);
@@ -121,11 +113,11 @@ const NOTICE_MIN = 120;
 /* The notice's own margin-right in controls.css. */
 const NOTICE_GAP = 4;
 
-/* The notice grows the row leftwards along the strip, so it is narrowed to the
+/* The notice grows the row leftwards along the bar, so it is narrowed to the
  * room the icons leave in the window rather than being allowed to run off the
  * left edge. `pinButton` is the leftmost icon, so the row's right edge back to
  * it is what the icons occupy. The two margins are `.chrome`'s own inset on the
- * right and the same again as breathing room on the left, where the strip is
+ * right and the same again as breathing room on the left, where the bar is
  * flush with the window rather than inset. */
 function fitNotice(windowWidth) {
   const row = document.getElementById('row');
@@ -158,7 +150,7 @@ pinButton.addEventListener('click', () => {
 
 /* ---- Moving the window ----
  *
- * The whole strip is the handle. `body` fills the view, so the listener goes
+ * The whole bar is the handle. `body` fills the view, so the listener goes
  * there and the icons are excluded by their own element rather than by
  * geometry — a button that moves or is added later needs no second list.
  * `closest` rather than `event.target === button` because the press lands on

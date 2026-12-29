@@ -339,14 +339,8 @@ export default function Header() {
 
   return (
     <>
-    {/* `pt-9` in the companion: its window is dragged by an invisible 34px strip
-        across the top, which takes every press on it, so the first row starts
-        below (docs/desktop-companion.md). */}
     <aside
-      className={cn(
-        "site-sidebar sticky top-0 z-30 flex h-screen w-16 md:w-60 shrink-0 flex-col gap-0.5 overflow-y-auto sidebar-scroll bg-sidebar px-2 md:px-3 py-4 text-sidebar-foreground",
-        desktop && "pt-9",
-      )}
+      className="site-sidebar sticky top-0 z-30 flex h-screen w-16 md:w-60 shrink-0 flex-col gap-0.5 overflow-y-auto sidebar-scroll bg-sidebar px-2 md:px-3 py-4 text-sidebar-foreground"
     >
       {/* Resume, the rail's first row. Its slot is held (one nav row tall) while
           the last-document lookup is in flight, so the nav below does not shift

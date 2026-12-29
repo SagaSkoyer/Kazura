@@ -298,7 +298,7 @@ if (!protocol) {
 
 /* ---- The site's colour scheme ----
  *
- * The window's corner controls sit on the site's page, so they wear its
+ * The window's title bar sits against the site's page, so it wears its
  * colours. The page cannot be asked (it exposes nothing), so this reads the
  * class the site's own colour-scheme provider sets on <html> and reports
  * which of the two it is — one fixed word, never anything the page said.

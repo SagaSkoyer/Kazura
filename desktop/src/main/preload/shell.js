@@ -1,7 +1,7 @@
 'use strict';
 
-/* Preload for the window's corner controls — the one view of our own laid
- * over the site.
+/* Preload for the window's title bar — the one view of our own beside the
+ * site.
  *
  * Local content, so it gets a real API, but still a named one: it can ask for
  * the handful of things the window does and nothing else.

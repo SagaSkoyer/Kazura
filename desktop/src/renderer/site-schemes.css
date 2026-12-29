@@ -4,7 +4,7 @@
  * rather than a strip of utility, so they take the site's palette instead of
  * the retired warm Dark block in tokens.css.
  *
- *   controls.html  lies ON the site's own page, so it takes whichever scheme
+ *   controls.html  sits against the site's own page, so it takes whichever scheme
  *                  that page is showing. The site preload reports it
  *                  (`kazura:scheme`) and controls.js sets `data-scheme` on
  *                  its <html>.
@@ -61,7 +61,7 @@
 }
 
 /* eReader - Contrast: white, black and #7D7D7D as the one grey. Reached only
-   by the corner controls, which are told which scheme the page under them is
+   by the title bar, which is told which scheme the page under it is
    showing; the aligner never sets `data-scheme`. */
 :root[data-scheme='contrast'] {
   color-scheme: light;
