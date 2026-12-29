@@ -745,7 +745,7 @@ The last row of the sidebar's Tools section, desktop only. A folder of videos an
 in; each video comes out in the output folder with its own subtitle identified,
 retimed by up to three engines and muxed in as a selectable track.
 
-    videos\ + subs\  ->  listen to 5 min of each video   (faster-whisper)
+    videos\ + subs\  ->  listen to the whole of each video (faster-whisper)
                      ->  character-match the transcript against every subtitle
                      ->  retime the winner against the video's audio
                          (alass / ffsubsync / autosubsync)
