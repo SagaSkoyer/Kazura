@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 
+import { useAuth } from "@/contexts/AuthContext";
 import {
   closeDesktopAligner,
   isDesktopCompanion,
@@ -12,8 +13,9 @@ import {
  * This page is an empty pane. The aligner is folder paths and a long local
  * process, and this is remote content, so the app draws it: a local view laid
  * over everything right of the sidebar (desktop/src/main/aligner.js). All this
- * does is say where that pane starts, and get out from under the view when
- * something of the site's own has to be seen over it. */
+ * does is say where that pane starts and which language is being studied, and
+ * get out from under the view when something of the site's own has to be seen
+ * over it. */
 
 /* What the site opens across the pane: the language menu, a dialog, a toast. */
 const OVER_PANE =
@@ -21,6 +23,7 @@ const OVER_PANE =
 
 export default function AlignSubtitles() {
   const desktop = isDesktopCompanion();
+  const language = useAuth().user?.lastLanguage ?? undefined;
   const slot = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -32,7 +35,8 @@ export default function AlignSubtitles() {
 
     /* The sidebar is a rail or a column depending on the width, so the pane
        is measured, and measured again whenever it changes size. */
-    const place = () => openDesktopAligner(pane.getBoundingClientRect().left / window.innerWidth);
+    const place = () =>
+      openDesktopAligner(pane.getBoundingClientRect().left / window.innerWidth, language);
     const resized = new ResizeObserver(place);
     resized.observe(pane);
     place();
@@ -59,7 +63,7 @@ export default function AlignSubtitles() {
       root.classList.remove("aligner-pane");
       closeDesktopAligner();
     };
-  }, [desktop]);
+  }, [desktop, language]);
 
   return (
     <div ref={slot}>

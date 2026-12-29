@@ -204,15 +204,16 @@ export function openDesktopPlayer(): void {
 
 /**
  * Show the companion's subtitle aligner in this page's main pane, which starts
- * at `left` (a fraction of the viewport). Sent again whenever that moves.
+ * at `left` (a fraction of the viewport), opening on the studied `language`.
+ * Sent again whenever either changes.
  *
- * Where the pane is is all that crosses. The aligner is three folder paths and
+ * That is all that crosses. The aligner is three folder paths and
  * a long local process, and this page is remote content — so what fills the
  * pane is a local view of the app's with its own preload. See
  * `@/pages/align-subtitles` and the header of `desktop/src/main/aligner.js`.
  */
-export function openDesktopAligner(left: number): void {
-  postToHost(PAGE_OPEN_ALIGNER, { left });
+export function openDesktopAligner(left: number, language?: string): void {
+  postToHost(PAGE_OPEN_ALIGNER, { left, language });
 }
 
 /** Hide it. A run in it carries on, and is there on the way back. */

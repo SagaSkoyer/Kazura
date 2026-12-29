@@ -339,28 +339,24 @@ opening.**
 **One: the flag SVGs.**
 They keep their own hues at `filter: saturate(0.5)` on every surface — the
 site's `.flag-svg` rule in `client/src/index.css` and the extension's four flag surfaces, `popup.css`, `mined.css`,
-`player.css` and `content.css`, where the same filter replaced a
+`player.css` and `content.css`, and the aligner's language picker (`aligner.css`), where the same filter replaced a
 `grayscale(1)` and keeps its `opacity: 0.8`. A flag is a national mark rather
 than UI accent; the half strength is what keeps it a quiet mark beside monochrome chrome
-instead of a bold sticker. The five copies of that value are one decision —
+instead of a bold sticker. The six copies of that value are one decision —
 change them in the same commit. Nothing else on any surface gets this
 treatment: an accent that wants colour is still the question below.
 
-**Two: the desktop aligner's match percentage** — green at 20% and over, amber
-at 10–20%, declared as `--match-good` / `--match-fair` on `.results` in
-`desktop/src/renderer/aligner.css`. Asked for explicitly, and narrower than
-the flags: they keep their hues on five surfaces, these two inks exist on one.
-It holds because that number is read as a traffic light down a column of
-twenty-six episodes rather than as a figure, and three bands of one grey
-cannot carry it. The aligner is a local view of the companion's own, drawn
-beside the site's sidebar but never rendered by kazura.io, so the tokens are
-scoped to that one table and nothing in `client/src`, the extension or the
-player may use them. On eReader - Contrast they stand down and the bands are
-told by weight. The two values are
-already in the product (`player.css`'s `--amber`, and the brand green at the
-lighter step that file uses over video) and are matched on contrast against
-the page ground so neither band shouts louder. The bottom band deliberately has no
-third hue. Reasoning in full in the stylesheet and in
+**Two: the desktop aligner's status icons** — a green check, a yellow warning
+and a red alert, declared as `--status-good` / `--status-check` / `--status-bad`
+on `.page` in `desktop/src/renderer/aligner.css`. Asked for explicitly, red
+included, and narrower than the flags: these three inks exist on one surface.
+It holds because the status is read as a traffic light down a column of
+twenty-six episodes. The aligner is a local view of the companion's own, drawn
+beside the site's sidebar but never rendered by kazura.io, so the inks are
+scoped to it and nothing in `client/src`, the extension or the player may use
+them. **The shape carries the status and the ink repeats it**: on eReader -
+Contrast all three stand down to the text ink and it still reads, so never
+replace the icons with coloured dots. Reasoning in the stylesheet and in
 `docs/desktop-companion.md`.
 
 So do **not** introduce a new colour on your own — not a hex or hsl literal,
@@ -1514,8 +1510,8 @@ outside this one, so nothing enforces it.
 **The track names and their order are the app's own**, deliberately not the
 retimer's: `Aligned (method 1)` is ffsubsync, `(method 2)` alass, `(method 3)`
 autosubsync, plus `Untimed-Original`. `ENGINE_ORDER` / `ENGINE_LABELS` in
-`align_subs.py` are the one declaration; the rows in `aligner.html` and
-`ENGINES` in `aligner.js` follow it.
+`align_subs.py` are the one declaration; `METHODS` in `renderer/aligner.js`
+follows it.
 
 **The video player has an align button too, and only on the desktop.** Left of
 the robot, it aligns the primary track against the audio with all three methods
@@ -1561,10 +1557,10 @@ heard anywhere in the video. Four rules hold it together:
 - **The GAP decides acceptance, not the score, and the numbers are measured
   over two shows.** 18 Pokemon episodes × 117 candidates plus 3 Cautious Hero
   × 12, each also scored against a folder its own subtitle had been removed
-  from — 22 positives, 23 negatives. A correct pairing scored 15.4–47.3% and
-  stood 14.2–44.0 points and 7.5–23× clear of the runner-up; a wrong one scored
-  1.0–3.6% and stood 0.0–1.5 points and 1.02–2.55× clear. **Every axis separates
-  on its own**, so `MIN_SCORE` (8%), `MIN_MARGIN` (6) and `MIN_SCORE_RATIO` (4)
+  from — 22 positives, 23 negatives. A correct pairing scored 23.7–56.8% and
+  stood 22.1–55.6 points and 10.3–48× clear of the runner-up; a wrong one scored
+  0.3–3.4% and stood 0.0–0.6 points and 1.00–1.54× clear. **Every axis separates
+  on its own**, so `MIN_SCORE` (10%), `MIN_MARGIN` (8) and `MIN_SCORE_RATIO` (3)
   each sit between the regimes and all three must pass — a rule resting on one
   feature is one unusual show away from failing. **Do not reintroduce an
   "accept on a high enough score alone" route.** Two calibrations died that
@@ -1603,17 +1599,17 @@ its own preload (`src/main/aligner.js`, `showPane` in `floating-window.js`).
 its own again, and do not add a page message that carries a path.** The three
 there are say where the pane starts (`open-aligner`), that the page has gone
 (`close-aligner`), and that a menu of the site's needs to be on top
-(`aligner-overlay`). `pickFolder` (the OS picker) is the only thing that mints a
-path. Leaving the page hides the view and a run carries on; only Cancel and
+(`aligner-overlay`). `pickFolder` (the OS picker) is the only thing that takes
+a path from the user; the main process holds the folders and adds the default
+`Aligned` one, and the renderer never sends a path at all. Leaving the page hides the view and a run carries on; only Cancel and
 closing the app stop it.
 
 Being local is not licence to look local. It is built from the site's own pieces
 and nothing else: a serif page title, the Settings page's grouped rows
-(`client/src/components/desktop-app.tsx`) with the popup's switch, the
-dictionary row's progress bar, and the popup's analyzer-download banner for
-the one-time toolchain install. It has no app bar, because the site's sidebar is
+(`client/src/components/desktop-app.tsx`) with its switch and its Advanced fold,
+and the dictionary row's progress bar. It has no app bar, because the site's sidebar is
 beside it. The one thing it does not take from the site
-is the match percentage's two band inks — see the colour section above, which
+is the three status inks — see the colour section above, which
 is where that exception is recorded. It wears whichever scheme the site is showing,
 over `tokens.css`, and loads Inter and Literata
 from the extension's own `fonts/ui.css`, out of the copy electron-builder

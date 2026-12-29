@@ -35,6 +35,7 @@ const { WebContentsView, dialog, ipcMain, shell } = require('electron');
 const floatingWindow = require('./floating-window');
 const pythonEnv = require('./python-env');
 const settings = require('./settings');
+const { languageCode } = require('../shared/align-view');
 
 const PRELOAD = path.join(__dirname, 'preload', 'aligner.js');
 const PAGE = path.join(__dirname, '..', 'renderer', 'aligner.html');
@@ -44,6 +45,9 @@ const BACKGROUND = { mono: '#101010', contrast: '#FFFFFF' };
 
 let view = null;
 let child = null;
+/* The code of the language the site says is being studied; what the view's
+ * language picker opens on. */
+let studied = null;
 
 /* ------------------------------------------------------------------ *
  * The view
@@ -56,15 +60,20 @@ function send(channel, payload) {
 /**
  * Show the aligner in the site's main pane, which starts at `left` (a fraction
  * of the site's viewport). Sent again when that moves, so this must be cheap
- * and must not reload anything.
+ * and must not reload anything. `language` is the studied language's name.
  *
  * There is one view, kept for the life of the window: leaving the page hides it
  * (`floatingWindow.hidePane`) and a run carries on, so coming back finds the
  * folders, the progress and the results as they were.
  */
-function open(left) {
+function open(left, language) {
   const host = floatingWindow.get();
   if (!host || host.isDestroyed()) return null;
+  const code = languageCode(language);
+  if (code && code !== studied) {
+    studied = code;
+    send('aligner:language', code);
+  }
   if (!view) {
     const { scheme } = floatingWindow.state();
     view = new WebContentsView({
@@ -94,6 +103,63 @@ function open(left) {
   }
   floatingWindow.showPane(view, left);
   return view;
+}
+
+/* ------------------------------------------------------------------ *
+ * The folders and options
+ *
+ * Held here and in settings.json, never by the renderer: it asks for a folder to
+ * be picked and is told what the folders now are, and a job it starts carries no
+ * path at all.
+ * ------------------------------------------------------------------ */
+
+const FOLDERS = {
+  videoDir: 'Choose the folder with your videos',
+  subsDir: 'Choose the folder with your subtitles',
+  outputDir: 'Choose where the finished videos should go',
+};
+const OPTIONS = ['method', 'otherMethods', 'saveSubtitles', 'condensedAudio', 'condensedPadding'];
+
+/* Where the last run wrote, for "Open folder". */
+let lastOutput = null;
+
+function remember(patch) {
+  settings.update({ aligner: { ...settings.get().aligner, ...patch } });
+}
+
+/** The folders as a run would use them. `null` subtitles are with the videos. */
+function folders() {
+  const { videoDir, subsDir, outputDir } = settings.get().aligner;
+  return {
+    videoDir,
+    subsDir,
+    outputDir: outputDir || (videoDir && path.join(videoDir, 'Aligned')),
+  };
+}
+
+/* A remembered folder can be gone by the next launch: a drive unplugged, a season
+ * deleted. Without the videos the other two mean nothing. */
+function forgetMissing() {
+  const { videoDir, subsDir, outputDir } = settings.get().aligner;
+  if (videoDir && !fs.existsSync(videoDir)) {
+    remember({ videoDir: null, subsDir: null, outputDir: null });
+    return;
+  }
+  if (subsDir && !fs.existsSync(subsDir)) remember({ subsDir: null });
+  if (outputDir && !fs.existsSync(outputDir)) remember({ outputDir: null });
+}
+
+function choose(which, folder) {
+  const { videoDir } = settings.get().aligner;
+  if (which === 'videoDir') {
+    /* Another season's subtitles and output belong to that season. */
+    const moved = videoDir && videoDir !== folder;
+    remember({ videoDir: folder, ...(moved ? { subsDir: null, outputDir: null } : {}) });
+  } else if (which === 'subsDir') {
+    remember({ subsDir: folder === videoDir ? null : folder });
+  } else {
+    remember({ outputDir: folder });
+  }
 }
 
 /* ------------------------------------------------------------------ *
@@ -304,23 +370,39 @@ function warm() {
  * ------------------------------------------------------------------ */
 
 function register() {
-  /* A folder, chosen by the user in the OS picker. The renderer never sends a
-     path it made up: every path in a job came back from here. */
-  ipcMain.handle('aligner:pick-folder', async (_event, { title, defaultPath } = {}) => {
+  /* A folder, chosen by the user in the OS picker. The renderer names which one
+     it wants and is answered with all three as they now stand, or null when the
+     picker was cancelled. */
+  ipcMain.handle('aligner:pick-folder', async (_event, which) => {
+    if (!Object.hasOwn(FOLDERS, which)) return null;
+    const current = settings.get().aligner;
     const result = await dialog.showOpenDialog(floatingWindow.get(), {
-      title: title || 'Choose a folder',
-      defaultPath: defaultPath || undefined,
+      title: FOLDERS[which],
+      defaultPath: current[which] || current.videoDir || undefined,
       properties: ['openDirectory', 'createDirectory'],
     });
-    return result.canceled ? null : result.filePaths[0];
+    if (result.canceled || !result.filePaths[0]) return null;
+    choose(which, result.filePaths[0]);
+    return folders();
+  });
+
+  ipcMain.on('aligner:set-options', (_event, patch) => {
+    if (!patch || typeof patch !== 'object') return;
+    remember(Object.fromEntries(OPTIONS.filter((key) => key in patch).map((key) => [key, patch[key]])));
   });
 
   /* Does the one-time install still have to happen? Asked as the view
      paints, so the Install panel is up before the user presses anything. */
-  ipcMain.handle('aligner:status', () => ({
-    installNeeded: pythonEnv.installNeeded(),
-    subLang: settings.get().ocrLanguage || 'ja',
-  }));
+  ipcMain.handle('aligner:status', () => {
+    forgetMissing();
+    const current = settings.get().aligner;
+    return {
+      installNeeded: pythonEnv.installNeeded(),
+      language: studied || 'ja',
+      folders: folders(),
+      options: Object.fromEntries(OPTIONS.map((key) => [key, current[key]])),
+    };
+  });
 
   ipcMain.handle('aligner:install', async () => {
     try {
@@ -331,22 +413,21 @@ function register() {
     }
   });
 
-  /* The first video's audio tracks, for the track dropdown. Runs the install
-     first if it has not happened — picking a track is the first thing the user
-     does, so it is also the natural moment to pay for the toolchain. */
-  ipcMain.handle('aligner:probe', async (_event, job) => {
+  /* Every video's audio tracks, for the track picker. Joins the install when it
+     has not finished: ffprobe may come with it. */
+  ipcMain.handle('aligner:probe', async () => {
     try {
       const env = await prepare((progress) => send('aligner:install-progress', progress));
       let answer = null;
-      await runPython('probe', { ...job, tools: env.tools, _env: env }, {
+      await runPython('probe', { videoDir: folders().videoDir, tools: env.tools, _env: env }, {
         onEvent: (message) => {
           if (message.event === 'probe') answer = message;
           else send('aligner:event', message);
         },
       });
-      return answer || { tracks: [], videos: 0 };
+      return answer || { error: 'The videos could not be read.' };
     } catch (error) {
-      return { tracks: [], videos: 0, error: error.message };
+      return { error: error.message };
     }
   });
 
@@ -354,10 +435,12 @@ function register() {
     if (child) return { ok: false, message: 'A run is already in progress.' };
     try {
       const env = await prepare((progress) => send('aligner:install-progress', progress));
-      send('aligner:event', { event: 'started' });
+      const chosen = folders();
+      lastOutput = chosen.outputDir;
+      send('aligner:event', { event: 'started', outputDir: lastOutput });
       const { code, cancelled } = await runPython(
         'run',
-        { ...job, tools: env.tools, modelDir: env.modelDir, _env: env },
+        { ...job, ...chosen, tools: env.tools, modelDir: env.modelDir, _env: env },
         { onEvent: (message) => send('aligner:event', message) },
       );
       send('aligner:event', { event: 'finished', code, cancelled: Boolean(cancelled) });
@@ -371,11 +454,10 @@ function register() {
 
   ipcMain.handle('aligner:cancel', () => cancel());
 
-  /* "Open output folder". `openPath` on a directory is Explorer; a file would
-     launch whatever is registered for it, which is why only folders get here. */
-  ipcMain.handle('aligner:reveal', async (_event, target) => {
-    if (typeof target !== 'string' || !target) return false;
-    await shell.openPath(target);
+  /* "Open folder": the last run's, in Explorer. */
+  ipcMain.handle('aligner:reveal', async () => {
+    if (!lastOutput) return false;
+    await shell.openPath(lastOutput);
     return true;
   });
 }

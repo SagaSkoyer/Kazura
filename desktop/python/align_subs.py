@@ -36,7 +36,7 @@ STDOUT IS THE PROTOCOL. One JSON object per line, nothing else — every human
 that may write to it.
 
 Usage:
-    python align_subs.py probe   < job.json    # audio tracks of the first video
+    python align_subs.py probe   < job.json    # audio tracks of every video
     python align_subs.py run     < job.json    # the whole pipeline
     python align_subs.py single  < job.json    # one subtitle, one video, no mux
 """
@@ -109,7 +109,7 @@ ENGINE_LABELS = {
 }
 
 _LANG_NORM = {
-    "jpn": "ja", "eng": "en", "zho": "zh", "chi": "zh", "kor": "ko",
+    "jpn": "ja", "eng": "en", "zho": "zh", "chi": "zh", "cmn": "zh", "kor": "ko",
     "fre": "fr", "fra": "fr", "ger": "de", "deu": "de",
     "spa": "es", "ita": "it", "por": "pt", "rus": "ru", "hin": "hi",
 }
@@ -203,9 +203,9 @@ def recommended_ordinal(streams: list, sub_lang: str):
 def resolve_audio_index(streams: list, ordinal, sub_lang: str):
     """The absolute stream index to align against, by the retimer's rules.
 
-    `ordinal` is a 1-based position among the AUDIO tracks, chosen once in the
-    window and applied to every video — a file with fewer tracks than that falls
-    back to language, then to the first track, rather than being skipped.
+    `ordinal` is a 1-based position among this video's AUDIO tracks. A file with
+    fewer tracks than that falls back to language, then to the first track,
+    rather than being skipped.
     """
     if not streams:
         return None
@@ -392,6 +392,10 @@ DUPLICATE_OVERLAP = 0.5
 #: band that is accepted and flagged rather than silently taken.
 TIE_NOTE_MARGIN = 20.0
 
+#: Accepted, but scoring under this is flagged too. Just under the weakest
+#: correct pairing measured (23.7%), so a flag should be rare.
+GOOD_SCORE = 20.0
+
 
 def normalize_for_match(text: str) -> str:
     """Strip everything that is a notation choice rather than speech.
@@ -484,6 +488,7 @@ class Transcriber:
                     download_root=str(self.download_root),
                 )
                 log(f"speech model {self.model_name} loaded on {device}/{compute}")
+                emit("stage", stage="transcribe", message="Listening…")
             except Exception as error:
                 log(f"{device} is unavailable ({error})", "info")
                 self._at += 1
@@ -677,6 +682,16 @@ def accept(best: float, runner_up: float) -> bool:
     )
 
 
+def is_confident(best: float, runner_up: float) -> bool:
+    """Whether an accepted pairing is one nobody needs to look at.
+
+    The window's green check, against the yellow warning an accepted pairing
+    gets otherwise. The rule lives here, beside `accept`, so the window holds no
+    thresholds of its own.
+    """
+    return best >= GOOD_SCORE and (best - runner_up) >= TIE_NOTE_MARGIN
+
+
 def match_subtitles(videos: list, subs: list, plan: dict, transcriber: Transcriber,
                     work_root: Path) -> dict:
     """{video path -> (subtitle path, score dict, scores for every candidate)}.
@@ -711,6 +726,7 @@ def match_subtitles(videos: list, subs: list, plan: dict, transcriber: Transcrib
 
     scores = {}
     for n, video in enumerate(videos, 1):
+        emit("working", phase="match", video=video.name, n=n, total=len(videos))
         transcript = listen(video, plan[video], transcriber, work_root,
                             label=f"({n}/{len(videos)})")
 
@@ -761,6 +777,7 @@ def match_subtitles(videos: list, subs: list, plan: dict, transcriber: Transcrib
                 video=video.name,
                 sub=None,
                 percent=round(best, 1),
+                runnerUp=round(rows[1]["percent"], 1) if len(rows) > 1 else None,
                 note="no subtitle in the folder matched this video",
             )
             continue
@@ -776,7 +793,8 @@ def match_subtitles(videos: list, subs: list, plan: dict, transcriber: Transcrib
             percent=round(row["percent"], 1),
             matched=row["matched"],
             considered=row["considered"],
-            runnerUp=round(runner, 1),
+            runnerUp=round(runner, 1) if len(rows) > 1 else None,
+            confident=is_confident(row["percent"], runner),
             note=note,
         )
     return assigned
@@ -1076,41 +1094,49 @@ def apply_tools(job: dict) -> dict:
     return tools
 
 
-def do_probe(job: dict) -> int:
-    """Answer with the first video's audio tracks, for the window's dropdown."""
-    apply_tools(job)
-    video_dir = Path(job["videoDir"])
-    videos = sorted_media(video_dir, MEDIA_EXTS)
-    if not videos:
-        emit("probe", videos=0, tracks=[], recommended=None)
-        return 0
-    sub_lang = job.get("subLang") or "ja"
-    try:
-        info = probe(videos[0])
-    except Exception as error:
-        emit("probe", videos=len(videos), tracks=[], recommended=None, error=str(error))
-        return 0
-    streams = audio_streams_of(info)
+#: What a container writes when it does not know the language.
+_NO_LANG = {"", "und", "mis", "mul", "zxx", "unk"}
+
+
+def describe_audio(info: dict) -> list:
+    """One video's audio tracks, as the window needs them to choose one."""
     tracks = []
-    for i, s in enumerate(streams, 1):
+    for i, s in enumerate(audio_streams_of(info), 1):
         tags = s.get("tags", {})
+        tag = (tags.get("language") or "").lower()
         tracks.append({
             "ordinal": i,
-            "index": s.get("index"),
-            "language": tags.get("language", "und"),
+            "lang": None if tag in _NO_LANG else norm_lang(tag),
             "title": tags.get("title", ""),
-            "codec": s.get("codec_name", "?"),
+            "codec": s.get("codec_name", ""),
             "channels": s.get("channels"),
             "default": bool(s.get("disposition", {}).get("default")),
-            "matchesSubLang": track_matches_sub_lang(s, sub_lang),
         })
-    emit(
-        "probe",
-        videos=len(videos),
-        sample=videos[0].name,
-        tracks=tracks,
-        recommended=recommended_ordinal(streams, sub_lang),
-    )
+    return tracks
+
+
+def do_probe(job: dict) -> int:
+    """Answer with the audio tracks of every video in the folder.
+
+    Every video and not a sample: a season put together from two releases has its
+    tracks in two orders, and one position applied to all of it listens to the
+    wrong language in half. A file that cannot be read is left out of `files`.
+    """
+    from concurrent.futures import ThreadPoolExecutor
+
+    apply_tools(job)
+    videos = sorted_media(Path(job["videoDir"]), MEDIA_EXTS)
+
+    def read(video: Path):
+        try:
+            return {"video": video.name, "tracks": describe_audio(probe(video))}
+        except Exception as error:  # noqa: BLE001 — the other videos still count
+            log(f"could not read {video.name}: {error}", "warn")
+            return None
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        files = [f for f in pool.map(read, videos) if f]
+    emit("probe", videos=len(videos), files=files)
     return 0
 
 
@@ -1121,7 +1147,9 @@ def do_run(job: dict) -> int:
     out_dir = Path(job["outputDir"])
     sub_dir = Path(job["subsDir"]) if job.get("subsDir") else video_dir
     sub_lang = job.get("subLang") or "ja"
-    ordinal = job.get("audioTrack") or None
+    # {video name -> 1-based audio track}, exactly what the window showed. A
+    # video that is not in it (added since) is resolved by language.
+    ordinals = job.get("audioTracks") or {}
     engines_cfg = {k: int(job.get("engines", {}).get(k, 0)) for k in ENGINE_ORDER}
     save_subtitles = bool(job.get("saveSubtitles"))
     condensed = bool(job.get("condensedAudio"))
@@ -1167,15 +1195,19 @@ def do_run(job: dict) -> int:
                 info = probe(video)
             except Exception as error:
                 log(f"could not read {video.name}: {error}", "warn")
+                emit("video-done", video=video.name, status="failed",
+                     reason="the video could not be read")
                 continue
             streams = audio_streams_of(info)
             if not streams:
                 log(f"skipping {video.name}: it has no audio track.", "warn")
+                emit("video-done", video=video.name, status="failed",
+                     reason="it has no audio track")
                 continue
             plan[video] = {
                 "info": info,
                 "streams": streams,
-                "audio_index": resolve_audio_index(streams, ordinal, sub_lang),
+                "audio_index": resolve_audio_index(streams, ordinals.get(video.name), sub_lang),
                 # Not used for matching any more (the whole file is listened
                 # to); kept because it is free here and reads well in a log.
                 "duration": duration_of(info),
@@ -1202,6 +1234,7 @@ def do_run(job: dict) -> int:
             entry = plan[video]
             work = work_root / video.stem
             work.mkdir(parents=True, exist_ok=True)
+            emit("working", phase="retime", video=video.name, n=n, total=len(todo))
             emit(
                 "stage",
                 stage="retime",

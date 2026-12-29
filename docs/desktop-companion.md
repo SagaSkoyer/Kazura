@@ -90,7 +90,7 @@ shared, and two copies would drift.
 
 Each press is a page message (`PAGE_MESSAGES` in `src/shared/messages.js`, the
 same protocol as captured text): `open-player`, `open-aligner` with a
-`left`, `close-aligner`, `aligner-overlay` with `on`, `capture` with
+`left` and a `language`, `close-aligner`, `aligner-overlay` with `on`, `capture` with
 a `mode`, `desktop-state-request`, `desktop-settings-write` with a `patch`. The host
 answers with `desktop-state` — the settings the page shows, and the OCR engines
 available — on request and on every change, and with `desktop-status` so the
@@ -787,7 +787,7 @@ The last row of the sidebar's Tools section, desktop only. A folder of videos an
 in; each video comes out in the output folder with its own subtitle identified,
 retimed by up to three engines and muxed in as a selectable track.
 
-    videos\ + subs\  ->  listen to 5 min of each video   (faster-whisper)
+    videos\ + subs\  ->  listen to the whole of each video (faster-whisper)
                      ->  character-match the transcript against every subtitle
                      ->  retime the winner against the video's audio
                          (alass / ffsubsync / autosubsync)
@@ -894,7 +894,8 @@ Four things about that are load-bearing:
   That redundancy is the point: a rule resting on one feature is one unusual
   show away from failing, and two earlier ones did exactly that.
   `TIE_NOTE_MARGIN` (20 pts) is higher than `MIN_MARGIN`, so there is a band
-  that is accepted *and* flagged to the user.
+  that is accepted *and* flagged to the user, as is one scoring under
+  `GOOD_SCORE` (20%). `is_confident` is that second rule.
 
   **Two earlier calibrations failed the same way: an absolute score depends on
   the show.** `MIN_SCORE = 40` with a 2.5×
@@ -976,7 +977,7 @@ fails loudly, while a broken match finishes the batch and puts the wrong
 subtitles on the right videos.
 
 `npm run test:aligner` is the view's own test (`test-electron/aligner.js`): where
-it is placed, what goes over it, and that leaving keeps it. It
+it is placed, the form, a run from its event stream, what goes over it, and that leaving keeps it. It
 fakes the toolchain rather than building one — an empty file where the venv's
 python goes is enough for `installNeeded()` to answer false, which is what stops
 the page starting a real 400 MB install as it loads — so it needs no venv, no
@@ -1006,7 +1007,8 @@ title bar (`showPane` in `floating-window.js`). Three messages, and none
 carries a path:
 
 * **`open-aligner`** with `left`, where the pane starts as a fraction of the
-  page's viewport. The page measures it, since the sidebar is a rail or a
+  page's viewport, and `language`, the name of the language being studied, which
+  the language picker opens on. The page measures `left`, since the sidebar is a rail or a
   column by width, and sends it again whenever it moves.
 * **`close-aligner`** when the page unmounts. A new document (a capture
   delivered to the Quick Reader, a reload) never runs that, so the host also
@@ -1026,13 +1028,18 @@ stop a run.
 |---|---|
 | `src/main/aligner.js` | the view, and the one place that talks to the worker |
 | `src/main/preload/aligner.js` | `window.aligner` — a named API, no `ipcRenderer` |
-| `src/renderer/aligner.*` | the form, the progress and the results table |
+| `src/renderer/aligner.*`, `flags.js` | the form, the run and what came of it |
+| `src/shared/align-view.js` | which audio track each video uses and which status it gets; pure, `test/align-view.test.js` |
 | `src/main/python-env.js` | the one-time toolchain install |
 | `python/align_subs.py` | the work |
 
-`pickFolder` is the only thing in that API that mints a path, and it is the OS
-picker — so every folder the worker touches is one the user pointed at. The
-worker refuses an output folder that is also an input folder, which would have
+`pickFolder` opens the OS picker, and it is the only thing in that API that
+reaches a path. The main process holds the three folders (`aligner` in
+`settings.json`, so they and the Advanced options outlive the app), tells the
+renderer what they are, and puts them into the job itself: **the renderer never
+sends a path**. The one path nobody picked is the default output, an `Aligned`
+folder inside the videos' own. Choosing a different video folder puts the other
+two back to their defaults, because they belonged to the last season. The worker refuses an output folder that is also an input folder, which would have
 ffmpeg reading and writing one path and would re-align an already-aligned copy
 on the next run.
 
@@ -1059,8 +1066,8 @@ Nothing Python is bundled. `src/main/python-env.js` builds a venv under
 sends `warm-aligner` (nothing but its type) and `warm()` in `aligner.js` starts
 the install 20 seconds later, once per launch, on Windows only. A failure there,
 such as no Python on the machine, is only logged. The window does the same check
-as it opens, behind a *one-time required dependency install (this may take a
-while)…* bar, because nothing in it works until the install has finished: it
+as it opens, behind a *Setting up, one time only* bar, because nothing in it runs
+until the install has finished (the folders can be chosen meanwhile): it
 joins an install already running, and retries and reports one that failed.
 
 **An interrupted install is redone, not repaired.** Quitting kills it
@@ -1113,65 +1120,64 @@ Five things here are deliberate:
 ffmpeg comes from PATH when the machine has it and from the alass release when
 it does not, so nothing else has to be installed by hand.
 
-### What the window offers
+### What the view shows
 
-* **Subtitles are in the same folder as the videos** — on by default. Unticking
-  it reveals a second folder picker.
-* **Audio track**, read from the first video and applied to every video by
-  position, preselected to the track tagged with the subtitle language. Many
-  releases put the English dub first *and* mark it default, and aligning
-  Japanese subtitles against an English dub gives wildly wrong timings — this
-  dropdown exists to prevent that, and it is the one setting worth checking
-  before a long run.
-* **Retiming methods**, each off / on / on-and-the-default-track — the
-  retimer's `0`/`1`/`2`, so `settings.txt` and this window describe a run the
-  same way. Every enabled method becomes its own track, so they can be compared
-  while watching and the best one kept. **ffsubsync holds the default track**:
-  it is the one the player opens on, and the one condensed audio is cut from.
-  The rows are in `ENGINE_ORDER`, which is what numbers the names; the radio is
-  what decides the primary. Switching the primary off hands the default track
-  to the first method still enabled, which is what the worker would do anyway.
-* **Also write a loose `.srt` per method** — off. The tracks are embedded
-  either way.
-* **Condensed audio** — **off by default**, with its padding (0.5s). A
-  speech-only mp3 per video cut from the default retimed track, the Condenser
-  technique. It re-cuts and re-encodes the whole episode, so it roughly doubles
-  a run.
+One of three things at a time: the form, the run, and what came of it.
+
+**The form** needs one folder. Subtitles default to the videos' own folder and
+output to a new `Aligned` folder inside it.
+
+* **Language**, what the videos are spoken in: the language whisper listens for,
+  the audio track is found by, and the embedded subtitles are tagged with. It
+  opens on the language being studied.
+* **Audio track** shows what will be listened to. Many releases put the English
+  dub first *and* mark it default, and aligning Japanese subtitles against it
+  gives wildly wrong timings. **Every video is probed and each gets its own
+  track** (`audioPlan`), because a season put together from two releases has its
+  tracks in two orders: the row reads *Track 2 in 10 videos, track 1 in 2 videos*,
+  and the job carries that map (`audioTracks`, file name to position), so what is
+  shown is what is used. When no track is labelled with the language and there is
+  a choice to make, the row warns and Align waits for one. A lone unlabelled
+  track is simply used.
+* **Advanced: Timing method**, the track the player opens on and the one
+  condensed audio is cut from. ffsubsync, `Method 1`, is the default. **Include
+  the other methods** embeds the rest as extra tracks to compare while watching.
+  Sent as the retimer's own `0`/`1`/`2`; exactly two of three cannot be asked for.
+* **Advanced: Also save .srt files**, off. The tracks are embedded either way.
+* **Advanced: Condensed audio**, off, with its padding (0.5s). A speech-only mp3
+  per video cut from the default track, the Condenser technique. It re-cuts and
+  re-encodes the whole episode, so it roughly doubles a run.
 
 Finished videos go straight into the output folder; condensed audio and loose
 subtitles go into an `other\` folder beside them, so the output folder stays
 something a media player can be pointed at.
 
-The results table is four columns and stays that way: the video, the subtitle
-it was paired with, the match percentage, and one status — `waiting`, `done`,
-`done — some methods failed`, `skipped`, or the reason it failed. It is read
-down a column of twenty-six episodes, so the status cell holds a phrase and
-nothing else.
+**A run** replaces the form. The worker's `working` events (`phase`, `video`, `n`,
+`total`) say which video it is on, and it has two steps: every video is listened
+to, then each is retimed. One that ends with nothing to report, such as a folder
+with no subtitles in it, goes back to the form with the reason beside the button.
 
-How far the default track moved — median shift, its range, and the share of
-cues agreeing with it — is the other answer to *did this actually work*, and
-it goes to the **log pane** as a `[shift]` line per video rather than into the
-row. It used to be a second line of numbers under every status, which is a
-diagnostic wearing a status column's clothes. Do not move it back.
+**The result** lists the videos to look at first (*Check these*, red before
+yellow), then the rest. How far the default track moved (median shift, range,
+agreement) goes to the **log** as a `[shift]` line per video, never into the row.
 
-**The match percentage is banded, and that band is the one place in the
-product a hue appears outside the flag SVGs.** It is read as a traffic light
-rather than as a figure:
+**Each video gets one of three icons, and its match percentage only on hover or
+focus.** A percentage in the row misleads: only exact runs of dialogue count, so a
+correct file scores 24–57% and looks like a failure.
 
-| Band | Ink | Why there |
+| Icon | Means | When |
 |---|---|---|
-| 20% and over | green, `hsl(110, 32%, 62%)` | the confident regime — every correct pairing measured scored 15.4–47.3% |
-| 10–20% | amber, `hsl(36, 75%, 58%)` | plausible, worth a glance before trusting it |
-| under 10% | no hue: the loud ink, bold | at or below `MIN_SCORE` (8%), where every wrong pairing measured sat (1.0–3.6%) |
+| green check, `hsl(110, 32%, 62%)` | saved | 20% or more, and at least 20 points clear of the next best file |
+| yellow warning, `hsl(36, 75%, 58%)` | saved, worth a look | accepted under either of those, or a timing method failed |
+| red alert, `hsl(4, 75%, 72%)` | nothing saved | `accept` refused every file, or the video failed on the way |
 
-The thresholds live in `matchBand()` in `renderer/aligner.js` and the two inks
-in `renderer/aligner.css`, which carries the full reasoning. Both values are
-already in the product (`extension/player.css`'s `--amber`, and the brand green
-at the lighter step that file uses over video) and sit within 0.05 of each
-other's contrast on `#252525`, so neither band shouts louder than the other.
-Keep that pairing. There is deliberately **no third hue** for the bottom band —
-red was not asked for, and against two coloured bands the achromatic loud ink
-is already the most emphatic thing in the column.
+The line between yellow and red is whether a video was written. `verdict()` in
+`shared/align-view.js` applies it, but every threshold is the worker's (`accept`,
+`is_confident`). The inks are the product's second colour exception, scoped to
+this view in `renderer/aligner.css`, and sit within 1.0 of each other's contrast
+on the panel so none shouts loudest. **The shape is the status and the ink repeats
+it**, which is what makes it hold for a colour-blind reader and on eReader -
+Contrast. Do not swap the icons for coloured dots.
 
 The speech model is fixed at `small` rather than offered. The transcript is
 never shown, embedded or kept: it exists only to rank candidate subtitle files,
@@ -1185,25 +1191,20 @@ is assembled from the site's pieces and introduces none of its own:
 
 | Part | What it is a copy of |
 |---|---|
-| page head | the Settings page's `text-2xl` serif title over the dashboard's muted lede |
+| page head | a page title with its icon (`PageTitle`, `pages/settings.tsx`) over a muted lede |
 | a section | the Settings page's grouped rows: an uppercase sans label over a borderless `.soft-panel` box of hairline-separated rows (`client/src/components/desktop-app.tsx`, the site's own Desktop-app group) |
-| toggles | `components/ui/switch.tsx`, via `.switch-input` in `extension/popup.css` |
-| buttons | the site's primary, and the dictionary list's ghost (`.dictbtn`) |
-| install banner | the popup's analyzer-download notice (`.analyzer-setup`) — the same kind of message, that something this needs is not on the device yet |
+| toggles | `components/ui/switch.tsx` |
+| Advanced, Log | the Settings page's Advanced fold |
+| buttons, pickers | the site's primary and soft buttons. A picker is a button with a menu under its row, not a `<select>`, whose options hold neither a flag nor a second line |
 | progress bar | the dictionary row's bar (`.dictrow__bar`), 3px and pill-ended |
 
 **It wears the scheme the site is showing, not the shared token block.**
 `renderer/tokens.css` carries the site's *retired* warm Dark scheme, so the view
 layers `renderer/site-schemes.css` over it, the same file the title bar
 takes. The scheme it opens under is in its URL, so there is no flash, and a
-change arrives as `pane:scheme`. On eReader - Contrast the match percentage's
-two inks stand down and the bands are told by weight. `BACKGROUND` in
+change arrives as `pane:scheme`. On eReader - Contrast the three status inks
+stand down to the text ink and the icons' shapes carry them. `BACKGROUND` in
 `src/main/aligner.js` is each scheme's `--ui-bg-primary`.
-
-**Neither scheme has an amber or a red**, so the results table marks a weak or
-missing match by weight and ink strength instead — `--primary-strong` and
-`font-weight: 600`. Do not reach for hue here; see the colour-scheme
-section of `CLAUDE.md`.
 
 **The UI faces are the extension's, not a copy.** `aligner.html` links
 `../../../extension/fonts/ui.css` — Inter and Literata, ~210 KB over six woff2

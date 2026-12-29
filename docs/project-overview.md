@@ -816,13 +816,13 @@ That also retired the comic-page exemption that existed only to escape it.
 **The flag SVGs keep a half-strength hue on every scheme and every surface.**
 `.flag-svg` in `index.css` carries `filter: saturate(0.5)` and nothing else — no shadow, glow or ring — and
 the extension's four flag surfaces (`popup.css` `.lang-flag`, `mined.css`
-`.lang-flag`, `player.css` `.playerlang__flag`, `content.css` `.s-flag-icon`)
+`.lang-flag`, `player.css` `.playerlang__flag`, `content.css` `.s-flag-icon`) and the desktop aligner's `.flag`
 carry the same `saturate(0.5)` over their existing `opacity: 0.8`, where it
 replaced a `grayscale(1)`. The reasoning: a flag is a national mark and not UI
 accent — it is the one element on the page whose whole job is to be recognised
 at a glance — and the one hued graphic the chrome itself draws. Half saturation is what keeps the exception from becoming a licence:
 recognisable, but quiet enough to sit beside monochrome chrome. Three
-consequences. The value lives in five files and is one decision, so change
+consequences. The value lives in six files and is one decision, so change
 them together. `filter` does not compose across rules, so the site's dark
 variant (`.color-scheme-dark .flag-svg, .color-scheme-mono .flag-svg`) repeats
 the saturate alongside its glow rather than inheriting it, and eReader -
@@ -2209,18 +2209,16 @@ onto them loses any status it was marking by hue — worse, Monochrome's muted
 ink is the same `#CFCFCF` as its foreground, so "muted versus normal" is not a
 distinction either. What is left is `--faint`, the body ink, and
 `--primary-strong` with weight, and most statuses are fine on that: the
-aligner's own row states are drawn exactly that way.
+aligner's running states are drawn exactly that way.
 
 The one place it was not enough is recorded as the product's second
-colour exception, beside the flag SVGs: the aligner's **match percentage**
-takes a green at 20%+ and an amber at 10-20% (`--match-good` /
-`--match-fair`, scoped to `.results` in `aligner.css`). It is read as a
-traffic light down a column of episodes rather than as a figure, so it needs
-three distinguishable bands and the greys give two. That is the shape such an
+colour exception, beside the flag SVGs: the aligner's **status icons** are green,
+yellow and red (`--status-*`, scoped to `.page` in `aligner.css`). They are read
+as a traffic light down a column of episodes. That is the shape such an
 exception has to have to be grantable at all: a surface kazura.io **never**
-renders, tokens scoped so no scheme can see them, values already
-in the product, and the user asked for it. Anything that fails one of those is
-still the question in `CLAUDE.md`, not a precedent.
+renders, tokens scoped so no scheme can see them, a shape that says the same
+thing without the colour, and the user asked for it. Anything that fails one of
+those is still the question in `CLAUDE.md`, not a precedent.
 
 ### The player's top bar takes the overlay's palette, not the player's own
 

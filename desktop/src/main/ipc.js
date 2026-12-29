@@ -134,7 +134,7 @@ function register({ onCapture = () => {}, onSettingsChanged = () => {}, onQuit =
     /* The /align-subtitles page. Showing, placing and hiding the aligner's
        view is all the page can ask for: its folders are chosen in the OS
        picker, in that view, and nothing about them comes from here. */
-    if (message.type === PAGE_MESSAGES.OPEN_ALIGNER) aligner.open(message.left);
+    if (message.type === PAGE_MESSAGES.OPEN_ALIGNER) aligner.open(message.left, message.language);
     if (message.type === PAGE_MESSAGES.CLOSE_ALIGNER) floatingWindow.hidePane();
     if (message.type === PAGE_MESSAGES.ALIGNER_OVERLAY) floatingWindow.setPaneOverlay(message.on === true);
     /* Someone is signed in: get its one-time install going in the background. */

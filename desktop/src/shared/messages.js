@@ -82,10 +82,10 @@ const PAGE_MESSAGES = {
   OPEN_PLAYER: 'open-player',
   /* The site's /align-subtitles page is on screen: show the aligner in its
    * main pane. Carries `left`, where that pane starts as a fraction of the
-   * page's viewport, and is sent again whenever that moves. Nothing else: the
-   * folders it works on are chosen in the OS picker, inside a local view of the
+   * page's viewport, and is sent again whenever that moves, and `language`,
+   * the name of the language being studied. Nothing else: the folders it works on are chosen in the OS picker, inside a local view of the
    * app's own, and never cross this bridge. */
-  OPEN_ALIGNER: 'open-aligner', // + left: 0..1
+  OPEN_ALIGNER: 'open-aligner', // + left: 0..1, language: 'Japanese'
   /* That page has gone. The view is hidden, and a run in it carries on. */
   CLOSE_ALIGNER: 'close-aligner',
   /* Whether a menu, dialog or toast of the page's is open. The aligner is a
