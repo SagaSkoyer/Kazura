@@ -351,10 +351,11 @@ at 10–20%, declared as `--match-good` / `--match-fair` on `.results` in
 the flags: they keep their hues on five surfaces, these two inks exist on one.
 It holds because that number is read as a traffic light down a column of
 twenty-six episodes rather than as a figure, and three bands of one grey
-cannot carry it. **It cannot reach a colour scheme**: the
-aligner is a local window of the companion's own, never rendered inside
-kazura.io, so the tokens are scoped to that one table and nothing in
-`client/src`, the extension or the player may use them. The two values are
+cannot carry it. The aligner is a local view of the companion's own, drawn
+beside the site's sidebar but never rendered by kazura.io, so the tokens are
+scoped to that one table and nothing in `client/src`, the extension or the
+player may use them. On eReader - Contrast they stand down and the bands are
+told by weight. The two values are
 already in the product (`player.css`'s `--amber`, and the brand green at the
 lighter step that file uses over video) and are matched on contrast against
 the page ground so neither band shouts louder. The bottom band deliberately has no
@@ -1577,30 +1578,33 @@ Whisper and the retiming engines **share one audio extraction** — the WAV
 the retiming half fails loudly, while a broken match finishes the batch and
 puts the wrong subtitles on the right videos.
 
-**The window is local, and that is the exception to "the site draws it".**
-Everything else the companion adds to the UI, the site draws — but the aligner
-is folder paths, a process that runs for tens of minutes and gigabytes of file
-I/O, and the embedded page is remote content. Putting it there would widen a
-bridge that carries a capture mode and a settings patch into one that accepts
-arbitrary filesystem paths and starts processes with them. So `open-aligner`
-carries nothing but its own type, like `open-player`, and `src/main/aligner.js`
-opens a window with its own preload. **Do not move the aligner's controls onto
-the site, and do not add a page message that carries a path.** `pickFolder` (the
-OS picker) is the only thing that mints one.
+**It fills the main pane, and it is still local: the exception to "the site
+draws it".** The sidebar row is a route, `/align-subtitles`, but
+`client/src/pages/align-subtitles.tsx` is an empty pane. The aligner is folder
+paths, a process that runs for tens of minutes and gigabytes of file I/O, and
+the embedded page is remote content, so what fills the pane is a local view with
+its own preload (`src/main/aligner.js`, `showPane` in `floating-window.js`).
+**Do not move the aligner's controls onto the site, do not give it a window of
+its own again, and do not add a page message that carries a path.** The three
+there are say where the pane starts (`open-aligner`), that the page has gone
+(`close-aligner`), and that a menu of the site's needs to be on top
+(`aligner-overlay`). `pickFolder` (the OS picker) is the only thing that mints a
+path. Leaving the page hides the view and a run carries on; only Cancel and
+closing the app stop it.
 
-Being local is not licence to look local. The window is built from the site's
-own pieces and nothing else: the brand block as an app bar, a serif
-page title, the Settings page's grouped rows
+Being local is not licence to look local. It is built from the site's own pieces
+and nothing else: a serif page title, the Settings page's grouped rows
 (`client/src/components/desktop-app.tsx`) with the popup's switch, the
 dictionary row's progress bar, and the popup's analyzer-download banner for
-the one-time toolchain install. The one thing it does not take from the site
+the one-time toolchain install. It has no app bar, because the site's sidebar is
+beside it. The one thing it does not take from the site
 is the match percentage's two band inks — see the colour section above, which
-is where that exception is recorded. It wears the site's Monochrome inks over
-`tokens.css` (see the token-block section above) and loads Inter and Literata
+is where that exception is recorded. It wears whichever scheme the site is showing,
+over `tokens.css`, and loads Inter and Literata
 from the extension's own `fonts/ui.css`, out of the copy electron-builder
 already ships as an extraResource — so no font is duplicated into `desktop/`.
 That last one needs `font-src 'self'` in `aligner.html`'s CSP; without it the
-faces are blocked silently and the window falls back to Georgia and Segoe UI.
+faces are blocked silently and the view falls back to Georgia and Segoe UI.
 
 **The aligner's Python dependencies are `desktop/python/requirements.txt`, and
 that file has nothing to do with `pyproject.toml`.** It is installed into a venv

@@ -1,28 +1,23 @@
 'use strict';
 
-/* Align Subtitles — the window, and the Python run behind it.
+/* Align Subtitles — the view, and the Python run behind it.
  *
- * The sidebar's second Video row. A folder of videos and a folder of subtitles
- * go in; each video comes out with its own subtitle identified, retimed by up
- * to three engines and muxed back in. The work itself is
- * `desktop/python/align_subs.py`; this file is the window around it and the
- * only thing that talks to it.
+ * A folder of videos and a folder of subtitles go in; each video comes out
+ * with its own subtitle identified, retimed by up to three engines and muxed
+ * back in. The work itself is `desktop/python/align_subs.py`; this file is the
+ * view around it and the only thing that talks to it.
  *
- * WHY THIS IS A WINDOW OF OURS AND NOT A PAGE ON THE SITE.
+ * WHY THIS IS A VIEW OF OURS AND NOT A PAGE ON THE SITE.
  *
- * Every other thing the companion adds to the UI, the site draws — the sidebar
- * rows, the Settings group — and `CLAUDE.md` is firm that the renderer holds
- * the window's own controls and the region picker and nothing else. This is
- * the case that genuinely does not fit: the aligner is three folder paths, a
- * long-running local process and a few gigabytes of file I/O, and the site is
- * REMOTE CONTENT. Drawing it there would mean widening the page bridge — which
- * today carries a capture mode and a settings patch, both re-checked against a
- * fixed list — into one that accepts arbitrary filesystem paths and starts
- * processes with them. That is not a reading surface being reimplemented; it
- * is a file tool that has no business behind a remote origin. So the sidebar
- * row is a message whose whole payload is its own type, exactly like Watch
- * Video, and the window it opens is local, with a preload that exposes a
- * named API and no `ipcRenderer`.
+ * It looks like one: the sidebar row is a route (`/align-subtitles`), and this
+ * is drawn in that route's main pane, in the same window. But every other
+ * thing the companion adds to the UI the site draws itself, and this is the
+ * case that does not fit. The aligner is three folder paths, a long-running
+ * local process and a few gigabytes of file I/O, and the site is REMOTE
+ * CONTENT. Drawing it there would mean widening the page bridge into one that
+ * accepts arbitrary filesystem paths and starts processes with them. So the
+ * page only says where its empty pane starts, and what fills the pane is local,
+ * with a preload that exposes a named API and no `ipcRenderer`.
  *
  * The run is a child process rather than work in this process on purpose: a
  * batch is tens of minutes of ffmpeg and speech recognition, and the main
@@ -33,74 +28,70 @@
 
 const { spawn } = require('child_process');
 const path = require('path');
-const { BrowserWindow, dialog, ipcMain, shell } = require('electron');
+const { WebContentsView, dialog, ipcMain, shell } = require('electron');
 
+const floatingWindow = require('./floating-window');
 const pythonEnv = require('./python-env');
 const settings = require('./settings');
 
 const PRELOAD = path.join(__dirname, 'preload', 'aligner.js');
 const PAGE = path.join(__dirname, '..', 'renderer', 'aligner.html');
-const ICON = path.join(__dirname, '..', 'assets', 'app.ico');
-/* `--bg` in site-schemes.css — the site's Monochrome ground, which is what
- * aligner.html paints with (it is a page of app chrome, not a strip of
- * utility; see that file's header). Set so the window does not flash white
- * before it paints, and not the warm `#201C18` of tokens.css, which would
- * flash brown instead. */
-const BACKGROUND = '#101010'; // --ui-bg-primary, extension/ui-tokens.css
+/* `--ui-bg-primary` in each of the site's schemes, so the pane does not flash
+ * white before it paints. */
+const BACKGROUND = { mono: '#101010', contrast: '#FFFFFF' };
 
-let win = null;
+let view = null;
 let child = null;
 
 /* ------------------------------------------------------------------ *
- * The window
+ * The view
  * ------------------------------------------------------------------ */
 
 function send(channel, payload) {
-  if (win && !win.isDestroyed()) win.webContents.send(channel, payload);
+  if (view && !view.webContents.isDestroyed()) view.webContents.send(channel, payload);
 }
 
-/** The sidebar's "Align Subtitles" and the tray item: one window of it. */
-function open() {
-  if (win && !win.isDestroyed()) {
-    if (win.isMinimized()) win.restore();
-    win.focus();
-    return win;
+/**
+ * Show the aligner in the site's main pane, which starts at `left` (a fraction
+ * of the site's viewport). Sent again when that moves, so this must be cheap
+ * and must not reload anything.
+ *
+ * There is one view, kept for the life of the window: leaving the page hides it
+ * (`floatingWindow.hidePane`) and a run carries on, so coming back finds the
+ * folders, the progress and the results as they were.
+ */
+function open(left) {
+  const host = floatingWindow.get();
+  if (!host || host.isDestroyed()) return null;
+  if (!view) {
+    const { scheme } = floatingWindow.state();
+    view = new WebContentsView({
+      webPreferences: {
+        preload: PRELOAD,
+        contextIsolation: true,
+        nodeIntegration: false,
+        sandbox: true,
+      },
+    });
+    view.setBackgroundColor(BACKGROUND[scheme]);
+    view.webContents.setWindowOpenHandler(({ url }) => {
+      if (/^https?:/.test(url)) shell.openExternal(url);
+      return { action: 'deny' };
+    });
+    /* It is one page. A file dropped on it would otherwise replace it, and
+       there is no way back short of restarting the app. */
+    view.webContents.on('will-navigate', (event) => event.preventDefault());
+    /* A muxing ffmpeg with nowhere to report is a few hundred megabytes written
+       into a folder the user has stopped watching, so the app closing is what
+       ends a run. */
+    host.once('closed', () => {
+      cancel();
+      view = null;
+    });
+    view.webContents.loadFile(PAGE, { query: { scheme } });
   }
-
-  win = new BrowserWindow({
-    width: 920,
-    height: 760,
-    minWidth: 680,
-    minHeight: 560,
-    useContentSize: true,
-    autoHideMenuBar: true,
-    backgroundColor: BACKGROUND,
-    icon: ICON,
-    title: 'Align Subtitles',
-    show: false,
-    webPreferences: {
-      preload: PRELOAD,
-      contextIsolation: true,
-      nodeIntegration: false,
-      sandbox: true,
-    },
-  });
-
-  win.once('ready-to-show', () => win.show());
-  /* A run outlives its window only if we let it, and a muxing ffmpeg with
-     nowhere to report is a few hundred megabytes written into a folder the
-     user has stopped watching. */
-  win.on('closed', () => {
-    cancel();
-    win = null;
-  });
-  win.webContents.setWindowOpenHandler(({ url }) => {
-    if (/^https?:/.test(url)) shell.openExternal(url);
-    return { action: 'deny' };
-  });
-
-  win.loadFile(PAGE);
-  return win;
+  floatingWindow.showPane(view, left);
+  return view;
 }
 
 /* ------------------------------------------------------------------ *
@@ -232,7 +223,7 @@ function register() {
   /* A folder, chosen by the user in the OS picker. The renderer never sends a
      path it made up: every path in a job came back from here. */
   ipcMain.handle('aligner:pick-folder', async (_event, { title, defaultPath } = {}) => {
-    const result = await dialog.showOpenDialog(win || undefined, {
+    const result = await dialog.showOpenDialog(floatingWindow.get(), {
       title: title || 'Choose a folder',
       defaultPath: defaultPath || undefined,
       properties: ['openDirectory', 'createDirectory'],
@@ -240,7 +231,7 @@ function register() {
     return result.canceled ? null : result.filePaths[0];
   });
 
-  /* Does the one-time install still have to happen? Asked as the window
+  /* Does the one-time install still have to happen? Asked as the view
      paints, so the Install panel is up before the user presses anything. */
   ipcMain.handle('aligner:status', () => ({
     installNeeded: pythonEnv.installNeeded(),

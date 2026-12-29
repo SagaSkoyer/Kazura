@@ -84,6 +84,7 @@ if (!protocol) {
     ocrRequestType,
     comicTypes = [],
     ocrReaderTypes = [],
+    alignerTypes = [],
   } = protocol;
 
   /* Set the moment the page announces itself. Until then the page is assumed
@@ -268,6 +269,13 @@ if (!protocol) {
       if (Number.isFinite(data.fy)) message.fy = data.fy;
       if (NAV_ACTIONS.includes(data.action)) message.action = data.action;
       if (typeof data.url === 'string' && data.url.length <= MAX_URL_CHARS) message.url = data.url;
+      return message;
+    }
+    /* The aligner's pane: where it starts, and whether the page needs to be on
+       top of it. Never a folder — see src/main/aligner.js. */
+    if (alignerTypes.includes(data.type)) {
+      if (Number.isFinite(data.left)) message.left = data.left;
+      if (typeof data.on === 'boolean') message.on = data.on;
       return message;
     }
     if (data.mode === 'read' || data.mode === 'lookup') message.mode = data.mode;

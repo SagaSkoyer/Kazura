@@ -1,6 +1,6 @@
 'use strict';
 
-/* Integration test for the Align Subtitles window, run inside Electron.
+/* Integration test for the Align Subtitles view, run inside Electron.
  *
  *     npm run test:aligner        (needs a display; xvfb-run on CI)
  *
@@ -13,7 +13,11 @@
  * the page kicking off a real ~400 MB install the moment it loads. Nothing here
  * runs python, so the fakes are never executed.
  *
- * What it is for: the window is mostly static markup driven by a handful of
+ * The site is a stub that posts the page half of the protocol, as
+ * `client/src/pages/align-subtitles.tsx` does: the view is shown, placed,
+ * raised over and hidden by real messages through the real preload.
+ *
+ * What it is for: the view is mostly static markup driven by a handful of
  * `hidden` toggles, and that is exactly the shape of thing that breaks without
  * failing. The bug this was written after shipped and was invisible in review —
  * `.panel` is `display: flex` and `.field` is `display: grid`, and an author
@@ -30,6 +34,7 @@
 
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const http = require('node:http');
 const os = require('node:os');
 const path = require('node:path');
 
@@ -62,6 +67,25 @@ function fakeToolchain() {
   );
 }
 
+/** The site: every path is an empty page that can post to the app. */
+function startSite() {
+  return new Promise((resolve) => {
+    const server = http.createServer((_request, response) => {
+      response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      response.end('<!doctype html><title>stub</title><body>');
+    });
+    server.listen(0, '127.0.0.1', () => resolve(server));
+  });
+}
+
+async function waitFor(predicate, label) {
+  const deadline = Date.now() + 8000;
+  while (!(await predicate())) {
+    if (Date.now() > deadline) throw new Error(`timed out waiting for ${label}`);
+    await new Promise((resolve) => setTimeout(resolve, 40));
+  }
+}
+
 const results = [];
 async function check(name, fn) {
   try {
@@ -76,9 +100,13 @@ async function check(name, fn) {
 
 app.whenReady().then(async () => {
   fakeToolchain();
-  require('../src/main/settings').load();
+  const settings = require('../src/main/settings');
+  settings.load();
+  const site = await startSite();
+  settings.update({ siteUrl: `http://127.0.0.1:${site.address().port}` });
   const pythonEnv = require('../src/main/python-env');
   const aligner = require('../src/main/aligner');
+  const floatingWindow = require('../src/main/floating-window');
 
   await check('the fake toolchain is enough to skip the install', () => {
     assert.equal(pythonEnv.installNeeded(), false);
@@ -104,19 +132,63 @@ app.whenReady().then(async () => {
     await first.catch(() => {}); // no ffmpeg on a bare CI box
   });
 
+  require('../src/main/ipc').register({});
   aligner.register();
-  const win = aligner.open();
+  const host = floatingWindow.create();
+  host.setContentSize(1000, 700);
+  const siteView = host.contentView.children[0];
+  const controls = host.contentView.children[1];
+  await waitFor(() => !siteView.webContents.isLoading(), 'the site');
+  const post = (type, payload = {}) => siteView.webContents.executeJavaScript(
+    `window.postMessage(${JSON.stringify({ source: 'kazura-desktop', direction: 'page', type, ...payload })}, location.origin)`,
+  );
+  const order = () => host.contentView.children;
+
   /* A blocked subresource is a console message and nothing else — the page
      still loads and still works, it just silently wears the wrong font. See
      the chrome assertions below. */
   const console_ = [];
-  win.webContents.on('console-message', (_event, _level, message) => console_.push(message));
-  await new Promise((resolve, reject) => {
-    win.webContents.once('did-finish-load', resolve);
-    win.webContents.once('did-fail-load', (_e, code, desc) =>
-      reject(new Error(`the page failed to load: ${code} ${desc}`)));
+  app.on('web-contents-created', (_event, contents) => {
+    contents.on('console-message', (_e, _level, message) => console_.push(message));
+  });
+  const windows = BrowserWindow.getAllWindows().length;
+  await post('open-aligner', { left: 0.24 });
+  await waitFor(() => order().length === 3, 'the aligner view');
+  const win = order()[1];
+  await waitFor(
+    () => win.webContents.getURL().includes('aligner.html') && !win.webContents.isLoading(),
+    'the aligner page',
+  );
+
+  await check('it opens in the main pane of the same window, below the title bar', () => {
+    assert.equal(BrowserWindow.getAllWindows().length, windows, 'a new window was opened');
+    assert.deepEqual(order(), [siteView, win, controls]);
+    const { width, height } = host.getContentBounds();
+    const left = Math.round(0.24 * width);
+    const bar = siteView.getBounds().y;
+    assert.ok(bar > 0);
+    assert.deepEqual(win.getBounds(), { x: left, y: bar, width: width - left, height: height - bar });
+    assert.equal(siteView.getBounds().width, width, 'the site lost its sidebar');
   });
 
+  await check('a pane that moves is placed again without reloading', async () => {
+    const id = win.webContents.id;
+    await post('open-aligner', { left: 0.064 });
+    await waitFor(() => win.getBounds().x === 64, 'the new edge');
+    assert.equal(order()[1].webContents.id, id);
+  });
+
+  await check('a menu of the site goes over the pane, and back under it', async () => {
+    await post('aligner-overlay', { on: true });
+    await waitFor(() => order()[0] === win, 'the site on top');
+    assert.deepEqual(order(), [win, siteView, controls]);
+    await post('aligner-overlay', { on: false });
+    await waitFor(() => order()[1] === win, 'the pane on top');
+    assert.deepEqual(order(), [siteView, win, controls]);
+  });
+
+  /* A View has no getter for its own visibility; its page knows. */
+  const onScreen = () => run("document.visibilityState === 'visible'");
   const run = (code) => win.webContents.executeJavaScript(code, true);
   /* Computed style, not the `hidden` property — see the header. */
   const shown = (id) =>
@@ -143,7 +215,7 @@ app.whenReady().then(async () => {
 
   await check('the preload exposes exactly the aligner API', async () => {
     assert.deepEqual(await run('Object.keys(window.aligner).sort()'), [
-      'cancel', 'install', 'onEvent', 'onInstallProgress', 'pickFolder',
+      'cancel', 'install', 'onEvent', 'onInstallProgress', 'onScheme', 'pickFolder',
       'probe', 'reveal', 'start', 'status',
     ]);
   });
@@ -346,26 +418,36 @@ app.whenReady().then(async () => {
     assert.deepEqual(blocked, [], `CSP blocked something:\n${blocked.join('\n')}`);
   });
 
-  await check('the brand mark loads out of the extension folder', async () => {
-    assert.equal(await run('document.querySelector(".brandmark").naturalWidth > 0'), true);
+  await check('it wears the scheme the site is showing', async () => {
+    const ground = () => run('getComputedStyle(document.body).backgroundColor');
+    assert.equal(await ground(), 'rgb(16, 16, 16)', 'site-schemes.css did not load over tokens.css');
+    const wear = (on) => siteView.webContents.executeJavaScript(
+      `document.documentElement.classList.toggle('color-scheme-contrast', ${on}); true`,
+    );
+    await wear(true);
+    await waitFor(async () => (await ground()) === 'rgb(255, 255, 255)', 'the contrast ground');
+    await wear(false);
+    await waitFor(async () => (await ground()) === 'rgb(16, 16, 16)', 'the mono ground');
   });
 
-  await check('the window wears the site\'s Monochrome ground, not the warm block', async () => {
-    const ink = await run(`(() => {
-      const root = getComputedStyle(document.documentElement);
-      return {
-        bg: root.getPropertyValue('--bg').trim(),
-        sidebar: root.getPropertyValue('--sidebar').trim(),
-        body: getComputedStyle(document.body).backgroundColor,
-      };
-    })()`);
-    assert.equal(ink.bg, '#252525', 'site-schemes.css did not load over tokens.css');
-    assert.equal(ink.sidebar, '#1A1A1A');
-    assert.equal(ink.body, 'rgb(37, 37, 37)');
+  await check('leaving hides it and coming back finds it as it was', async () => {
+    await post('close-aligner');
+    await waitFor(async () => !(await onScreen()), 'the pane to hide');
+    assert.ok(await run('document.querySelectorAll("#results tr").length') > 0);
+    await post('open-aligner', { left: 0.064 });
+    await waitFor(onScreen, 'the pane to come back');
+    assert.equal(order()[1], win);
+    assert.ok(await run('document.querySelectorAll("#results tr").length') > 0, 'the results were lost');
+  });
+
+  await check('a new document in the site hides it', async () => {
+    floatingWindow.reloadSite();
+    await waitFor(async () => !(await onScreen()), 'the pane to hide');
   });
 
   const failed = results.filter((r) => !r.ok).length;
   console.log(`\n${results.length - failed}/${results.length} passed`);
+  site.close();
   for (const open of BrowserWindow.getAllWindows()) open.destroy();
   /* Best effort. Chromium still holds handles on its own GPU cache inside this
      directory at exit, so on Windows the unlink raises EPERM — which, thrown

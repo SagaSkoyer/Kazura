@@ -20,6 +20,7 @@ import WordLookup from "@/pages/word-lookup";
 import ComicsLibrary from "@/pages/comics";
 import ComicReader from "@/pages/comic-reader";
 import OcrReader from "@/pages/ocr-reader";
+import AlignSubtitles from "@/pages/align-subtitles";
 import WordPage, { PublicWordShell } from "@/pages/word";
 import PrivacyPage from "@/pages/privacy";
 import AboutMePage from "@/pages/about-me";
@@ -108,6 +109,7 @@ function AuthenticatedLayout() {
                 <Route path="/comics" component={ComicsLibrary} />
                 <Route path="/comics/read/:id" component={ComicReader} />
                 <Route path="/dict/:lang/:word" component={WordPage} />
+                <Route path="/align-subtitles" component={AlignSubtitles} />
                 <Route path="/create" component={Create} />
                 <Route path="/settings" component={SettingsPage} />
                 <Route path="/pre-learn" component={PreLearn} />
