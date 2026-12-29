@@ -32,6 +32,7 @@ const PAGE_READY = 'quick-reader-ready';
 const PAGE_LOOKUP_READY = 'word-lookup-ready';
 const PAGE_OPEN_PLAYER = 'open-player';
 const PAGE_OPEN_ALIGNER = 'open-aligner';
+const PAGE_WARM_ALIGNER = 'warm-aligner';
 const PAGE_CAPTURE = 'capture';
 const PAGE_STATE_REQUEST = 'desktop-state-request';
 const PAGE_SETTINGS_WRITE = 'desktop-settings-write';
@@ -210,6 +211,12 @@ export function openDesktopPlayer(): void {
  */
 export function openDesktopAligner(): void {
   postToHost(PAGE_OPEN_ALIGNER);
+}
+
+/** Someone is signed in: the app may install the aligner's one-time
+ *  dependencies in the background. Safe to repeat; it acts once per launch. */
+export function warmDesktopAligner(): void {
+  postToHost(PAGE_WARM_ALIGNER);
 }
 
 /** The sidebar's Parse Text ('read') and Word Lookup ('lookup'). The host

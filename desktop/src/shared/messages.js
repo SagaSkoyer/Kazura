@@ -85,6 +85,9 @@ const PAGE_MESSAGES = {
    * OS picker, inside a local window of the app's own, and never cross this
    * bridge. */
   OPEN_ALIGNER: 'open-aligner',
+  /* A signed-in page has loaded: install the aligner's dependencies in the
+   * background, ahead of the first press. Carries nothing. */
+  WARM_ALIGNER: 'warm-aligner',
   /* The sidebar's Parse Text / Word Lookup, carrying `mode`: 'read' | 'lookup'. */
   CAPTURE: 'capture',
   /* The Settings page wants the app's settings (answered with STATE). */

@@ -46,6 +46,7 @@ const { selectRegion } = require('./overlay');
 const floatingWindow = require('./floating-window');
 const ipc = require('./ipc');
 const ocr = require('./ocr');
+const pythonEnv = require('./python-env');
 const settings = require('./settings');
 const updates = require('./updates');
 
@@ -274,6 +275,7 @@ if (!app.requestSingleInstanceLock()) {
 
   app.on('will-quit', () => {
     globalShortcut.unregisterAll();
+    pythonEnv.stop();
     /* Bounds are written on a debounce; without this, a quit inside 400ms of
        the last move loses the position. */
     settings.flushNow();

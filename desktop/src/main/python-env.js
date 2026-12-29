@@ -10,9 +10,9 @@
  * It is NOT bundled, and that is a size decision rather than a packaging one.
  * The wheels below unpack to about 400 MB; alass adds 26 MB; the speech model
  * is another ~480 MB on first transcription. Shipping that in the installer
- * would multiply a 100 MB app by six for a window most users never open. So
- * the first press of Bulk Align Subtitles pays for it once, with a progress bar
- * that says so, and every press after it is instant.
+ * would multiply a 100 MB app by six. So it is downloaded once, quietly, in
+ * the background after the user signs in (`warm` in aligner.js). A window
+ * opened before that finishes joins the same install and shows its progress.
  *
  * Everything lands under one directory and nothing is written anywhere else:
  *
@@ -127,7 +127,12 @@ function exists(file) {
  * output so that line can be the last thing the child said — pip naming the
  * wheel it is downloading is a far better answer to "is this stuck?" than a
  * spinner is. */
+const children = new Set();
+let stopping = false;
+
 function run(command, args, { onLine, cwd, env } = {}) {
+  /* The step after a killed one must not start while the app is exiting. */
+  if (stopping) return Promise.resolve({ ok: false, code: -1 });
   return new Promise((resolve) => {
     const child = spawn(command, args, {
       cwd,
@@ -135,6 +140,7 @@ function run(command, args, { onLine, cwd, env } = {}) {
       windowsHide: true,
       shell: false,
     });
+    children.add(child);
     let tail = '';
     const feed = (chunk) => {
       tail += chunk.toString();
@@ -144,12 +150,30 @@ function run(command, args, { onLine, cwd, env } = {}) {
     };
     child.stdout.on('data', feed);
     child.stderr.on('data', feed);
-    child.on('error', (error) => resolve({ ok: false, code: -1, error: error.message }));
+    child.on('error', (error) => {
+      children.delete(child);
+      resolve({ ok: false, code: -1, error: error.message });
+    });
     child.on('close', (code) => {
+      children.delete(child);
       if (tail.trim() && onLine) onLine(tail.trim());
       resolve({ ok: code === 0, code });
     });
   });
+}
+
+/* Stop an install the app is quitting out of. A pip left running would still
+ * be writing into the venv when the next launch starts another one. `/T`
+ * because the venv's python.exe is a launcher: pip runs in its child. */
+function stop() {
+  stopping = true;
+  for (const child of children) {
+    if (process.platform === 'win32') {
+      spawn('taskkill', ['/pid', String(child.pid), '/T', '/F'], { windowsHide: true });
+    } else {
+      child.kill('SIGTERM');
+    }
+  }
 }
 
 /* ------------------------------------------------------------------ *
@@ -197,14 +221,23 @@ function venvIsCurrent() {
   }
 }
 
+function alassZip() {
+  return path.join(alassDir(), 'alass-windows64.zip');
+}
+
+/** The zip is deleted last, so one still there is an unpack that never ended. */
+function alassIsReady() {
+  return exists(alassExe()) && !exists(alassZip());
+}
+
 /** What `ensure` would have to do, so the window can say so before it starts. */
 function installNeeded() {
-  return !venvIsCurrent() || !exists(alassExe());
+  return !venvIsCurrent() || !alassIsReady();
 }
 
 async function downloadAlass(report) {
   fs.mkdirSync(alassDir(), { recursive: true });
-  const zip = path.join(alassDir(), 'alass-windows64.zip');
+  const zip = alassZip();
 
   report({ step: 'alass', message: 'Downloading the alass retiming engine…', percent: 0 });
   const response = await net.fetch(ALASS_URL);
@@ -237,10 +270,10 @@ async function downloadAlass(report) {
     `Expand-Archive -LiteralPath '${zip.replace(/'/g, "''")}' ` +
       `-DestinationPath '${alassDir().replace(/'/g, "''")}' -Force`,
   ]);
-  fs.rmSync(zip, { force: true });
   if (!unpack.ok || !exists(alassExe())) {
     throw new Error('alass downloaded but could not be unpacked.');
   }
+  fs.rmSync(zip, { force: true, maxRetries: 5, retryDelay: 200 });
 }
 
 async function buildVenv(report) {
@@ -253,10 +286,13 @@ async function buildVenv(report) {
 
   /* A venv left over from a failed or interrupted install is not repaired —
      it is thrown away. pip into a half-built environment is the one failure
-     here that produces something that looks installed and is not. */
-  if (!exists(venvPython())) {
+     here that produces something that looks installed and is not. The
+     snapshot is what tells the two apart: it is written last, and removed
+     before pip touches a finished venv. pip's own cache makes the second
+     attempt cheap. */
+  if (!exists(venvPython()) || !exists(snapshotPath())) {
     report({ step: 'venv', message: 'Creating the Python environment…', percent: 0 });
-    fs.rmSync(venvDir(), { recursive: true, force: true });
+    fs.rmSync(venvDir(), { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
     fs.mkdirSync(toolsDir(), { recursive: true });
     const made = await run(interpreter.command, [...interpreter.args, '-m', 'venv', venvDir()], {
       onLine: (line) => report({ step: 'venv', message: line }),
@@ -266,6 +302,7 @@ async function buildVenv(report) {
     }
   }
 
+  fs.rmSync(snapshotPath(), { force: true });
   report({ step: 'pip', message: 'Installing dependencies — this takes a few minutes…', percent: 0 });
   await run(venvPython(), ['-m', 'pip', 'install', '--upgrade', 'pip', '--disable-pip-version-check'], {
     onLine: (line) => report({ step: 'pip', message: line }),
@@ -285,27 +322,53 @@ async function buildVenv(report) {
   fs.copyFileSync(requirementsPath(), snapshotPath());
 }
 
+/* One install at a time, whoever asked. The background one and the window's
+ * would otherwise run two pips into one venv. A caller that joins late is told
+ * the last thing reported, so its bar does not sit on "Preparing…". */
+let installing = null;
+let lastProgress = null;
+const reporters = new Set();
+
 /**
  * Make sure everything the aligner needs is present, and answer with where it
  * all is. Cheap and synchronous-feeling when nothing is missing: the checks
- * are two file stats and a byte comparison.
+ * are a few file stats and a byte comparison.
  *
  * @param {(progress: {step: string, message: string, percent?: number}) => void} report
  * @returns {Promise<{python: string, script: string, modelDir: string, tools: object}>}
  */
-async function ensure(report = () => {}) {
+function ensure(report = () => {}) {
+  reporters.add(report);
+  if (installing) {
+    if (lastProgress) report(lastProgress);
+    return installing;
+  }
+  installing = install((progress) => {
+    lastProgress = progress;
+    for (const reporter of reporters) reporter(progress);
+  }).finally(() => {
+    installing = null;
+    lastProgress = null;
+    reporters.clear();
+  });
+  return installing;
+}
+
+async function install(report) {
+  const needed = installNeeded();
   fs.mkdirSync(toolsDir(), { recursive: true });
   fs.mkdirSync(modelDir(), { recursive: true });
 
   if (!venvIsCurrent()) await buildVenv(report);
-  if (!exists(alassExe())) await downloadAlass(report);
+  if (!alassIsReady()) await downloadAlass(report);
 
   const ffmpeg = await findFfmpeg();
   if (!ffmpeg) {
     throw new Error('ffmpeg could not be found, and the copy that ships with alass is missing.');
   }
 
-  report({ step: 'ready', message: 'Ready.', percent: 100 });
+  /* Only after an install: any progress at all un-hides the window's panel. */
+  if (needed) report({ step: 'ready', message: 'Ready.', percent: 100 });
   return {
     python: venvPython(),
     script: scriptPath(),
@@ -314,4 +377,4 @@ async function ensure(report = () => {}) {
   };
 }
 
-module.exports = { ensure, installNeeded, toolsDir, venvPython, modelDir, scriptPath };
+module.exports = { ensure, installNeeded, stop, toolsDir, venvPython, modelDir, scriptPath };
