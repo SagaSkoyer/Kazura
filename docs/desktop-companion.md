@@ -143,6 +143,12 @@ The bar's height is fixed. A notice too long for one line makes the VIEW taller
 for as long as it is up (`shell:height`, `setControlsHeight`), over the page;
 the page does not move.
 
+**The bar is two colours**, the sidebar's over the sidebar and the page's over
+the rest, so each column runs to the top of the window. The site preload measures
+`.site-sidebar` and reports only its width (`kazura:sidebar-width`); it is 0, and
+the bar one colour, when signed out, under a fullscreen comic and in the OCR
+Reader, whose browsed site is what the bar sits on.
+
 **A press anywhere on the bar that is not an icon moves the window.** The
 renderer captures the pointer and the main process follows the cursor
 (`startDrag` / `endDrag`) rather than relying on `-webkit-app-region: drag`,

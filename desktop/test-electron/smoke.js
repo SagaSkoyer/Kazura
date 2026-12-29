@@ -488,6 +488,27 @@ app.whenReady().then(async () => {
     below();
   });
 
+  await check('the bar takes the sidebar colour exactly over the sidebar', async () => {
+    const [site, controls] = floatingWindow.get().contentView.children;
+    const split = () => controls.webContents.executeJavaScript(
+      "getComputedStyle(document.getElementById('bar'), '::before').width");
+    const becomes = (want, label) => waitFor(async () => (await split()) === want, { label });
+    const run = (code) => site.webContents.executeJavaScript(`${code}; true`);
+
+    await becomes('0px', 'no sidebar');
+    await run(`document.body.insertAdjacentHTML('beforeend',
+      '<aside class="site-sidebar" style="width:64px;height:9px;padding:4px;box-sizing:border-box"></aside>')`);
+    await becomes('64px', 'the rail');
+    await run("document.querySelector('.site-sidebar').style.width = '240px'");
+    await becomes('240px', 'the full sidebar');
+    floatingWindow.openBrowse('about:blank');
+    await becomes('0px', 'the OCR Reader');
+    floatingWindow.closeBrowse();
+    await becomes('240px', 'the sidebar again');
+    await run("document.querySelector('.site-sidebar').remove()");
+    await becomes('0px', 'the sidebar gone');
+  });
+
   await check('a drag moves the window without resizing it', async () => {
     const host = floatingWindow.get();
     const { screen } = require('electron');

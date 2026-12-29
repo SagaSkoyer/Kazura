@@ -132,6 +132,10 @@ function applyState(state) {
   if (!state) return;
   document.documentElement.dataset.scheme = state.scheme === 'contrast' ? 'contrast' : 'mono';
 
+  const bar = document.getElementById('bar');
+  bar.style.setProperty('--sidebar-width', `${state.sidebarWidth || 0}px`);
+  bar.dataset.sidebar = String(state.sidebarWidth > 0);
+
   if (state.windowWidth > 0) fitNotice(state.windowWidth);
 
   pinButton.setAttribute('aria-pressed', String(Boolean(state.alwaysOnTop)));

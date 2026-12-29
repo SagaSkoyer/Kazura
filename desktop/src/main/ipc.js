@@ -107,6 +107,8 @@ function register({ onCapture = () => {}, onSettingsChanged = () => {}, onQuit =
   ipcMain.handle('shell:get-state', () => floatingWindow.state());
   /* The site's colour scheme, read off <html> by the site preload. */
   ipcMain.on('kazura:scheme', (_event, scheme) => floatingWindow.setScheme(scheme));
+  /* How wide its sidebar is, for the bar's two colours. */
+  ipcMain.on('kazura:sidebar-width', (_event, width) => floatingWindow.setSidebarWidth(width));
 
   /* ---- The embedded page ----
    *

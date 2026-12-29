@@ -1,7 +1,8 @@
 /* The title bar: pin, minimise, close — and the notice.
  *
- * An opaque bar across the top of the window, on the site sidebar's own ground,
- * so bar and rail read as one frame around the page. The page starts below it (`layout` in
+ * An opaque bar across the top of the window, in two colours: the sidebar's over
+ * the site's sidebar and the page's over the rest, so each column runs to the top
+ * of the window. The page starts below it (`layout` in
  * floating-window.js); nothing of the site is ever underneath.
  *
  * `body` is the drag handle — everything but the icons, the way a title bar
@@ -18,8 +19,23 @@ html, body { background: transparent; overflow: hidden; }
   position: absolute;
   inset: 0 0 auto;
   height: var(--bar-height);
+  background: var(--bg);
+}
+
+/* `--sidebar-width` is set by controls.js; no sidebar showing is 0. */
+.bar::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  box-sizing: border-box;
+  width: var(--sidebar-width, 0px);
   background: var(--sidebar);
 }
+
+/* The edge `.site-sidebar` has in this scheme (client/src/index.css), whose two
+   grounds are both white. */
+:root[data-scheme='contrast'] .bar::before { border-right: 1px solid var(--border); }
+:root[data-scheme='contrast'] .bar[data-sidebar='false']::before { border: 0; }
 
 /* `body` is already the full height of the view and already `cursor: default`
    (tokens.css), which is what a title bar should be: no `grab`, because a bar

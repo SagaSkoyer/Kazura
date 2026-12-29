@@ -351,6 +351,8 @@ export default function Header() {
 
   return (
     <>
+    {/* `site-sidebar` is also what the desktop app measures, to colour its title
+        bar to match (desktop/src/main/preload/site.js). */}
     <aside
       className="site-sidebar sticky top-0 z-30 flex h-screen w-16 md:w-60 shrink-0 flex-col gap-0.5 overflow-y-auto sidebar-scroll bg-sidebar px-2 md:px-3 py-4 text-sidebar-foreground"
     >

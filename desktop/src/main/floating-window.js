@@ -113,6 +113,9 @@ let queuedStatus = null;
 /* The site's colour scheme, which the bar wears, so it reads as one window
  * with the page. Reported by the site preload. */
 let scheme = 'mono';
+/* The site's sidebar, in DIP: where the bar changes from the sidebar's colour
+ * to the page's. Reported by the site preload; 0 with no sidebar showing. */
+let sidebarWidth = 0;
 
 /* Where each kind of capture is read. The value is the site route, and the
  * host message type the page listens for — see `src/shared/messages.js`. */
@@ -205,6 +208,14 @@ function setScheme(value) {
   sendState();
 }
 
+function setSidebarWidth(value) {
+  if (!isNumber(value)) return;
+  const next = Math.max(0, Math.min(1000, Math.round(value)));
+  if (next === sidebarWidth) return;
+  sidebarWidth = next;
+  sendBarState();
+}
+
 function setControlsHeight(height) {
   if (!isNumber(height)) return;
   controlsHeight = Math.max(BAR_HEIGHT, Math.min(400, Math.ceil(height)));
@@ -236,10 +247,13 @@ function sendStatus(status) {
  *  page's sidebar labels and "Desktop app" settings. */
 function sendState() {
   if (!window || window.isDestroyed()) return;
-  if (controlsView && !controlsView.webContents.isDestroyed()) {
-    controlsView.webContents.send('shell:state', state());
-  }
+  sendBarState();
   sendPageState();
+}
+
+function sendBarState() {
+  if (!controlsView || controlsView.webContents.isDestroyed()) return;
+  controlsView.webContents.send('shell:state', state());
 }
 
 function sendPageState() {
@@ -271,6 +285,8 @@ function state() {
   return {
     alwaysOnTop: current.alwaysOnTop,
     scheme,
+    /* With the OCR Reader open, what is under the bar is the browsed site. */
+    sidebarWidth: browseView ? 0 : sidebarWidth,
     windowWidth: window && !window.isDestroyed() ? window.getContentBounds().width : 0,
   };
 }
@@ -676,6 +692,7 @@ function openBrowse(url) {
       });
     }
     layout();
+    sendBarState();
   }
   if (url) browseView.webContents.loadURL(url).catch(() => {});
   return browseView;
@@ -722,6 +739,7 @@ function closeBrowse() {
   }
   browseView = null;
   layout();
+  sendBarState();
 }
 
 /**
@@ -798,6 +816,7 @@ module.exports = {
   toggle,
   layout,
   setScheme,
+  setSidebarWidth,
   setControlsHeight,
   startDrag,
   endDrag,
