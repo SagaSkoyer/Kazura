@@ -1604,7 +1604,9 @@ faces are blocked silently and the window falls back to Georgia and Segoe UI.
 
 **The aligner's Python dependencies are `desktop/python/requirements.txt`, and
 that file has nothing to do with `pyproject.toml`.** It is installed into a venv
-under `<userData>\align-tools\` on first use — the server's lists in
+under `<userData>\align-tools\`, in the background after sign-in (`warm-aligner`,
+a bare message; `warm` in `aligner.js`) or when the window opens, whichever is
+first; both share the one install in `python-env.js` — the server's lists in
 `pyproject.toml` / `python-server/requirements.txt` never see it, and it never
 reaches the Railway deploy. Two lines there are load-bearing: **no torch**
 (faster-whisper runs on CTranslate2, and leaving torch out is what makes the
@@ -1762,25 +1764,27 @@ not put a disabled "Working…" (or otherwise greyed) button back: for a 75 MB
 bundle it sits there for a minute looking pressable while saying in words what
 the bar is already saying in pixels.
 
-**The website installs the recommended dictionaries itself, but only into a
-browser that has none at all.** Shortly after load, `layout/header.tsx` runs
-`installRecommendedDictionaries` (`client/src/lib/dictionary-store.ts`) when
-`dictionaryPresence()` answers a definite false: no dictionary for any language,
-here or in the extension. That check is `hasAnyDictionary()` with its third
-answer kept: null means "could not tell" and does nothing. Unlike the
-extension's warm there is no seeded flag, by decision: removing the last
-dictionary means the next page load installs them again. Four rules:
+**The website installs missing recommended dictionaries itself.** Shortly after
+load with a signed-in user, `layout/header.tsx` runs
+`installRecommendedDictionaries` (`client/src/lib/dictionary-store.ts`), unless
+the extension is the store (it does this itself) or `dictionaryPresence()`
+answers null, "could not tell". Five rules:
 
 - It uses the account's own `lastLanguage`, never the header's
   `selectedLanguage`, whose Japanese default would download the wrong language
   for a new user who is still in onboarding.
-- An account that already has dictionaries gets those, not the recommended ones
-  on top; the button in the pop-up below adds the recommended ones too.
+- Two halves, as in the extension's warm: a dictionary on the account but not in
+  this browser is downloaded on every load; the recommended ones are *added to
+  the account* once per (user, language), behind `kazura_dictionary_seeded` in
+  `localStorage`, so a removed one stays removed.
+- The exception to that flag, by decision: a browser left with no dictionary at
+  all gets the recommended ones again on the next load.
 - Every install goes through `installDictionary`, which shares one in-flight
   promise per id, and Settings draws a download it did not start as installing.
 - One tab at a time, by a Web Lock; another tab answers `busy` and stays quiet.
 
-Only when that fails, or the language has nothing recommended, does it raise the
+Only when that fails, or the language has nothing recommended, and the browser
+has no dictionary for any language, does it raise the
 "No dictionaries installed" pop-up, with **Install recommended** (left out when
 there are none) and **Upload your own**, which opens Settings. Two flags keep it
 from nagging, `kazura_dictionary_nudge_shown` (sessionStorage, one per tab) and
