@@ -91,6 +91,9 @@ const PAGE_MESSAGES = {
   /* Whether a menu, dialog or toast of the page's is open. The aligner is a
    * view over the page, so the page has to be put on top for it to be seen. */
   ALIGNER_OVERLAY: 'aligner-overlay', // + on: boolean
+  /* A signed-in page has loaded: install the aligner's dependencies in the
+   * background, ahead of the first press. Carries nothing. */
+  WARM_ALIGNER: 'warm-aligner',
   /* The sidebar's Parse Text / Word Lookup, carrying `mode`: 'read' | 'lookup'. */
   CAPTURE: 'capture',
   /* The Settings page wants the app's settings (answered with STATE). */

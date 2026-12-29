@@ -19,12 +19,17 @@ import {
   dictionaryNudgeSuppressed,
   dictionaryPresence,
   dismissDictionaryNudge,
+  getDictionarySource,
   installRecommendedDictionaries,
   markDictionaryNudgeShown,
   syncDictionaryOrder,
 } from "@/lib/dictionary-store";
 import { SELECTABLE_LANGUAGE_NAMES } from "@/lib/languages";
-import { isDesktopCompanion, openDesktopPlayer } from "@/lib/desktop-companion";
+import {
+  isDesktopCompanion,
+  openDesktopPlayer,
+  warmDesktopAligner,
+} from "@/lib/desktop-companion";
 import { androidBridgeAvailable, openAndroidPlayer } from "@/lib/android-app";
 import { comicOcrAvailable } from "@/lib/comic-ocr";
 import { ocrReaderAvailable } from "@/lib/ocr-reader";
@@ -157,21 +162,26 @@ export default function Header() {
     void warmAnalyzer(selectedLanguage);
   }, [user?.id, selectedLanguage]);
 
-  /* Install the recommended dictionaries in a browser that has none at all.
+  // Give Align Subtitles' one-time install a head start on its first press.
+  useEffect(() => {
+    if (user?.id && desktop) warmDesktopAligner();
+  }, [user?.id, desktop]);
+
+  /* Install whatever recommended dictionaries this browser is missing.
    *
    * Without one, word pop-ups have no Dictionary block and nothing on the page
    * says why. Here because the header is the one component every page has.
    *
-   * `dictionaryPresence()` is the lookup path's own check, so it asks the
-   * extension first: a user whose dictionaries live there needs no copy here.
-   * Its null is "could not tell", and is left alone rather than read as empty.
+   * When the extension holds the dictionaries it does this itself, and no copy
+   * is needed here. `dictionaryPresence()` answering null is "could not tell",
+   * and is left alone rather than read as empty.
    *
    * Keyed on the account's own language, never `selectedLanguage`, whose
    * "Japanese" default would download Japanese for a new user who is still
    * choosing a language.
    *
-   * The pop-up is only for when that did not work: the download failed, or the
-   * language has no recommended dictionary to offer.
+   * The pop-up is only for a browser with no dictionary at all where that did
+   * not work: the download failed, or the language has none to offer.
    */
   const accountLanguage = user?.lastLanguage;
   useEffect(() => {
@@ -193,9 +203,10 @@ export default function Header() {
     };
 
     const timer = setTimeout(async () => {
-      if ((await dictionaryPresence()) !== false || cancelled) return;
+      const presence = await dictionaryPresence();
+      if (presence === null || (await getDictionarySource()) === "extension" || cancelled) return;
       const outcome = await installRecommendedDictionaries(userId, accountLanguage);
-      if (cancelled || outcome === "installed" || outcome === "busy") return;
+      if (presence || cancelled || outcome === "installed" || outcome === "busy") return;
       if (dictionaryNudgeSuppressed(userId)) return;
       markDictionaryNudgeShown(userId);
       toast({

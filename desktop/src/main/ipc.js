@@ -135,6 +135,8 @@ function register({ onCapture = () => {}, onSettingsChanged = () => {}, onQuit =
     if (message.type === PAGE_MESSAGES.OPEN_ALIGNER) aligner.open(message.left);
     if (message.type === PAGE_MESSAGES.CLOSE_ALIGNER) floatingWindow.hidePane();
     if (message.type === PAGE_MESSAGES.ALIGNER_OVERLAY) floatingWindow.setPaneOverlay(message.on === true);
+    /* Someone is signed in: get its one-time install going in the background. */
+    if (message.type === PAGE_MESSAGES.WARM_ALIGNER) aligner.warm();
     /* The sidebar's Parse Text / Word Lookup. Anything but 'lookup' is a read,
        so the page cannot invent a third mode. */
     if (message.type === PAGE_MESSAGES.CAPTURE) onCapture(message.mode === 'lookup' ? 'lookup' : 'read');

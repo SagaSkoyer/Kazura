@@ -191,6 +191,30 @@ async function prepare(report) {
   return env;
 }
 
+/* Long enough for the page's own first downloads (the analyzer, the
+ * dictionaries) to get going ahead of ~400 MB of wheels. */
+const WARM_DELAY_MS = 20000;
+let warmed = false;
+
+/**
+ * Start the one-time install in the background. The page asks on every load
+ * with a signed-in user; it runs once per launch.
+ *
+ * A failure is only logged. Most users have not asked for the aligner yet, and
+ * opening it tries again and says what went wrong. Windows only, because alass
+ * is a Windows build and the install cannot finish anywhere else.
+ */
+function warm() {
+  if (warmed || process.platform !== 'win32') return;
+  warmed = true;
+  setTimeout(() => {
+    if (!pythonEnv.installNeeded()) return;
+    pythonEnv.ensure().catch((error) => {
+      console.warn('[aligner] background install did not finish: %s', error.message);
+    });
+  }, WARM_DELAY_MS);
+}
+
 /* ------------------------------------------------------------------ *
  * IPC — the renderer's whole vocabulary
  * ------------------------------------------------------------------ */
@@ -272,4 +296,4 @@ function register() {
   });
 }
 
-module.exports = { open, register, cancel };
+module.exports = { open, register, cancel, warm };
