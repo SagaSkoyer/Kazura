@@ -1,8 +1,8 @@
 #!/usr/bin/env python
-r"""Align Subtitles — assign a folder of subtitles to a folder of videos, retime
+r"""Bulk Align Subtitles — assign a folder of subtitles to a folder of videos, retime
 each one against the video's own audio, and mux the results back in.
 
-This is the worker behind the desktop app's **Align Subtitles** window
+This is the worker behind the desktop app's **Bulk Align Subtitles** window
 (`desktop/src/main/aligner.js`). It is a port of
 `subs_retimer_fixed\code\retime.py`, and the retiming half is a port on purpose:
 `extract_audio_reference`, `run_alass` / `run_ffsubsync` / `run_autosubsync`,

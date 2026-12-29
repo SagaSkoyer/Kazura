@@ -1,6 +1,6 @@
 'use strict';
 
-/* Integration test for the Align Subtitles view, run inside Electron.
+/* Integration test for the Bulk Align Subtitles view, run inside Electron.
  *
  *     npm run test:aligner        (needs a display; xvfb-run on CI)
  *

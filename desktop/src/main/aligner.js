@@ -1,6 +1,6 @@
 'use strict';
 
-/* Align Subtitles — the view, and the Python run behind it.
+/* Bulk Align Subtitles — the view, and the Python run behind it.
  *
  * A folder of videos and a folder of subtitles go in; each video comes out
  * with its own subtitle identified, retimed by up to three engines and muxed

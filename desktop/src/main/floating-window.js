@@ -30,7 +30,7 @@
  * the browsed page does.
  *
  * And one thing can lie over the site's main pane, beside its sidebar: the
- * Align Subtitles view (`showPane`), which is local for the reason given in
+ * Bulk Align Subtitles view (`showPane`), which is local for the reason given in
  * aligner.js.
  *
  * The site's own layout does the compact rendering for free. Its sidebar
@@ -101,7 +101,7 @@ let overlay = false;
  * nothing else minds: the site paints its own ground everywhere else. */
 let siteTransparent = false;
 /* A local view of the app's own laid over the site's main pane, beside its
- * sidebar: Align Subtitles (aligner.js). Kept once made, and only hidden when
+ * sidebar: Bulk Align Subtitles (aligner.js). Kept once made, and only hidden when
  * the reader goes elsewhere, because a run in it outlives the visit. */
 let paneView = null;
 let paneShown = false;
@@ -317,7 +317,7 @@ function openSettings() {
   if (!siteView.webContents.getURL().startsWith(settingsUrl())) siteView.webContents.loadURL(settingsUrl());
 }
 
-/** The tray's "Align subtitles…": the site's page for it, which asks for the
+/** The tray's "Bulk align subtitles…": the site's page for it, which asks for the
  *  view (`open-aligner`) once it is on screen. */
 function openAligner() {
   if (!window || window.isDestroyed() || !siteView) return;

@@ -1,6 +1,6 @@
 'use strict';
 
-/* The Align Subtitles toolchain, installed once into userData.
+/* The Bulk Align Subtitles toolchain, installed once into userData.
  *
  * The aligner is the only part of the companion that is not JavaScript: the
  * retiming engines (alass, ffsubsync, autosubsync) and faster-whisper have no

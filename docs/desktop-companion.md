@@ -12,15 +12,15 @@ a visual novel, a launcher, anything with no caption track and no DOM.
                                              ->  Word Lookup    (Word Lookup)
 
 Two more sidebar rows are the other half of the app. **Watch Video** sits under
-**Watch** (the Android app has it too) and **Align Subtitles** under **Tools**
+**Watch** (the Android app has it too) and **Bulk Align Subtitles** under **Tools**
 (desktop only):
 
 * **Watch Video** hosts the extension's **local video player** — the same
   `extension/player.html`, unchanged, also on the tray's *Open video player*.
   See [The video player](#the-video-player).
-* **Align Subtitles** assigns a folder of subtitle files to a folder of videos
+* **Bulk Align Subtitles** assigns a folder of subtitle files to a folder of videos
   by listening to them, retimes each one against its video's audio and muxes
-  the result back in. See [Align Subtitles](#align-subtitles).
+  the result back in. See [Bulk Align Subtitles](#bulk-align-subtitles).
 
 Downloads: the rolling `desktop-latest-prerelease` release, built by
 `.github/workflows/desktop-app.yml` on every push that touches `desktop/`,
@@ -76,12 +76,13 @@ or failing to show. The site fills everything below it.
 
 **Everything else the companion adds, the site draws.** Inside the companion
 (`isDesktopCompanion()`, the user-agent suffix) the site's sidebar grows a
-**Watch** section above Read, holding **Watch Video**, plus **Align Subtitles**
-at the end of Tools and **Parse Text / Word Lookup** at its foot, and the Settings page grows a
+**Watch** section above Read, holding **Watch Video**, plus **Bulk Align Subtitles**
+at the end of Tools and **Parse Text / Word Lookup** at its foot, below the divider
+and above the language picker and Settings, and the Settings page grows a
 **Desktop app** group beside the site's own settings
 (`client/src/components/desktop-app.tsx`). The Watch section, heading
-included, is drawn only in the two apps and Align Subtitles only in the
-companion: Watch Video opens a window of the app's own, Align Subtitles is a
+included, is drawn only in the two apps and Bulk Align Subtitles only in the
+companion: Watch Video opens a window of the app's own, Bulk Align Subtitles is a
 route whose main pane the app fills with a view of its own, and on the website
 there is nothing listening to either. One sidebar with a desktop
 variant rather than two copies: the nav, the language picker and Resume are
@@ -123,7 +124,7 @@ grabbed until the user drags.
 **The bar wears the site's scheme.** It sits against the site's page, so the site
 preload reads the colour-scheme class off `<html>` and reports `mono` or
 `contrast` (`kazura:scheme`), and the bar takes its colours from
-`renderer/site-schemes.css` rather than from `tokens.css`. The Align Subtitles
+`renderer/site-schemes.css` rather than from `tokens.css`. The Bulk Align Subtitles
 view sits beside the site's sidebar, so it loads that same file and follows the
 same report. Every view links `ui-tokens.css` first — the synced copy of
 `extension/ui-tokens.css`, the one UI spec (`docs/design-system.md`) — and
@@ -738,7 +739,7 @@ returns null, which is reported as `no-language` so the page can say what to
 install rather than failing vaguely. A machine with no engine at all answers
 `no-engine`.
 
-## Align Subtitles
+## Bulk Align Subtitles
 
 The last row of the sidebar's Tools section, desktop only. A folder of videos and a folder of subtitles go
 in; each video comes out in the output folder with its own subtitle identified,
@@ -1177,7 +1178,7 @@ npm start                 # that UI, against the live server
 npm test                  # the pure modules: parser, joining, rects, settings
 npm run test:electron     # the three joins that need a real Electron
 npm run test:site         # the bundled UI, and what still reaches the server
-npm run test:aligner      # the Align Subtitles view, no toolchain needed
+npm run test:aligner      # the Bulk Align Subtitles view, no toolchain needed
 npm run dist              # the .exe, Windows only
 
 cd python && python -m unittest test_align_subs   # the subtitle matching
@@ -1185,7 +1186,7 @@ cd python && python -m unittest test_align_subs   # the subtitle matching
 
 The Python tests are separate because `npm test` is bare `node --test`. They
 need no venv and no model — the transcription is stubbed, and what is under
-test is the matching (see [Align Subtitles](#align-subtitles)).
+test is the matching (see [Bulk Align Subtitles](#bulk-align-subtitles)).
 
 `npm start` uses whatever is in `dist/app`, so rebuild it after a change to
 `client/`; with no `dist/app` the window loads the live site and says so in the

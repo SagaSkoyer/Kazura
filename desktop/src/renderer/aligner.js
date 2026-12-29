@@ -1,6 +1,6 @@
 'use strict';
 
-/* Align Subtitles — the view's renderer.
+/* Bulk Align Subtitles — the view's renderer.
  *
  * `window.aligner` (preload/aligner.js) is the whole vocabulary: choose a
  * folder, probe the first video, install the toolchain, start a run, cancel it,
