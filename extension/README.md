@@ -524,8 +524,9 @@ Planned pieces:
   Library and is the only place the player's study language is picked. A dropped
   subtitle file is named by its language in the Primary and Secondary pickers.
   Files are dragged in or picked as a folder; the Continue watching row
-  is the only thing that opens the single-file picker. The player's own Mined
-  cards panel (`openMinePanel`) currently has no way in.
+  is the only thing that opens the single-file picker. A Mined cards row
+  appears while the local queue holds a card, and is the desktop and Android
+  apps' only way to that queue.
 
 - Left/Right step one subtitle line at a time on every video surface — the
   local player and the streaming card alike. Right goes to the next line, and

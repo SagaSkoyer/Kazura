@@ -1543,9 +1543,20 @@ async function renderSplash() {
   // Piece 2: "continue watching" for the most recent video. Local files have no
   // persistable handle, so we can't silently re-open the file — the row opens
   // the file picker; re-selecting the same file resumes playback.
-  const last = await readLastPlayed();
+  const [last, queue] = await Promise.all([readLastPlayed(), readMineQueue()]);
   if (last && last.time > RESUME_MIN) splash.appendChild(buildLastPlayedRow(last, fileInput));
 
+  // Drawn only while the queue holds something, which is rare: a card lands there
+  // when neither Anki nor the account could take it. In the desktop and Android
+  // apps this row is the only way to those cards.
+  if (queue.length) {
+    const waiting = queue.filter(isCardPending).length;
+    splash.appendChild(el("div", { class: "splash__row" }, [
+      el("span", {}, "Mined cards"),
+      el("span", { class: "splash__cap" }, waiting ? `${waiting} waiting` : "All in Anki"),
+      el("button", { onclick: openMinePanel }, "Open"),
+    ]));
+  }
   if (!state.user) {
     splash.appendChild(el("div", { class: "splash__row" }, [
       el("span", {}, "Sign in to underline the words you don't know yet"),
@@ -3826,9 +3837,6 @@ function toggleDisplayOptions() {
 // The queue is the safety net: every mined card lands there first, so Anki
 // being closed never costs a card. This panel is where the user sends the
 // backlog to Anki or exports the whole lot as one .apkg.
-// Nothing opens it at the moment: its row was taken off the Files page. In Chrome
-// the same queue is in the popup's mined-cards window; the two apps have no
-// other way to it.
 let minePanelEl = null;
 
 function closeMinePanel() {
@@ -3840,6 +3848,13 @@ function closeMinePanel() {
 // Still owed to Anki.
 function isCardPending(card) { return card.status !== "sent" && card.status !== "duplicate"; }
 
+// The user closing it, as opposed to a render tearing it down: the Files page
+// behind it counts the cards still waiting, so it is drawn again.
+function dismissMinePanel() {
+  closeMinePanel();
+  if (!currentVideo) renderSplash();
+}
+
 async function openMinePanel() {
   closeMinePanel();
   const body = el("div", { class: "minepanel__body" }, "Loading…");
@@ -3850,7 +3865,7 @@ async function openMinePanel() {
     el("div", { class: "minepanel__card", role: "dialog", "aria-label": "Mined cards" }, [
       el("div", { class: "minepanel__head" }, [
         el("h2", {}, "Mined cards"),
-        el("button", { class: "minepanel__x", title: "Close", "aria-label": "Close", html: ICON_X, onclick: closeMinePanel }),
+        el("button", { class: "minepanel__x", title: "Close", "aria-label": "Close", html: ICON_X, onclick: dismissMinePanel }),
       ]),
       body,
       status,
@@ -3858,7 +3873,7 @@ async function openMinePanel() {
     ]),
   ]);
   // Click the backdrop (but not the card) to dismiss.
-  panel.addEventListener("mousedown", (e) => { if (e.target === panel) closeMinePanel(); });
+  panel.addEventListener("mousedown", (e) => { if (e.target === panel) dismissMinePanel(); });
 
   ROOT.appendChild(panel);
   minePanelEl = panel;
