@@ -1546,10 +1546,10 @@ heard anywhere in the video. Four rules hold it together:
 - **The GAP decides acceptance, not the score, and the numbers are measured
   over two shows.** 18 Pokemon episodes × 117 candidates plus 3 Cautious Hero
   × 12, each also scored against a folder its own subtitle had been removed
-  from — 22 positives, 23 negatives. A correct pairing scored 15.4–47.3% and
-  stood 14.2–44.0 points and 7.5–23× clear of the runner-up; a wrong one scored
-  1.0–3.6% and stood 0.0–1.5 points and 1.02–2.55× clear. **Every axis separates
-  on its own**, so `MIN_SCORE` (8%), `MIN_MARGIN` (6) and `MIN_SCORE_RATIO` (4)
+  from — 22 positives, 23 negatives. A correct pairing scored 23.7–56.8% and
+  stood 22.1–55.6 points and 10.3–48× clear of the runner-up; a wrong one scored
+  0.3–3.4% and stood 0.0–0.6 points and 1.00–1.54× clear. **Every axis separates
+  on its own**, so `MIN_SCORE` (10%), `MIN_MARGIN` (8) and `MIN_SCORE_RATIO` (3)
   each sit between the regimes and all three must pass — a rule resting on one
   feature is one unusual show away from failing. **Do not reintroduce an
   "accept on a high enough score alone" route.** Two calibrations died that

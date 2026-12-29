@@ -1110,9 +1110,9 @@ rather than as a figure:
 
 | Band | Ink | Why there |
 |---|---|---|
-| 20% and over | green, `hsl(110, 32%, 62%)` | the confident regime — every correct pairing measured scored 15.4–47.3% |
+| 20% and over | green, `hsl(110, 32%, 62%)` | the confident regime — every correct pairing measured scored 23.7–56.8% |
 | 10–20% | amber, `hsl(36, 75%, 58%)` | plausible, worth a glance before trusting it |
-| under 10% | no hue: the loud ink, bold | at or below `MIN_SCORE` (8%), where every wrong pairing measured sat (1.0–3.6%) |
+| under 10% | no hue: the loud ink, bold | below `MIN_SCORE` (10%), where every wrong pairing measured sat (0.3–3.4%) |
 
 The thresholds live in `matchBand()` in `renderer/aligner.js` and the two inks
 in `renderer/aligner.css`, which carries the full reasoning. Both values are

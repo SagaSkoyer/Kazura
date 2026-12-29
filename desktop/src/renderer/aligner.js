@@ -326,10 +326,9 @@ function rowFor(video) {
 /* The confidence band the match percentage is painted in, and the one place
  * the two thresholds are written. They sit on the measurements in
  * `docs/desktop-companion.md`: across two shows a correct pairing scored
- * 15.4-47.3% and a wrong one 1.0-3.6%, and `MIN_SCORE` is 8%. So 20% is well
- * inside the correct regime, 10-20% is a correct-looking score worth a glance
- * before trusting it, and under 10% is at or below what the worker itself
- * refuses. A missing percentage reads as the worst band rather than the best,
+ * 23.7-56.8% and a wrong one 0.3-3.4%, and `MIN_SCORE` is 10%. So 20% is just
+ * under the correct regime, 10-20% is accepted but worth a glance before
+ * trusting it, and under 10% is what the worker itself refuses. A missing percentage reads as the worst band rather than the best,
  * which is why the test is `>=` and not `<`. */
 function matchBand(percent) {
   if (!(percent >= 10)) return '-poor';
