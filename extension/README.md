@@ -484,7 +484,8 @@ and `Android/README.md`. Both builds copy this whole folder, so a new file here
 reaches them with no change of theirs.
 
 One control is the desktop's alone: the align button left of the robot, which
-retimes the primary track against the video's audio. It needs native tools, so
+retimes the primary track against the video's audio and shifts the secondary
+track by the same amount. It needs native tools, so
 the page draws it only when the host provides `window.KazuraDesktop`. See "The
 align button" in `docs/desktop-companion.md`.
 

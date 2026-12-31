@@ -35,7 +35,7 @@ const state = {
   videoName: "",
   // Every subtitle source the user can choose between, whatever its origin:
   //   { id, label, kind: "file" | "embedded" | "generated" | "aligned" |
-  //     "translated" | "kazura",
+  //     "translated" | "shifted" | "kazura",
   //     lang, cues:[{start,end,text}], parsed:[], inFlight:Set }
   // `parsed` is index-aligned with `cues` and filled in lazily by piece 4.
   // The "kazura" entry is a pseudo-track with no cues of its own — it
@@ -54,6 +54,9 @@ const state = {
   // finally lands. Empty when nothing is being filled.
   pendingPrimaryId: "",
   pendingSecondaryId: "",
+  // The pending secondary track to retime with the primary once its cues are
+  // in, because the align button landed first. See shiftSecondaryWithPrimary.
+  shiftSecondaryOnLoad: "",
   // Audio tracks, from an ffmpeg.wasm probe of the file (see probeWithFfmpeg)
   // rather than from the media element: Chrome keeps HTMLMediaElement.audioTracks
   // behind a flag, and lists only what it can decode where the flag is on. `audioTypeIndex` is ffmpeg's per-kind ordinal, i.e.
@@ -806,7 +809,7 @@ function trackById(id) {
 // Kazura pseudo-track can never be primary — it IS a translation.
 function primaryTrack() {
   const t = trackById(state.primaryId);
-  return t && t.kind !== "kazura" && t.kind !== "translated" ? t : null;
+  return t && !["kazura", "translated", "shifted"].includes(t.kind) ? t : null;
 }
 
 // A real cue-bearing secondary track, or null when the secondary slot is empty
@@ -856,7 +859,7 @@ function trackTranslationForCue(cueIdx, cue) {
 // selection — so they qualify on being extractable rather than on having cues.
 function selectablePrimaryTracks() {
   return state.subTracks.filter((t) => {
-    if (t.kind === "kazura" || t.kind === "translated") return false;
+    if (t.kind === "kazura" || t.kind === "translated" || t.kind === "shifted") return false;
     if (t.kind === "embedded") return !!t.extractable;
     return t.cues.length > 0 || !!t.generating;
   });
@@ -1620,6 +1623,7 @@ async function loadVideo(file, tracks) {
   state.secondaryId = NO_TRACK_ID;
   state.pendingPrimaryId = "";
   state.pendingSecondaryId = "";
+  state.shiftSecondaryOnLoad = "";
   state.audioTracks = [];
   state.audioTypeIndex = 0;
   state.nativeAudioMap = null;
@@ -1676,7 +1680,8 @@ function dropMissingTrackChoices() {
 /* Point the primary slot at a track and drop everything keyed to the old one.
  * Split out of setPrimaryTrack because the failure path has to hand the slot
  * back the same way it was taken. */
-function commitPrimaryTrack(id) {
+function commitPrimaryTrack(id, { aligned = false } = {}) {
+  const previousId = state.primaryId;
   state.primaryId = id;
   // Different track means different text and possibly a different language, so
   // every cached parse is stale.
@@ -1685,6 +1690,7 @@ function commitPrimaryTrack(id) {
   activePrimaryIdx = -1;
   activePrimaryParse = null;
   parseAnchorIdx = 0;
+  followPrimaryTiming(previousId, aligned);
   // Never leave both slots pointing at the same track.
   if (state.secondaryId === id) state.secondaryId = NO_TRACK_ID;
   const secondary = trackById(state.secondaryId);
@@ -1852,6 +1858,8 @@ async function generateSecondarySubtitles() {
     }
 
     state.secondaryId = translated.id;
+    // The align button may have moved the primary on while this was translating.
+    shiftSecondaryWithPrimary();
     // Same footnote the YouTube card shows: a cue the server could not align,
     // or whose translation it rejected as carrying the neighbouring cue's line,
     // arrives null and paints as a blank line. Say so rather than let it read
@@ -2014,6 +2022,89 @@ function cuesToSrt(cues) {
     `${i + 1}\n${stamp(cue.start)} --> ${stamp(cue.end)}\n${cue.text}\n`).join("\n");
 }
 
+/* The secondary track moves with the primary: each of its cues takes the shift
+ * of the primary cue nearest to it in the old timings. Per cue rather than one
+ * number for the file, because the engines also stretch a track and move its
+ * parts by different amounts.
+ */
+const SHIFTED_TRACK_ID = "shifted";
+
+// [{ start, end, shift }] in the old timings, one per primary cue.
+function cueShifts(before, after) {
+  const pair = (from, to) => ({ start: from.start, end: from.end, shift: to.start - from.start });
+  if (before.length === after.length) return before.map((cue, i) => pair(cue, after[i]));
+  // An engine may drop cues, usually those pushed before the start of the
+  // video, so match by text from the end.
+  const shifts = [];
+  let i = before.length - 1;
+  for (let j = after.length - 1; j >= 0; j--) {
+    let k = i;
+    while (k >= 0 && before[k].text !== after[j].text) k--;
+    if (k < 0) continue;
+    shifts.unshift(pair(before[k], after[j]));
+    i = k - 1;
+  }
+  return shifts;
+}
+
+function shiftCues(cues, shifts) {
+  const gap = (s, t) => (t < s.start ? s.start - t : Math.max(0, t - s.end));
+  let at = 0;
+  return cues.map((cue) => {
+    const mid = (cue.start + cue.end) / 2;
+    while (at + 1 < shifts.length && shifts[at + 1].start <= mid) at++;
+    while (at > 0 && shifts[at].start > mid) at--;
+    const next = shifts[at + 1];
+    const { shift } = next && gap(next, mid) < gap(shifts[at], mid) ? next : shifts[at];
+    return { ...cue, start: Math.max(0, cue.start + shift), end: cue.end + shift };
+  }).filter((cue) => cue.end > cue.start).sort((a, b) => a.start - b.start);
+}
+
+// Swap the secondary track for a copy retimed as the aligned primary was. The
+// original stays in the picker. Does nothing when there is nothing to shift.
+function shiftSecondaryWithPrimary() {
+  const primary = primaryTrack();
+  const source = primary?.kind === "aligned" ? trackById(primary.sourceTrackId) : null;
+  const track = secondaryTrack();
+  if (!source || !track?.cues.length || track.id === source.id) return;
+  if (track.kind === "aligned" || track.kind === "shifted") return;
+  if (track.kind === "translated" && track.sourceTrackId !== source.id) return;
+  const shifts = cueShifts(source.cues, primary.cues);
+  if (!shifts.length) return;
+
+  const tracks = state.subTracks.filter((t) => t.id !== SHIFTED_TRACK_ID);
+  tracks.splice(tracks.indexOf(track) + 1, 0, {
+    id: SHIFTED_TRACK_ID,
+    kind: "shifted",
+    label: `${trackDisplayName(track).name} - shifted with primary`,
+    lang: track.lang,
+    cues: shiftCues(track.cues, shifts),
+    parsed: [],
+    inFlight: new Set(),
+    sourceTrackId: track.id,
+  });
+  state.subTracks = tracks;
+  state.secondaryId = SHIFTED_TRACK_ID;
+}
+
+/* The primary slot has just moved. A shifted secondary belongs to the primary
+ * it was shifted for, so it goes back to its original and is shifted again if
+ * the new primary is an aligned track too. An unshifted one is only moved by
+ * the align button (`aligned`), or by going from the original track to its
+ * aligned copy: picking an original by hand is respected otherwise. */
+function followPrimaryTiming(previousId, aligned) {
+  const shifted = trackById(SHIFTED_TRACK_ID);
+  const wasShifted = !!shifted && state.secondaryId === SHIFTED_TRACK_ID;
+  if (shifted) {
+    state.subTracks = state.subTracks.filter((t) => t !== shifted);
+    if (wasShifted) state.secondaryId = trackById(shifted.sourceTrackId) ? shifted.sourceTrackId : NO_TRACK_ID;
+  }
+  const primary = primaryTrack();
+  if (aligned || wasShifted || (previousId && previousId === primary?.sourceTrackId)) {
+    shiftSecondaryWithPrimary();
+  }
+}
+
 // Leaving the video abandons its run.
 function cancelAlign() {
   if (!alignRun) return;
@@ -2080,7 +2171,9 @@ async function alignPrimarySubtitles() {
     state.pendingPrimaryId = "";
     // The manual offset corrected the old timings and would now undo the new.
     if (opts.subOffsetMs) setSubOffsetMs(0);
-    commitPrimaryTrack(id);
+    // Still loading: it is shifted when its cues arrive.
+    state.shiftSecondaryOnLoad = state.pendingSecondaryId;
+    commitPrimaryTrack(id, { aligned: true });
   };
 
   try {
@@ -2295,7 +2388,13 @@ async function fillEmbeddedTrackInBackground(track, slot, previousId) {
   }
 
   if (isPrimary) commitPrimaryTrack(id);
-  else commitSecondaryTrack(id);
+  else {
+    const shift = state.shiftSecondaryOnLoad === id;
+    state.shiftSecondaryOnLoad = "";
+    state.secondaryId = id;
+    if (shift) shiftSecondaryWithPrimary();
+    commitSecondaryTrack(state.secondaryId);
+  }
 }
 
 /* Start the background fill for whichever slot is already pointing at an
@@ -4380,7 +4479,8 @@ function buildToolbarPrimaryDropdown() {
 function buildToolbarSecondaryDropdown() {
   const targetLanguage = subtitleTargetLanguage();
   const tracks = selectablePrimaryTracks().filter((track) => track.id !== state.primaryId);
-  const generated = state.subTracks.filter((track) => track.kind === "translated" && track.sourceTrackId === state.primaryId);
+  const generated = state.subTracks.filter((track) => track.kind === "shifted"
+    || (track.kind === "translated" && track.sourceTrackId === state.primaryId));
   const pending = state.pendingSecondaryId;
   const active = [...tracks, ...generated].find((track) => track.id === state.secondaryId);
   // Generating a translated track holds this slot exactly as extracting an
@@ -4694,6 +4794,7 @@ function backToSplash() {
   state.secondaryId = NO_TRACK_ID;
   state.pendingPrimaryId = "";
   state.pendingSecondaryId = "";
+  state.shiftSecondaryOnLoad = "";
   state.audioTracks = [];
   state.audioTypeIndex = 0;
   state.nativeAudioMap = null;

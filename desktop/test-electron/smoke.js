@@ -792,6 +792,8 @@ app.whenReady().then(async () => {
         return `${i + 1}\n${at},100 --> ${at},900\nあ日本語の字幕${i}\n`;
       }).slice(1);
       fs.writeFileSync(subs, cues.join('\n'));
+      const english = path.join(userData, 'film.en.srt');
+      fs.writeFileSync(english, '1\n00:00:01,000 --> 00:00:01,800\nfirst\n\n2\n00:00:05,000 --> 00:00:05,800\nlater\n');
       const before = fs.readdirSync(os.tmpdir()).filter((name) => name.startsWith('kazura-align-'));
 
       const player = extensionHost.openPlayer();
@@ -811,14 +813,17 @@ app.whenReady().then(async () => {
       const { nodeId } = await cdp.sendCommand('DOM.querySelector', {
         nodeId: root.nodeId, selector: 'input[type=file][multiple]',
       });
-      await cdp.sendCommand('DOM.setFileInputFiles', { nodeId, files: [video, subs] });
+      await cdp.sendCommand('DOM.setFileInputFiles', { nodeId, files: [video, subs, english] });
       cdp.detach();
       await waitFor(async () => Boolean(await button()), { label: 'the player bar' });
 
       assert.equal((await button()).disabled, true, 'pressable with no primary track');
       /* The pickers are greyed out until the file's own tracks are known. */
       await waitFor(() => run('!subtitleTracksSettling()'), { timeout: 20000, label: 'the file probe' });
-      await run(`setPrimaryTrack('file:film.ja.srt')`);
+      await run(`setPrimaryTrack('file:film.ja.srt'); setSecondaryTrack('file:film.en.srt')`);
+      /* The secondary's id and start times, to the millisecond. */
+      const secondary = () => run(`[state.secondaryId,
+        ...secondaryTrack().cues.map((c) => Math.round(c.start * 1000))]`);
       assert.deepEqual(await button(), {
         phase: 'idle',
         title: "Align selected primary subtitle track with video's audio track",
@@ -843,6 +848,9 @@ app.whenReady().then(async () => {
       assert.equal(await run('primaryTrack().label'), 'Aligned (method 1)');
       assert.deepEqual(await menu('Primary'), [['Aligned (method 1)', false, false], ...waiting]);
       assert.deepEqual(await menu('Secondary'), waiting);
+      /* The stub moves only the primary's first cue, so only the secondary cue
+         beside it moves. */
+      assert.deepEqual(await secondary(), ['shifted', 1100, 5000]);
 
       /* With the menu open, and the reader gone back to the original track. */
       await run(`setPrimaryTrack('file:film.ja.srt');
@@ -854,7 +862,11 @@ app.whenReady().then(async () => {
       assert.equal(await run(`!!document.querySelector('.player__dd-menu:not(.hidden)')`), true,
         'the open menu closed when a track arrived');
       assert.equal(await run('state.primaryId'), 'file:film.ja.srt', 'a later method took the slot');
+      assert.deepEqual(await secondary(), ['file:film.en.srt', 1000, 5000]);
+      await run(`setPrimaryTrack('aligned:ALASS')`);
+      assert.deepEqual(await secondary(), ['shifted', 1200, 5000]);
       await run(`setPrimaryTrack('aligned:FFSUBSYNC')`);
+      assert.deepEqual(await secondary(), ['shifted', 1100, 5000]);
 
       assert.equal(await run('state.subtitleError'), '');
       const done = await button();
@@ -869,6 +881,40 @@ app.whenReady().then(async () => {
         await run(`trackById('aligned:FFSUBSYNC').cues.every((c, i) => c.text === 'あ日本語の字幕' + (i + 1))`),
         true, 'the text did not survive the pipe',
       );
+
+      /* A split and a stretch, with the first cue pushed off the start. */
+      assert.deepEqual(await run(`(() => {
+        const cue = (text, start, end) => ({ text, start, end });
+        const before = [cue('a', 1, 2), cue('b', 10, 12), cue('a', 100, 102), cue('c', 200, 202)];
+        const after = [cue('b', 5, 7), cue('a', 110, 112), cue('c', 212, 214)];
+        return shiftCues([cue('x', 1, 2), cue('y', 10.5, 11.5), cue('z', 97, 99), cue('w', 203, 204)],
+          cueShifts(before, after)).map((c) => [c.text, c.start, c.end]);
+      })()`), [['y', 5.5, 6.5], ['z', 107, 109], ['w', 215, 216]]);
+
+      /* A generated translation of the original track, and one whose cues are
+         still loading when the alignment lands, are carried too. */
+      assert.deepEqual(await run(`(() => {
+        const source = trackById('file:film.ja.srt');
+        state.subTracks.push({ id: 'translated:x', kind: 'translated', label: 'English translation',
+          lang: 'en', cues: source.cues.map((c) => ({ ...c, text: 'T' })), parsed: [],
+          inFlight: new Set(), sourceTrackId: source.id });
+        commitPrimaryTrack(source.id);
+        commitSecondaryTrack('translated:x');
+        commitPrimaryTrack('aligned:FFSUBSYNC');
+        const shifted = [state.secondaryId, secondaryTrack().cues[0].start.toFixed(1)];
+        commitPrimaryTrack(source.id);
+        const back = state.secondaryId;
+        state.subTracks = state.subTracks.filter((t) => t.id !== 'translated:x');
+        return [...shifted, back];
+      })()`), ['shifted', '1.2', 'translated:x']);
+      assert.deepEqual(await run(`(async () => {
+        const track = trackById('file:film.en.srt');
+        const filling = fillEmbeddedTrackInBackground(track, 'secondary', NO_TRACK_ID);
+        state.shiftSecondaryOnLoad = track.id;
+        commitPrimaryTrack('aligned:FFSUBSYNC', { aligned: true });
+        await filling;
+        return [state.secondaryId, trackById(state.secondaryId).sourceTrackId];
+      })()`), ['shifted', 'file:film.en.srt']);
 
       /* Again: declined does nothing; accepted starts from the original track,
          not from the aligned one that is now selected. */

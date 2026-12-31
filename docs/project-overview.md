@@ -869,7 +869,8 @@ that writes it to the database (lucide's `Bot`, the same glyph as the reader's
 re-parse control; disabled once the line is parsed, pulsing while it is in
 flight), and the **cog**, which opens the shared video settings panel — see
 below. In the desktop companion the player has one more, left of the robot: the
-**align button**, which retimes the primary track against the audio
+**align button**, which retimes the primary track against the audio and shifts
+the secondary by the same amount
 (`docs/desktop-companion.md`, "The align button").
 
 The exception is the settings that describe *how the reader reads*, which have
