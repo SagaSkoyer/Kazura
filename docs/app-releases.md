@@ -11,8 +11,10 @@ app does, and the app says so itself ("New version available").
 
 ## Beta and main
 
-Every push that touches them rebuilds the extension and both apps, from either
-branch, into a GitHub release of that branch's own:
+**The two apps are built by hand**: Actions → **Desktop companion** or **Android
+app** → *Run workflow* → pick the branch. The extension is rebuilt by every push
+that touches it. From `main` or `beta`, each goes into a GitHub release of that
+branch's own:
 
 | | `main` | `beta` |
 |---|---|---|
@@ -23,10 +25,13 @@ branch, into a GitHub release of that branch's own:
 Those are the tags. The releases are titled `Main:` or `Beta:` followed by
 `Chrome extension`, `Windows` or `Android`; the version is in the notes.
 
-A pull request that touches them is built and tested but publishes nothing; its
-builds are workflow artifacts, kept for one day. A push to any other branch runs
-nothing, so open a pull request (or use Actions → Run workflow) to have a branch
-built.
+A pull request, or a push to `main` or `beta`, that touches an app runs its tests
+and builds no installer or APK, so those releases hold the last build somebody
+asked for, not the newest commit. The tests do not compile the Android app or
+package the desktop one: run the workflow on the branch before merging a change
+that could break either. *Run workflow* on any other branch makes a beta build
+and publishes nothing: it is a workflow artifact, kept for one day. (A pull
+request does still build the extension zip, as a check.)
 
 A beta build talks to beta.kazura.io and is named "Beta". CI makes it one with
 `tools/set_channel.py`, just before building. **Never commit that script's
@@ -40,7 +45,8 @@ an update; install the newer build by hand.
 
 ## Releasing to users
 
-Merging does not release anything. Pushes only refresh the rolling
+Merging does not release anything, and neither does *Run workflow* with its box
+unticked, which only refreshes the rolling
 `desktop-latest-prerelease` / `android-latest-prerelease` GitHub releases, which
 are for testing and which installed apps never look at. Only `main` can be
 released to users.
