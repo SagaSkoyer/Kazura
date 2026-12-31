@@ -490,6 +490,27 @@ class Assignment(unittest.TestCase):
         self.assertNotIn(videos[0], assigned)
 
 
+class Timings(unittest.TestCase):
+    """The log is how the methods' speeds are compared."""
+
+    def test_a_failure_is_logged_but_not_averaged(self):
+        timings, lines = {}, []
+        ref = Path("ref.wav")
+        with mock.patch.object(A, "log", lambda m, level="info": lines.append(m)), \
+                mock.patch.object(A.time, "perf_counter", side_effect=[0, 4, 10, 11, 20, 30]), \
+                mock.patch.dict(A.ENGINE_RUNNERS, {
+                    "ALASS": mock.Mock(side_effect=[ref, None]),
+                    "FFSUBSYNC": mock.Mock(return_value=ref)}):
+            for name in ("ALASS", "ALASS", "FFSUBSYNC"):
+                A.timed_engine(name, Path("e1.mkv"), ref, ref, ref, {}, timings)
+            self.assertEqual(timings, {"ALASS": [4], "FFSUBSYNC": [10]})
+            self.assertIn("4.0s", lines[0])
+            self.assertIn("1.0s (failed)", lines[1])
+            A.log_timings(timings)
+        self.assertIn("ffsubsync: 10.0s per video", lines[3])
+        self.assertIn("alass: 4.0s per video", lines[4])
+
+
 class Single(unittest.TestCase):
     """The video player's one-track run: what goes out on the event stream."""
 
