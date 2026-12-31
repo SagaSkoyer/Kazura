@@ -61,6 +61,7 @@ const PAGE_OCR_REQUEST = 'ocr-request';
 const HOST_OCR_RESULT = 'ocr-result';
 /* A newer build of the app — see `@/lib/app-updates`. */
 const PAGE_UPDATE_CHECK = 'update-check';
+const PAGE_UPDATE_CHECK_NOW = 'update-check-now';
 const PAGE_UPDATE_INSTALL = 'update-install';
 const HOST_UPDATE_STATE = 'update-state';
 
@@ -271,6 +272,10 @@ export function subscribeDesktopUpdates(handler: (data: Record<string, unknown>)
   const stop = listenToHost<Record<string, unknown>>(HOST_UPDATE_STATE, (data) => data, handler);
   postToHost(PAGE_UPDATE_CHECK);
   return stop;
+}
+
+export function checkDesktopUpdate(): void {
+  postToHost(PAGE_UPDATE_CHECK_NOW);
 }
 
 export function installDesktopUpdate(): void {

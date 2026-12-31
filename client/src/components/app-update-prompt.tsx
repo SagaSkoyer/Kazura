@@ -37,7 +37,15 @@ export function AppUpdatePrompt() {
   const [putOff, setPutOff] = useState<string | null>(null);
   const [location] = useLocation();
 
-  useEffect(() => subscribeAppUpdates(setUpdate), []);
+  useEffect(
+    () =>
+      subscribeAppUpdates((next) => {
+        setUpdate(next);
+        /* Asked for by hand, so it shows even if it was put off before. */
+        if (next.asked) setPutOff(null);
+      }),
+    [],
+  );
 
   if (!update || update.status === "none") return null;
   /* Keyed by the status too, so a finished download is offered once more after

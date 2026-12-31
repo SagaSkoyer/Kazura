@@ -4,7 +4,7 @@
  * them: a new version of the app does. The app does the checking, the
  * downloading and the installing (`desktop/src/main/updates.js`, `Updates.kt`)
  * and this page only draws what it reports — `components/app-update-prompt.tsx`.
- * The two messages sent back carry nothing but their type, so no page script can
+ * The messages sent back carry nothing but their type, so no page script can
  * choose what gets installed.
  *
  * On the website neither host exists and nothing here ever fires.
@@ -24,6 +24,10 @@ export type AppUpdate = {
    *  download page (the portable desktop build cannot replace itself). */
   action: "install" | "restart" | "download";
   error: string | null;
+  /** This answers a press of "Check for updates" (desktop only)... */
+  asked: boolean;
+  /** ...and the check did not go through. */
+  failed: boolean;
 };
 
 function pick(data: Record<string, unknown>): AppUpdate | null {
@@ -35,6 +39,8 @@ function pick(data: Record<string, unknown>): AppUpdate | null {
     progress: typeof data.progress === "number" ? Math.min(1, Math.max(0, data.progress)) : 0,
     action: data.action === "restart" || data.action === "download" ? data.action : "install",
     error: typeof data.error === "string" ? data.error : null,
+    asked: data.asked === true,
+    failed: data.failed === true,
   };
 }
 
