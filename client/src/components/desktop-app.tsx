@@ -227,126 +227,160 @@ export function Row({ label, hint, children }: { label: string; hint?: React.Rea
   );
 }
 
-/**
- * The app's own settings — the machine's, not the account's. Every control
- * writes at once and repaints from the host's answer rather than from what was
- * typed, so a refused hotkey or a clamped opacity shows up as what is actually
- * stored.
- */
-export function DesktopAppSettings() {
-  const state = useDesktopState();
-  const [language, setLanguage] = useState("");
-  useEffect(() => {
-    if (state) setLanguage(state.settings.ocrLanguage);
-  }, [state?.settings.ocrLanguage]);
+const write = (patch: Partial<DesktopSettings>) => writeDesktopSettings(patch);
 
-  if (!state) {
-    return <p className="text-sm text-muted-foreground">Connecting to the desktop app…</p>;
-  }
-
-  const { settings, engines } = state;
-  const write = (patch: Partial<DesktopSettings>) => writeDesktopSettings(patch);
-  const engine = engines.find((candidate) => candidate.id === settings.ocrEngine);
-  const toggle = (field: keyof DesktopSettings, label: string, hint: string) => (
+function ToggleRow({ settings, field, label, hint }: {
+  settings: DesktopSettings;
+  field: keyof DesktopSettings;
+  label: string;
+  hint: string;
+}) {
+  return (
     <Row label={label} hint={hint}>
       <Switch checked={Boolean(settings[field])} onCheckedChange={(checked) => write({ [field]: checked })} />
     </Row>
   );
+}
+
+/**
+ * The app's own settings — the machine's, not the account's. Every control
+ * writes at once and repaints from the host's answer rather than from what was
+ * typed, so a refused hotkey or a clamped opacity shows up as what is actually
+ * stored. The rarely touched ones, window opacity and text recognition, are in
+ * the Settings page's Advanced fold (the two components below).
+ */
+export function DesktopAppSettings() {
+  const state = useDesktopState();
+  if (!state) {
+    return <p className="text-sm text-muted-foreground">Connecting to the desktop app…</p>;
+  }
+
+  const { settings } = state;
 
   return (
     <div className="space-y-5">
       <section className="space-y-1">
         <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Capture</h3>
         <div className="soft-panel">
-          <Row label="Parse text" hint="Grab a region and read it in Quick Translate">
+          <Row label="Parse text" hint="Grab a region to parse and read in Quick Translate">
             <HotkeyButton field="captureHotkey" value={settings.captureHotkey} />
           </Row>
           <Row label="Word lookup" hint="Grab a region and look it up in your dictionaries">
             <HotkeyButton field="lookupHotkey" value={settings.lookupHotkey} />
           </Row>
-          <Row label="Show / hide window" hint="Get the reader out of the way mid-game">
+          <Row label="Show / hide window" hint="Minimize the window">
             <HotkeyButton field="toggleWindowHotkey" value={settings.toggleWindowHotkey} />
           </Row>
-          {toggle("hideWindowDuringCapture", "Hide this window while capturing", "Keeps the reader out of its own screenshot")}
+          <ToggleRow
+            settings={settings}
+            field="hideWindowDuringCapture"
+            label="Hide this window while capturing"
+            hint="Keeps the reader out of its own screenshot"
+          />
         </div>
       </section>
+    </div>
+  );
+}
 
-      <section className="space-y-1">
-        <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Text recognition</h3>
-        <div className="soft-panel">
-          <Row label="Engine" hint={engine?.description}>
-            <Select value={settings.ocrEngine} onValueChange={(ocrEngine) => write({ ocrEngine })}>
+/** One row of the Advanced panel. Nothing until the app has answered. */
+export function DesktopOpacityRow({ state }: { state: DesktopState | null }) {
+  if (!state) return null;
+  const { settings } = state;
+  return (
+    <Row label="Window opacity" hint="See a little of what is behind the reader">
+      <div className="flex shrink-0 items-center gap-2">
+        <input
+          type="range"
+          min={0.2}
+          max={1}
+          step={0.05}
+          value={settings.opacity}
+          onChange={(event) => write({ opacity: Number(event.target.value) })}
+          className="w-[120px] accent-primary"
+          aria-label="Window opacity"
+        />
+        <span className="w-9 text-right text-xs tabular-nums text-muted-foreground">
+          {Math.round(settings.opacity * 100)}%
+        </span>
+      </div>
+    </Row>
+  );
+}
+
+/** The capture pipeline's OCR settings, a panel of their own in Advanced. */
+export function DesktopTextRecognition({ state }: { state: DesktopState | null }) {
+  const [language, setLanguage] = useState(state?.settings.ocrLanguage ?? "");
+  useEffect(() => {
+    if (state) setLanguage(state.settings.ocrLanguage);
+  }, [state?.settings.ocrLanguage]);
+
+  if (!state) return null;
+  const { settings, engines } = state;
+  const engine = engines.find((candidate) => candidate.id === settings.ocrEngine);
+  return (
+    <section className="space-y-1">
+      <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Text recognition</h3>
+      <div className="soft-panel">
+        <Row label="Engine" hint={engine?.description}>
+          <Select value={settings.ocrEngine} onValueChange={(ocrEngine) => write({ ocrEngine })}>
+            <SelectTrigger className={cn("h-8 w-[172px] shrink-0", softSelectTrigger)}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent className={softSelectContent}>
+              {engines.map((option) => (
+                <SelectItem key={option.id} value={option.id}>{option.label}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </Row>
+        {/* An engine that is not available on this machine is not offered,
+            so a one-engine system has no fallback to choose. */}
+        {engines.length > 1 && (
+          <Row label="If that fails, try" hint="Not used when the selection simply had no text in it">
+            <Select
+              value={settings.fallbackEngine ?? "none"}
+              onValueChange={(value) => write({ fallbackEngine: value === "none" ? null : value })}
+            >
               <SelectTrigger className={cn("h-8 w-[172px] shrink-0", softSelectTrigger)}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent className={softSelectContent}>
+                <SelectItem value="none">Nothing</SelectItem>
                 {engines.map((option) => (
                   <SelectItem key={option.id} value={option.id}>{option.label}</SelectItem>
                 ))}
               </SelectContent>
             </Select>
           </Row>
-          {/* An engine that is not available on this machine is not offered,
-              so a one-engine system has no fallback to choose. */}
-          {engines.length > 1 && (
-            <Row label="If that fails, try" hint="Not used when the selection simply had no text in it">
-              <Select
-                value={settings.fallbackEngine ?? "none"}
-                onValueChange={(value) => write({ fallbackEngine: value === "none" ? null : value })}
-              >
-                <SelectTrigger className={cn("h-8 w-[172px] shrink-0", softSelectTrigger)}>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent className={softSelectContent}>
-                  <SelectItem value="none">Nothing</SelectItem>
-                  {engines.map((option) => (
-                    <SelectItem key={option.id} value={option.id}>{option.label}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </Row>
-          )}
-          <Row label="Language hint" hint={<>e.g. <code>ja</code>, <code>zh-Hans</code>. Google Lens detects it itself.</>}>
-            {/* Committed on blur and Enter, not per keystroke. */}
-            <input
-              value={language}
-              placeholder="auto"
-              spellCheck={false}
-              onChange={(event) => setLanguage(event.target.value)}
-              onBlur={() => write({ ocrLanguage: language })}
-              onKeyDown={(event) => {
-                if (event.key === "Enter") event.currentTarget.blur();
-              }}
-              className="h-8 w-[92px] shrink-0 rounded-xl border border-ui-border-soft bg-transparent px-2 text-xs"
-            />
-          </Row>
-          {toggle("autoParse", "Parse as soon as text arrives", "Off means the text is dropped in and waits for Parse")}
-          {toggle("copyToClipboard", "Also copy to the clipboard", "Word Lookup always copies")}
-        </div>
-      </section>
-
-      <section className="space-y-1">
-        <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Window</h3>
-        <div className="soft-panel">
-          <Row label="Opacity" hint="See a little of what is behind the reader">
-            <div className="flex shrink-0 items-center gap-2">
-              <input
-                type="range"
-                min={0.2}
-                max={1}
-                step={0.05}
-                value={settings.opacity}
-                onChange={(event) => write({ opacity: Number(event.target.value) })}
-                className="w-[120px] accent-primary"
-                aria-label="Window opacity"
-              />
-              <span className="w-9 text-right text-xs tabular-nums text-muted-foreground">
-                {Math.round(settings.opacity * 100)}%
-              </span>
-            </div>
-          </Row>
-        </div>
-      </section>
-    </div>
+        )}
+        <Row label="Language hint" hint={<>e.g. <code>ja</code>, <code>zh-Hans</code>. Google Lens detects it itself.</>}>
+          {/* Committed on blur and Enter, not per keystroke. */}
+          <input
+            value={language}
+            placeholder="auto"
+            spellCheck={false}
+            onChange={(event) => setLanguage(event.target.value)}
+            onBlur={() => write({ ocrLanguage: language })}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") event.currentTarget.blur();
+            }}
+            className="h-8 w-[92px] shrink-0 rounded-xl border border-ui-border-soft bg-transparent px-2 text-xs"
+          />
+        </Row>
+        <ToggleRow
+          settings={settings}
+          field="autoParse"
+          label="Parse as soon as text arrives"
+          hint="Off means the text is dropped in and waits for Parse"
+        />
+        <ToggleRow
+          settings={settings}
+          field="copyToClipboard"
+          label="Also copy to the clipboard"
+          hint="Word Lookup always copies"
+        />
+      </div>
+    </section>
   );
 }

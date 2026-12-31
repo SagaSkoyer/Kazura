@@ -1477,7 +1477,9 @@ the site's own entry at the foot of the sidebar. Inside the companion the page
 shows a Desktop app group beside the site's settings — the site's follow the
 account, the app's follow the machine — drawn by the site from `desktop-state`
 and written back with `desktop-settings-write` (see
-[The window](#the-window-a-bar-and-the-page-below-it) for what the host accepts). Keep-on-top is the
+[The window](#the-window-a-bar-and-the-page-below-it) for what the host accepts). The group
+holds the capture hotkeys; window opacity and text recognition (the OCR engine, its
+fallback, the language hint) are in the page's Advanced fold. Keep-on-top is the
 bar's pin, so it is not a row there. `siteUrl` and `debugDumpResponses` have
 no control at all; they are edited in `settings.json` by hand.
 

@@ -14,7 +14,12 @@ import { DISCORD_URL } from "@/lib/links";
 import { cn } from "@/lib/utils";
 import { languageHasReading } from "@/lib/languages";
 import { isDesktopCompanion } from "@/lib/desktop-companion";
-import { DesktopAppSettings } from "@/components/desktop-app";
+import {
+  DesktopAppSettings,
+  DesktopOpacityRow,
+  DesktopTextRecognition,
+  useDesktopState,
+} from "@/components/desktop-app";
 import { ComicOcrSettings } from "@/components/comic-settings";
 import { comicOcrAvailable } from "@/lib/comic-ocr";
 import {
@@ -114,6 +119,8 @@ function SiteSettings() {
   // slider agrees with the scale main.tsx already applied to :root. Neither
   // this nor the scheme waits on (or writes to) `user_preferences`.
   const [readerTextSize, setReaderTextSize] = useState(loadReaderTextSize);
+  // Null in a browser: only the desktop app ever answers.
+  const desktop = useDesktopState();
   const [advancedOpen, setAdvancedOpen] = useState(false);
 
   // The three per-language toggles, re-read whenever the language changes.
@@ -265,16 +272,20 @@ function SiteSettings() {
           Advanced
         </button>
         {advancedOpen && (
-          <div className="soft-panel">
-            <div className="flex items-center justify-between px-3 py-2.5">
-              <div className="flex flex-col">
-                <span className="text-sm">Word-by-Word Navigator</span>
-                <span className="text-xs text-muted-foreground">
-                  Step through each word in a sentence with ← / → and play just that word.
-                </span>
+          <div className="space-y-5">
+            <div className="soft-panel">
+              <div className="flex items-center justify-between px-3 py-2.5">
+                <div className="flex flex-col">
+                  <span className="text-sm">Word-by-Word Navigator</span>
+                  <span className="text-xs text-muted-foreground">
+                    Step through each word in a sentence with ← / → and play just that word.
+                  </span>
+                </div>
+                <Switch checked={wordByWord} onCheckedChange={handleWordByWordChange} />
               </div>
-              <Switch checked={wordByWord} onCheckedChange={handleWordByWordChange} />
+              <DesktopOpacityRow state={desktop} />
             </div>
+            <DesktopTextRecognition state={desktop} />
           </div>
         )}
       </section>
