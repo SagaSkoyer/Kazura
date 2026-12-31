@@ -64,8 +64,9 @@ tabs: **Read** is kazura.io in a WebView (its UI built into the APK), and **Watc
 Neither tab reimplements anything. Full detail: `Android/README.md`, and the
 trap "The Android app's player lives on kazura.io's origin" below.
 
-Routes: `/` dashboard, `/r` library, `/r/read/:id` reader, `/quick-reader`, `/comics`
-library and `/comics/read/:id` reader (the two apps only),
+Routes: `/` dashboard, `/r` library, `/r/read/:id` reader, `/quick-reader`,
+`/comics/read/:id` comic reader and `/ocr-reader` (the two apps only; `/comics`
+redirects to `/r`),
 `/my-vocabulary`, `/stats`, `/saved-sentences`, `/pre-learn/:id`.
 
 ## Traps worth knowing before you hit them
@@ -710,11 +711,27 @@ what clicking it will do — same convention as the video surfaces, which rotate
 one glyph 180° instead of swapping two.
 
 **The sidebar's sections are Read, Tools and Progress, and the apps add to them.**
-Read is Library, Quick Reader, Create Material, with Comics and OCR Reader before
-Create Material in both apps. Tools is Pre-Learn and Dictionary, with Bulk Align
+Read is Library, Quick Reader and Create Material; comics and webtoons are
+sections of the Library, not rows. Tools is Pre-Learn and Dictionary, with Bulk Align
 Subtitles last on the desktop. Both apps also get a Watch section (Watch Video)
 above Read. A new row goes in the section for what the user does there, not for
 which host draws it.
+
+**The Library is one page with a section per kind of content, and the kinds live in
+different places.** `/r` (`pages/assisted-reader.tsx`) lists Books, Comics,
+Webtoons and Text, and New Document asks "What will you be reading?"
+(`components/new-content-dialog.tsx`) before opening that kind's own dialog.
+Books and Text are both server documents. Comics (`lib/comic-library.ts`) and
+webtoons (`lib/webtoon-library.ts`) are references kept on the device, in the two
+apps only; the website draws neither section and greys their boxes. The server
+does not record what a document was made from, so `lib/pasted-text.ts` works out
+Text: ids pasted on this device, the title an untitled paste is given, and
+`ai_generated`. A titled paste made on another device lists under Books.
+
+A webtoon is an address and the last page read on that site. The OCR Reader
+opens it from `?webtoon=<id>` and saves each page the browse pane reaches, but
+only on the entry's own site, and not the first address the host reports: that
+can be the page the pane was left on last time, from before the entry's loads.
 
 **The sidebar's mobile rail is a different list from the desktop one.** Below
 `md` the sidebar collapses to a 64px icon rail (`w-16 md:w-60`, every label
@@ -2369,7 +2386,7 @@ other row's link is.
 
 ### Comics: one parser in the site, two relays in the apps
 
-`/comics` is a port of Fushi's manga OCR (github.com/hajisensai/Fushi): a page
+The comic reader is a port of Fushi's manga OCR (github.com/hajisensai/Fushi): a page
 image goes to Google Lens, comes back as paragraphs of lines of words with
 geometry, and becomes blocks of text with a box for **every character**,
 carrying its UTF-16 range in the block's string. The boxes are laid over the
@@ -2391,7 +2408,7 @@ Three things are easy to undo by accident:
   normalizes x and y by different lengths but reports rotation in real pixels;
   mixing them is right only for a square page, and no comic page is square.
 
-The library (`/comics`) mirrors the Read library but lives on the device
+The Library's Comics section looks like its documents but lives on the device
 (`comic-library.ts`), and a volume is a **reference to the user's own file**,
 not a copy: the app picks it in its native picker and hands the page an opaque
 token, and the page reads byte ranges by token (`comic-files.ts`, hosts
@@ -2434,8 +2451,8 @@ the parse. Comic pages, like every image on the site, are shown as drawn.
 Some text is pixels and no file of it exists — a webtoon strip on somebody's
 website, a scanned page, a game. `/ocr-reader`
 (`client/src/pages/ocr-reader.tsx`) is the way into reading it, offered only in
-the two apps (`ocrReaderAvailable()`), and it is its own sidebar entry below
-Comics rather than a row of the Comics library.
+the two apps (`ocrReaderAvailable()`), and it opens from the
+Library's Webtoons section.
 
 It is two panes split by a divider the reader drags. The **top** is the host's
 browse pane, a native view of whatever site the reader navigated to, and it

@@ -1150,7 +1150,7 @@ nothing to do with `pyproject.toml` or the Railway deploy.
 ## Comics is Fushi's OCR-and-tap — the site parses, the apps only relay
 
 Full detail: the "Comics" trap in `docs/project-overview.md`.
-`client/src/pages/comics.tsx` opens a comic's page images, has each read by
+`client/src/pages/comic-reader.tsx` opens a comic's page images, has each read by
 Google Lens, lays a transparent box over every character, and opens the word
 under a tap. It is a port of Fushi's manga reader
 (github.com/hajisensai/Fushi) and is offered only inside the desktop companion
@@ -1187,9 +1187,10 @@ Chromium's own and a browser cannot reach it.
   not let a save invent a row, and do not gloss on tap or on page turn —
   reading a comic must stay free.
 
-**Comics has a library, and it points at the user's files.** `/comics`
-(`pages/comics.tsx`) is the Read library's shape — rows with a cover and
-progress that open on a click, and an Add Comic dialog — and `/comics/read/:id`
+**Comics are a section of the Library, and it points at the user's files.** The
+section (`components/library-comics.tsx`, on `/r`) has the documents' shape — rows
+with a cover and progress that open on a click, and an Add Comic dialog behind
+New Document — and `/comics/read/:id`
 (`pages/comic-reader.tsx`) opens a volume at the page last read and saves the
 page on every turn. A volume is a **reference to the user's own file, never a
 copy**: Add Comic asks the app for its native picker, the app remembers each
@@ -1236,9 +1237,10 @@ pixels, so the overlay adds no ink to either scheme.
 
 Some text is pixels: a webtoon strip, a scanned page, a game. `/ocr-reader`
 (`client/src/pages/ocr-reader.tsx`) is the way into reading it, offered only
-inside the desktop companion and the Android app (`ocrReaderAvailable()`), and
-it is a **sidebar entry of its own, below Comics** rather than a row of the
-Comics library.
+inside the desktop companion and the Android app (`ocrReaderAvailable()`), and it opens from **the Library's
+Webtoons section** (`components/library-webtoons.tsx`): an entry is an address kept
+on the device (`lib/webtoon-library.ts`), and it follows the reader along its own
+site only. There is no sidebar row for it or for Comics; do not add one back.
 
 Two panes, split by a divider the reader drags:
 

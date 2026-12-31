@@ -1,4 +1,4 @@
-import { Settings, BookOpen, BookA, BarChart3, Bookmark, Zap, GraduationCap, Play, Languages, Pickaxe, Menu, MonitorPlay, Captions, BookImage, ScanLine } from "lucide-react";
+import { Settings, BookOpen, BookA, BarChart3, Bookmark, Zap, GraduationCap, Play, Languages, Pickaxe, Menu, MonitorPlay, Captions } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Link, useLocation } from "wouter";
 import {
@@ -31,8 +31,6 @@ import {
   warmDesktopAligner,
 } from "@/lib/desktop-companion";
 import { androidBridgeAvailable, openAndroidPlayer } from "@/lib/android-app";
-import { comicOcrAvailable } from "@/lib/comic-ocr";
-import { ocrReaderAvailable } from "@/lib/ocr-reader";
 import { DesktopCaptureButtons } from "@/components/desktop-app";
 
 /* How long the dictionary check waits (see the effect in Header). Long
@@ -110,13 +108,6 @@ export default function Header() {
      the APK — and draws no tab bar of its own, so this row is the only way to
      it there. Fixed for the life of the page, like `desktop`. */
   const android = androidBridgeAvailable();
-  /* Comics reads pages with Google Lens, which only the two apps can reach
-     (`@/lib/comic-ocr`). Fixed for the life of the page, like `desktop`. */
-  const comics = comicOcrAvailable();
-  /* The OCR Reader needs a browse pane of the host's as well as an OCR engine,
-     so it is the two apps again — the same answer today, asked separately
-     because they are two capabilities. */
-  const ocrReader = ocrReaderAvailable();
   // Mobile-only: Pre-Learn / Saved / Vocabulary are folded behind the rail's
   // hamburger instead of sitting in the icon list. See the render below.
   const [showMobileMore, setShowMobileMore] = useState(false);
@@ -394,8 +385,11 @@ export default function Header() {
 
       <div className="hidden md:block px-3 pb-1 pt-4 text-2xs font-semibold uppercase tracking-wider text-sidebar-foreground/40">Read</div>
 
+      {/* Every kind of content, comics and webtoons included, is a section of
+          the Library, so its row stays lit in the comic reader. The OCR Reader
+          draws no sidebar. */}
       <Link href="/r">
-        <button className={navItem(location === "/r")} title="Library">
+        <button className={navItem(location === "/r" || location.startsWith("/comics"))} title="Library">
           <BookOpen className="h-[18px] w-[18px] shrink-0" />
           <span className="hidden md:inline">Library</span>
         </button>
@@ -406,28 +400,6 @@ export default function Header() {
           <span className="hidden md:inline">Quick Reader</span>
         </button>
       </Link>
-      {/* Comics — the desktop companion and the Android app only, beside the
-          other ways in to reading. */}
-      {comics && (
-        <Link href="/comics">
-          <button className={navItem(location.startsWith("/comics"))} title="Comics">
-            <BookImage className="h-[18px] w-[18px] shrink-0" />
-            <span className="hidden md:inline">Comics</span>
-          </button>
-        </Link>
-      )}
-      {/* The OCR Reader — a site in a pane of the app's own, with a box drawn
-          round whatever text is pixels. Below Comics because it is the other
-          way in to reading something that is not a file, and the two apps only
-          for the same reason. */}
-      {ocrReader && (
-        <Link href="/ocr-reader">
-          <button className={navItem(location.startsWith("/ocr-reader"))} title="OCR Reader">
-            <ScanLine className="h-[18px] w-[18px] shrink-0" />
-            <span className="hidden md:inline">OCR Reader</span>
-          </button>
-        </Link>
-      )}
       <Link href="/create">
         <button className={navItem(location.startsWith("/create"))} title="Create Material">
           <Languages className="h-[18px] w-[18px] shrink-0" />

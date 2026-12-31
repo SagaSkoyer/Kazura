@@ -3,7 +3,7 @@
 /* The Comics page's way to Google Lens: post the page's bytes, hand back
  * Lens's bytes, understand neither.
  *
- * The Comics page on kazura.io (`client/src/pages/comics.tsx`) reads a
+ * The Comics page on kazura.io (`client/src/pages/comic-reader.tsx`) reads a
  * comic page the way Fushi does — a Lens request built in the browser, a
  * response parsed there into blocks with a box for every character
  * (`client/src/lib/comic-lens.ts`). A browser cannot make that request

@@ -18,6 +18,13 @@ import { apiRequest, transformSentenceData } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/contexts/AuthContext";
+import { LibraryComics } from "@/components/library-comics";
+import { LibraryEmpty, LibrarySection } from "@/components/library-section";
+import { LibraryWebtoons } from "@/components/library-webtoons";
+import { NewContentDialog, type ContentKind } from "@/components/new-content-dialog";
+import { comicOcrAvailable } from "@/lib/comic-ocr";
+import { ocrReaderAvailable } from "@/lib/ocr-reader";
+import { isPastedText, PASTED_TEXT_FILENAME, rememberPastedText } from "@/lib/pasted-text";
 
 interface SentenceData {
   id: number;
@@ -37,7 +44,7 @@ interface Document {
   id: number;
   title: string;
   filename: string;
-  fileType: string;
+  ai_generated?: boolean;
   sentences: SentenceData[];
   uploadedAt: string;
   currentSentence: number;
@@ -77,7 +84,10 @@ export default function AssistedReader() {
   const [documentTitle, setDocumentTitle] = useState('');
   const [isUploading, setIsUploading] = useState(false);
   const [isDragOver, setIsDragOver] = useState(false);
-  const [showNewDocument, setShowNewDocument] = useState(false);
+  /* Which dialog is up: the picker, or the one for the kind it was answered
+     with. */
+  const [adding, setAdding] = useState<'pick' | ContentKind | null>(null);
+  const openFor = (kind: ContentKind) => (open: boolean) => setAdding(open ? kind : null);
   const [pendingDelete, setPendingDelete] = useState<Document | null>(null);
   type PendingMismatch =
     | { kind: 'specific'; formData: FormData; detected: string; requested: string }
@@ -124,6 +134,9 @@ export default function AssistedReader() {
 
   // Documents are already transformed by global queryClient transformation
   const documents = (documentsData as any)?.documents || [];
+  const loadFailed = !!error && !documentsData;
+  const texts = documents.filter(isPastedText);
+  const books = documents.filter((doc: Document) => !isPastedText(doc));
 
   // Upload document mutation
   const uploadMutation = useMutation({
@@ -148,6 +161,9 @@ export default function AssistedReader() {
       return response.json();
     },
     onSuccess: (data, variables) => {
+      if ((variables.get('document') as File | null)?.name === PASTED_TEXT_FILENAME) {
+        rememberPastedText(data?.document?.id);
+      }
       if (data?._languageMismatch) {
         if (data.code === 'LANGUAGE_MISMATCH_LATIN') {
           setPendingMismatch({
@@ -171,7 +187,7 @@ export default function AssistedReader() {
       setPastedText('');
       setDocumentTitle('');
       setIsUploading(false);
-      setShowNewDocument(false);
+      setAdding(null);
       toast({
         title: "Document uploaded successfully",
         description: "Your document is ready for reading",
@@ -289,7 +305,7 @@ export default function AssistedReader() {
 
     // Create a text file from the pasted content
     const textBlob = new Blob([pastedText], { type: 'text/plain' });
-    const textFile = new File([textBlob], 'pasted-text.txt', { type: 'text/plain' });
+    const textFile = new File([textBlob], PASTED_TEXT_FILENAME, { type: 'text/plain' });
 
     const formData = new FormData();
     formData.append('document', textFile);
@@ -308,33 +324,9 @@ export default function AssistedReader() {
     setPendingDelete(null);
   };
 
-  return (
-    <div className="space-y-6">
-      {/* Document Library — the page itself, no card around it */}
-      <section className="space-y-4">
-        <div className="space-y-3">
-          <h2 className="flex items-center gap-2 text-2xl font-semibold leading-none tracking-tight">
-            <BookOpen className="h-5 w-5" />
-            Your Library
-          </h2>
-          <Button
-            variant="soft"
-            size="sm"
-            onClick={() => setShowNewDocument(true)}
-          >
-            <Plus className="h-4 w-4" />
-            New Document
-          </Button>
-        </div>
-        {isLoading ? (
-          <LibrarySkeleton />
-        ) : documents.length === 0 ? (
-          <div className="text-center py-8 text-muted-foreground">
-            No documents uploaded yet. Upload your first document to get started.
-          </div>
-        ) : (
+  const documentRows = (docs: Document[]) => (
           <div className="divide-y divide-border">
-            {documents.map((doc: Document) => (
+            {docs.map((doc: Document) => (
               /* The whole row opens the document: the title's link is stretched
                  over it (`after:inset-0`), and the trash button sits above that.
                  Hover takes the same tone as the progress track and a ghost
@@ -343,14 +335,14 @@ export default function AssistedReader() {
                 <div
                   className="group relative -mx-3 rounded-md px-3 py-3 transition-colors hover:bg-ui-surface-hover"
                 >
-                  <h3 className="break-words font-medium text-foreground">
+                  <h4 className="break-words font-medium text-foreground">
                     <a
                       href={`/r/read/${doc.id}`}
                       className="outline-none after:absolute after:inset-0 after:rounded-md after:content-[''] focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-ring"
                     >
                       {doc.title}
                     </a>
-                  </h3>
+                  </h4>
                   {/* Counts, bar and trash share one centre line. The counts
                       hold a fixed width from `sm` up so every bar starts and
                       ends at the same place down the list. */}
@@ -381,42 +373,84 @@ export default function AssistedReader() {
               </div>
             ))}
           </div>
-        )}
-      </section>
+  );
 
-      {/* New document: upload a file or paste text */}
-      <Dialog
-        open={showNewDocument}
-        onOpenChange={(open) => { if (!isUploading) setShowNewDocument(open); }}
-      >
-        <DialogContent className="max-w-2xl">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <Upload className="h-5 w-5" />
-              New Document
-            </DialogTitle>
-            <DialogDescription>Upload a file or paste text to add it to your library.</DialogDescription>
-          </DialogHeader>
-          <div className="space-y-6">
-      {/* Document Title Input */}
+  const titleField = (
       <div className="space-y-2">
         <label htmlFor="document-title" className="text-sm font-medium">
-          Document Title
+          Title
         </label>
         <Input
           id="document-title"
           type="text"
-          placeholder="Enter document title (optional)"
+          placeholder="Optional"
           value={documentTitle}
           onChange={(e) => setDocumentTitle(e.target.value)}
           className="w-full border-ui-border-soft"
         />
       </div>
+  );
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* File Upload Section */}
-        <div>
-          
+  return (
+    <div className="space-y-8">
+      <div className="space-y-3">
+        <h2 className="flex items-center gap-2 text-2xl font-semibold leading-none tracking-tight">
+          <BookOpen className="h-5 w-5" />
+          Your Library
+        </h2>
+        <Button variant="soft" size="sm" onClick={() => setAdding('pick')}>
+          <Plus className="h-4 w-4" />
+          New Document
+        </Button>
+      </div>
+
+      {/* One section per kind of content. Books and text are the account's
+          documents; comics and webtoons live on this device, and only in the
+          two apps, so the website does not draw sections nothing can fill. */}
+      <LibrarySection title="Books">
+        {isLoading ? (
+          <LibrarySkeleton />
+        ) : loadFailed ? (
+          <LibraryEmpty>Your documents could not be loaded.</LibraryEmpty>
+        ) : books.length === 0 ? (
+          <LibraryEmpty>No books yet.</LibraryEmpty>
+        ) : (
+          documentRows(books)
+        )}
+      </LibrarySection>
+      {comicOcrAvailable() && (
+        <LibraryComics adding={adding === 'comic'} onAddingChange={openFor('comic')} />
+      )}
+      {ocrReaderAvailable() && (
+        <LibraryWebtoons adding={adding === 'webtoon'} onAddingChange={openFor('webtoon')} />
+      )}
+      {!isLoading && !loadFailed && (
+        <LibrarySection title="Text">
+          {texts.length === 0 ? <LibraryEmpty>No text yet.</LibraryEmpty> : documentRows(texts)}
+        </LibrarySection>
+      )}
+
+      <NewContentDialog
+        open={adding === 'pick'}
+        onOpenChange={(open) => setAdding(open ? 'pick' : null)}
+        onPick={setAdding}
+      />
+
+      {/* Books and text are both documents: one upload route, two ways in. */}
+      <Dialog
+        open={adding === 'book'}
+        onOpenChange={(open) => { if (!isUploading) openFor('book')(open); }}
+      >
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <BookOpen className="h-5 w-5" />
+              Add Book
+            </DialogTitle>
+            <DialogDescription>Upload a file to add it to your library.</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            {titleField}
           {/* Hidden file input */}
           <Input
             ref={fileInputRef}
@@ -433,7 +467,7 @@ export default function AssistedReader() {
             onDrop={handleDrop}
             onClick={handleBrowseClick}
             className={cn(
-              "border-2 border-dashed rounded-xl p-6 text-center cursor-pointer transition-colors h-full flex flex-col justify-center",
+              "border-2 border-dashed rounded-xl p-6 text-center cursor-pointer transition-colors",
               "hover:border-primary/50 hover:bg-muted/50",
               isDragOver 
                 ? "border-primary bg-primary/10" 
@@ -466,7 +500,7 @@ export default function AssistedReader() {
                       Uploading...
                     </>
                   ) : (
-                    'Upload Document'
+                    'Add Book'
                   )}
                 </Button>
               </div>
@@ -479,23 +513,34 @@ export default function AssistedReader() {
                     or click to browse
                   </p>
                 </div>
-                <div className="mt-2 space-y-1">
-                  <p className="font-medium text-sm">TXT and EPUB files supported</p>
-                  <p className="text-xs text-muted-foreground">PDF coming soon</p>
-                </div>
+                <p className="text-xs text-muted-foreground">EPUB, PDF or TXT</p>
               </div>
             )}
           </div>
-        </div>
+          </div>
+        </DialogContent>
+      </Dialog>
 
-        {/* Text Paste Section */}
-        <div className="space-y-4">
-          <div className="space-y-3">
+      <Dialog
+        open={adding === 'text'}
+        onOpenChange={(open) => { if (!isUploading) openFor('text')(open); }}
+      >
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <FileText className="h-5 w-5" />
+              Add Text
+            </DialogTitle>
+            <DialogDescription>Paste text to add it to your library.</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            {titleField}
             <Textarea
               placeholder="Paste text here"
+              aria-label="Text"
               value={pastedText}
               onChange={(e) => setPastedText(e.target.value)}
-              className="min-h-[120px] resize-none border-ui-border-soft"
+              className="min-h-[200px] resize-none border-ui-border-soft"
             />
             <Button
               onClick={handleTextUpload}
@@ -509,12 +554,9 @@ export default function AssistedReader() {
                   Processing...
                 </>
               ) : (
-                'Create Document from Text'
+                'Add Text'
               )}
             </Button>
-          </div>
-        </div>
-      </div>
           </div>
         </DialogContent>
       </Dialog>

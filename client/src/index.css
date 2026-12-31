@@ -465,7 +465,7 @@
   filter: saturate(0.5);
 }
 
-/* The Comics page's character cells (`pages/comics.tsx`): transparent boxes
+/* The Comics page's character cells (`pages/comic-reader.tsx`): transparent boxes
    over the page image, one per OCR'd character, placed in percentages of the
    page so they scale with it — Fushi's `.ocr-char`. They paint nothing of
    their own: the page's ink is the text. A cell under the pointer darkens what
