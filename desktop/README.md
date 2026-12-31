@@ -25,7 +25,9 @@ beta.kazura.io and installs beside this one.
 Once installed it offers new versions itself; `docs/app-releases.md` is how one
 is released.
 
-Sign in once, in the window, and the session persists across restarts.
+Signed out, the window opens on the site's sign-in panel alone, without the
+front page a browser gets (`client/src/pages/login.tsx`). Sign in once, in the
+window, and the session persists across restarts.
 
 Default hotkeys, all changeable on the Settings page's **Desktop app** group (the
 sidebar's capture buttons print their own):
