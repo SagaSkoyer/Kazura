@@ -238,14 +238,8 @@ export default function LoginPage() {
                 <span className="hidden sm:inline">Discord</span>
               </a>
               <Link
-                href="/sign-in"
-                className="flex h-9 items-center justify-center rounded-xl bg-white/[0.07] px-4 text-sm font-semibold text-white transition hover:bg-white/[0.14]"
-              >
-                Sign in
-              </Link>
-              <Link
                 href="/start"
-                className="flex h-9 items-center justify-center rounded-xl bg-white px-4 text-sm font-semibold text-black transition hover:bg-white/90"
+                className="flex h-9 items-center justify-center rounded-xl bg-white/[0.07] px-4 text-sm font-semibold text-white transition hover:bg-white/[0.14]"
               >
                 Get started
               </Link>
