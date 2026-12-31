@@ -167,7 +167,7 @@ export default function LoginPage() {
             onClick={(e) => {
               if (e.currentTarget.form?.reportValidity()) submitCredentials('signup');
             }}
-            className="rounded-xl bg-white px-2 text-[var(--ui-n950)] hover:bg-white/90"
+            className="rounded-xl bg-white/[0.07] px-2 text-white hover:bg-white/[0.14]"
           >
             {localBusy === 'signup' && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             Create account
@@ -175,7 +175,7 @@ export default function LoginPage() {
           <Button
             type="submit"
             disabled={localBusy !== null}
-            className="rounded-xl bg-white px-2 text-[var(--ui-n950)] hover:bg-white/90"
+            className="rounded-xl bg-white/[0.07] px-2 text-white hover:bg-white/[0.14]"
           >
             {localBusy === 'signin' && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             Sign in
