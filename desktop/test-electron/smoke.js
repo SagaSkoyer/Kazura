@@ -300,7 +300,10 @@ function fakeAlignToolchain() {
   fs.symlinkSync(python, path.join(bin, 'python'));
   script(path.join(bin, 'ffsubsync'), 'sed "s/00:00:01,100/00:00:01,200/" "$3" > "$5"');
   script(path.join(alass, 'alass-cli.exe'), `${wait}sed "s/00:00:01,100/00:00:01,300/" "$2" > "$3"`);
-  script(path.join(bin, 'autosubsync'), `${wait}sed "s/00:00:01,100/00:00:01,400/" "$2" > "$3"`);
+  /* Read by its report rather than its file, and it exits 1 on a fit it doubts,
+     which is kept all the same. */
+  script(path.join(bin, 'autosubsync'), `${wait}cp "$2" "$3"; ` +
+    'echo "optimal shift: 0.3 seconds, skew: 1/1"; echo "quality of fit: 0.5, threshold 0.75"; exit 1');
   script(path.join(onPath, 'ffmpeg'), 'for last; do :; done; [ "$last" = -version ] || echo wav > "$last"');
   script(path.join(onPath, 'ffprobe'), `echo '{"streams":[{"codec_type":"audio","index":1}]}'`);
   process.env.PATH = `${onPath}${path.delimiter}${process.env.PATH}`;
