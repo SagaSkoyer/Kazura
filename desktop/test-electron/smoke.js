@@ -409,6 +409,38 @@ app.whenReady().then(async () => {
     assert.equal(selection, null);
   });
 
+  await check('the picker stays open with one window per display', async () => {
+    /* Two windows from one display: what matters is that there are two, since
+       the second taking focus from the first used to cancel the capture. */
+    const { BrowserWindow: Windows, globalShortcut } = require('electron');
+    const before = new Set(Windows.getAllWindows().map((window) => window.id));
+    const overlays = () => Windows.getAllWindows().filter((window) => !before.has(window.id));
+    let answered = false;
+    const pending = selectRegion([captures[0], captures[0]]).then((value) => {
+      answered = true;
+      return value;
+    });
+    try {
+      await waitFor(
+        () => overlays().length === 2 && overlays().every((window) => window.isVisible()),
+        { label: 'both overlay windows' },
+      );
+      /* Focus moving between them, whatever the window manager did above. */
+      for (const window of overlays()) {
+        window.focus();
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        assert.equal(answered, false, 'a focus change cancelled the capture');
+      }
+      overlays()[1].webContents.executeJavaScript(dragScript([120, 80], [400, 260])).catch(() => {});
+      const selection = await withTimeout(pending, 15000, 'the second overlay to answer');
+      assert.deepEqual(selection?.rect, { x: 120, y: 80, width: 280, height: 180 });
+      assert.equal(overlays().length, 0, 'an overlay window was left open');
+      assert.equal(globalShortcut.isRegistered('Escape'), false, 'Escape was left registered');
+    } finally {
+      for (const window of overlays()) window.destroy();
+    }
+  });
+
   const { server, port } = await startStubSite();
   settings.update({ siteUrl: `http://127.0.0.1:${port}` });
 

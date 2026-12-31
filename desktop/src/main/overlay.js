@@ -15,7 +15,7 @@
  */
 
 const path = require('path');
-const { BrowserWindow } = require('electron');
+const { BrowserWindow, globalShortcut, screen } = require('electron');
 
 const { previewDataUrl } = require('./capture');
 
@@ -70,6 +70,10 @@ function createOverlayWindow(capture, index) {
 function selectRegion(captures) {
   if (!captures.length) return Promise.resolve(null);
 
+  /* The display the pointer is on is the one that takes focus. */
+  const pointerDisplay = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
+  const focusIndex = Math.max(0, captures.findIndex(({ display }) => display.id === pointerDisplay.id));
+
   return new Promise((resolve) => {
     const windows = [];
     let settled = false;
@@ -77,11 +81,16 @@ function selectRegion(captures) {
     const finish = (value) => {
       if (settled) return;
       settled = true;
+      globalShortcut.unregister('Escape');
       for (const window of windows) {
         if (!window.isDestroyed()) window.destroy();
       }
       resolve(value);
     };
+
+    /* Escape must cancel whichever window has the keyboard, ours or not: these
+       windows cover every screen, and losing focus does not close them. */
+    globalShortcut.register('Escape', () => finish(null));
 
     captures.forEach((capture, index) => {
       const window = createOverlayWindow(capture, index);
@@ -93,10 +102,14 @@ function selectRegion(captures) {
           width: capture.display.size.width,
           height: capture.display.size.height,
         });
-        window.show();
-        /* Only the display the pointer is on takes focus, so the keyboard —
-           Escape, in particular — goes somewhere predictable. */
-        if (index === 0) window.focus();
+        /* The others are shown without activating, so they do not take the
+           focus from the one that has it. */
+        if (index === focusIndex) {
+          window.show();
+          window.focus();
+        } else {
+          window.showInactive();
+        }
       });
 
       window.webContents.ipc.on('overlay:select', (_event, payload) =>

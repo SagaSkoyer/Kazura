@@ -193,27 +193,11 @@ window.addEventListener('keydown', (event) => {
   if (event.key === 'Escape') answer(null);
 });
 
-/* The overlay is modal over the whole screen, so losing focus means something
-   else took over and there is no longer a sensible thing to select.
-   
-   "Losing" is the operative word, and it is why the focus is tracked. A blur
-   can arrive at a window that never had focus in the first place — the overlay
-   is shown and focused programmatically, and whether that lands is up to the
-   window manager (and to whatever fullscreen thing is currently holding the
-   screen). Treating that as intent to cancel meant the capture aborted the
-   instant it opened, on exactly the machines where it is hardest to debug: the
-   user presses the hotkey, the screen flickers, and nothing happens. */
-let everFocused = false;
-
-window.addEventListener('focus', () => {
-  everFocused = true;
-});
-
-window.addEventListener('blur', () => {
-  if (anchor) return;        // mid-drag — the user is still choosing
-  if (!everFocused) return;  // never had focus, so this is noise, not intent
-  answer(null);
-});
+/* Losing focus does NOT cancel. There is one of these windows per display, so
+   one of them losing focus is usually another of them gaining it: cancelling on
+   blur closed the picker the instant it opened on any two-monitor setup. Other
+   programs take focus unasked too. Escape works without focus (it is a global
+   shortcut while the picker is open, see main/overlay.js), and so does a click. */
 
 /* Never let the browser's own drag or context menu appear over the picker. */
 window.addEventListener('dragstart', (event) => event.preventDefault());

@@ -119,11 +119,13 @@ export function DesktopCaptureButtons({ itemClassName }: { itemClassName: string
               type="button"
               disabled={busy}
               onClick={() => startDesktopCapture(mode)}
-              title={hotkey ? `${label} (${hotkey})` : label}
+              title={`${label} (OCR)${hotkey ? ` · ${hotkey}` : ""}`}
               className={cn(itemClassName, "disabled:cursor-default disabled:opacity-55")}
             >
               <Icon className="h-[18px] w-[18px] shrink-0" />
-              <span className="hidden md:inline">{label}</span>
+              <span className="hidden md:inline">
+                {label} <span className="text-2xs">(OCR)</span>
+              </span>
             </button>
           ))}
         </div>

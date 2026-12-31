@@ -189,7 +189,7 @@ own copy of the site and cannot meet this; a `siteUrl` override still can.
 
 ### Two buttons, one pipeline
 
-The sidebar's **Parse Text** and **Word Lookup** run the same capture and OCR; they
+The sidebar's **Parse Text (OCR)** and **Word Lookup (OCR)** run the same capture and OCR; they
 differ only in where the text lands. `runCapture(mode)` in `main.js` carries a
 `target`, `floatingWindow.deliverText` loads that route if the window is not
 already on it, and the message type tells the two pages apart (`text` for the
@@ -274,6 +274,13 @@ monitors renders at one scale factor, so on a mixed-DPI setup the frozen frame
 lands at the wrong size on the second monitor and every selection there is off
 by that ratio. The cost is that a selection cannot span two displays, which for
 reading a line of dialogue is not a real limitation.
+
+Several windows also means focus moves between them, so **a picker window losing
+focus must never cancel the capture**. It used to, and with two monitors the
+second window took focus from the first and the picker closed the instant it
+opened: a flash, and no error. Only the window on the pointer's display is
+activated, and Escape is a global shortcut while the picker is open so that it
+cancels whoever has the keyboard.
 
 ---
 
@@ -1299,8 +1306,8 @@ once.
 >    an unlucky timing the capture aborted the instant it opened. In the harness
 >    that destroyed the frame while `executeJavaScript` was in flight, leaving a
 >    promise that could never settle. For a user it meant pressing the hotkey,
->    seeing a flicker, and getting nothing. Blur now only cancels a window that
->    was focused at some point, and never mid-drag.
+>    seeing a flicker, and getting nothing. Blur no longer cancels at
+>    all ("One overlay window per display").
 > 2. **The harness could grab the window before it had a page.** `selectRegion`
 >    issues `loadFile` as its last statement, so there is a gap where the window
 >    exists, its frame is an empty `about:blank`, and `isLoading()` is already
