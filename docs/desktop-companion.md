@@ -78,8 +78,8 @@ or failing to show. The site fills everything below it.
 **Everything else the companion adds, the site draws.** Inside the companion
 (`isDesktopCompanion()`, the user-agent suffix) the site's sidebar grows a
 **Watch** section above Read, holding **Watch Video**, plus **Bulk Align Subtitles**
-at the end of Tools and **Parse Text / Word Lookup** at its foot, above the divider
-over the language picker and Settings, and the Settings page grows a
+at the end of Tools and **Parse Text / Word Lookup** at its foot, below the divider
+and above the language picker and Settings, and the Settings page grows a
 **Desktop app** group beside the site's own settings
 (`client/src/components/desktop-app.tsx`). The Watch section, heading
 included, is drawn only in the two apps and Bulk Align Subtitles only in the
@@ -195,7 +195,7 @@ tooltip. The two buttons are drawn as ordinary sidebar rows (the header's own
 on the 64px rail they are icons alone, which is also why Word Lookup's is a magnifier rather than a
 second camera.
 They are folded behind a chevron set into the divider at the sidebar's foot and
-open above that line, collapsed by default; the choice is kept per device (`kazura_desktop_capture_open` in
+open below that line, which rises to make room, collapsed by default; the choice is kept per device (`kazura_desktop_capture_open` in
 `localStorage`). The hotkeys work whether or not the rows are showing.
 Word Lookup also always leaves the recognised text on the clipboard (`copy` in
 `MODES`); Parse Text does so only when **Also copy to the clipboard** is on.

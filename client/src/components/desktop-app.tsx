@@ -51,8 +51,9 @@ function readCaptureOpen(): boolean {
  *
  * Folded behind a chevron, collapsed until opened, and it stays as it was left.
  * The chevron is set into the footer's divider, which this draws in place of the
- * header's own border. The rows open above the line, so it does not move under
- * the pointer. The hotkeys are the app's and work either way.
+ * header's own border. The rows open below the line, which rises to make room, so
+ * the language picker and what follows it stay put. The hotkeys are the app's
+ * and work either way.
  */
 export function DesktopCaptureButtons({ itemClassName }: { itemClassName: string }) {
   const state = useDesktopState();
@@ -61,11 +62,10 @@ export function DesktopCaptureButtons({ itemClassName }: { itemClassName: string
 
   const [open, setOpen] = useState(readCaptureOpen);
   const chevronRef = useRef<HTMLButtonElement>(null);
-  // Where the chevron stood when it was pressed; null until the first press,
-  // which is also what keeps the fade from replaying on every page load.
-  const pressedAt = useRef<number | null>(null);
+  // Set by the first press: keeps the fade from replaying on every page load.
+  const pressed = useRef(false);
   const toggle = () => {
-    pressedAt.current = chevronRef.current?.getBoundingClientRect().top ?? null;
+    pressed.current = true;
     const next = !open;
     setOpen(next);
     try {
@@ -74,14 +74,12 @@ export function DesktopCaptureButtons({ itemClassName }: { itemClassName: string
       /* Storage refused: it still toggles, it just is not remembered. */
     }
   };
-  /* In a window too short for the whole sidebar the rows push the chevron down
-   * and leave Word Lookup under the pointer, so a second press would start a
-   * capture. Scroll the sidebar by what the chevron moved. */
+  /* In a window too short for the whole sidebar, opening would push Settings
+   * off the bottom. Scroll to the end so the line rises there too. */
   useLayoutEffect(() => {
-    const chevron = chevronRef.current;
-    if (pressedAt.current === null || !chevron) return;
-    const sidebar = chevron.closest("aside");
-    if (sidebar) sidebar.scrollTop += chevron.getBoundingClientRect().top - pressedAt.current;
+    if (!open || !pressed.current) return;
+    const sidebar = chevronRef.current?.closest("aside");
+    if (sidebar) sidebar.scrollTop = sidebar.scrollHeight;
   }, [open]);
   const Chevron = open ? ChevronDown : ChevronUp;
   const toggleLabel = `${open ? "Hide" : "Show"} Parse Text and Word Lookup`;
@@ -93,12 +91,26 @@ export function DesktopCaptureButtons({ itemClassName }: { itemClassName: string
 
   return (
     <div className="flex flex-col gap-0.5">
+      <button
+        ref={chevronRef}
+        type="button"
+        onClick={toggle}
+        title={toggleLabel}
+        aria-label={toggleLabel}
+        aria-expanded={open}
+        aria-controls="sidebar-capture"
+        className="flex h-7 w-full items-center gap-2 text-sidebar-foreground transition-colors hover:text-[var(--sidebar-hover-foreground)]"
+      >
+        <span className="flex-1 border-t border-sidebar-border" />
+        <Chevron className="h-[18px] w-[18px] shrink-0" />
+        <span className="flex-1 border-t border-sidebar-border" />
+      </button>
       {open && (
         <div
           id="sidebar-capture"
           className={cn(
-            "flex flex-col gap-0.5 pt-3",
-            pressedAt.current !== null && "duration-150 animate-in fade-in slide-in-from-bottom-2",
+            "flex flex-col gap-0.5",
+            pressed.current && "duration-150 animate-in fade-in slide-in-from-bottom-2",
           )}
         >
           {buttons.map(({ mode, label, Icon, hotkey }) => (
@@ -116,20 +128,6 @@ export function DesktopCaptureButtons({ itemClassName }: { itemClassName: string
           ))}
         </div>
       )}
-      <button
-        ref={chevronRef}
-        type="button"
-        onClick={toggle}
-        title={toggleLabel}
-        aria-label={toggleLabel}
-        aria-expanded={open}
-        aria-controls="sidebar-capture"
-        className="flex h-7 w-full items-center gap-2 text-sidebar-foreground transition-colors hover:text-[var(--sidebar-hover-foreground)]"
-      >
-        <span className="flex-1 border-t border-sidebar-border" />
-        <Chevron className="h-[18px] w-[18px] shrink-0" />
-        <span className="flex-1 border-t border-sidebar-border" />
-      </button>
     </div>
   );
 }
