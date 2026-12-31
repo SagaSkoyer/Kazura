@@ -129,6 +129,9 @@ let scheme = 'mono';
 /* The site's sidebar, in DIP: where the bar changes from the sidebar's colour
  * to the page's. Reported by the site preload; 0 with no sidebar showing. */
 let sidebarWidth = 0;
+/* Whether the page has asked for fullscreen (the document reader, a comic).
+ * The bar goes away for as long as it holds; Esc or the page's button ends it. */
+let siteFullscreen = false;
 
 /* Where each kind of capture is read. The value is the site route, and the
  * host message type the page listens for — see `src/shared/messages.js`. */
@@ -161,15 +164,21 @@ function isSiteUrl(url) {
  * Layout
  * ------------------------------------------------------------------ */
 
+/** The bar's height as laid out: none while the page is fullscreen. */
+function barHeight() {
+  return siteFullscreen ? 0 : BAR_HEIGHT;
+}
+
 /** The height below the bar, in DIP: what the site, or the two panes, share. */
 function paneAreaHeight() {
-  return Math.max(0, window.getContentBounds().height - BAR_HEIGHT);
+  return Math.max(0, window.getContentBounds().height - barHeight());
 }
 
 /* Bounds are in DIP, the same units getContentBounds reports, so no scale
  * factor enters into it. */
 function layout() {
   if (!window || window.isDestroyed() || !siteView) return;
+  const bar = barHeight();
   const { width, height: windowContent } = window.getContentBounds();
   /* Everything below the bar, which is all either pane may use. */
   const height = paneAreaHeight();
@@ -187,21 +196,22 @@ function layout() {
     ? splitPanes(height, splitWant, MIN_READER_PX)
     : { reader: height, browse: 0, fraction: 1 };
   if (overlay && browseView && panes.browse > 0) {
-    siteView.setBounds({ x: 0, y: BAR_HEIGHT, width, height });
+    siteView.setBounds({ x: 0, y: bar, width, height });
   } else {
-    siteView.setBounds({ x: 0, y: BAR_HEIGHT + panes.browse, width, height: panes.reader });
+    siteView.setBounds({ x: 0, y: bar + panes.browse, width, height: panes.reader });
   }
   if (browseView) {
     /* A pane with no height is not given a zero-sized rectangle: the reader
        asked for the whole window, so the view steps out of the way entirely. */
     setViewVisible(browseView, panes.browse > 0);
-    browseView.setBounds({ x: 0, y: BAR_HEIGHT, width, height: Math.max(0, panes.browse) });
+    browseView.setBounds({ x: 0, y: bar, width, height: Math.max(0, panes.browse) });
   }
   if (paneView) {
     setViewVisible(paneView, paneShown);
     const left = Math.round(paneLeft * width);
-    paneView.setBounds({ x: left, y: BAR_HEIGHT, width: width - left, height });
+    paneView.setBounds({ x: left, y: bar, width: width - left, height });
   }
+  setViewVisible(controlsView, !siteFullscreen);
   /* A view blocks clicks and the wheel across its whole rectangle, transparent
      or not, so this one is only ever taller than the bar while a long notice
      needs it to be. */
@@ -614,6 +624,7 @@ function create({ icon } = {}) {
     controlsView = null;
     controlsReady = false;
     siteTransparent = false;
+    siteFullscreen = false;
     if (paneView && !paneView.webContents.isDestroyed()) paneView.webContents.close();
     paneView = null;
     paneShown = false;
@@ -633,12 +644,26 @@ function create({ icon } = {}) {
     shell.openExternal(url);
   });
 
-  /* Nothing the Quick Reader does needs a permission — it plays audio, which
-     does not ask — so the safe default is to refuse and to be told when that
-     assumption stops holding. */
-  siteView.webContents.session.setPermissionRequestHandler((_contents, permission, callback) => {
+  /* The site needs one permission, fullscreen, for the document reader and
+     Comics. Everything else is refused, and logged so that we are told when
+     that assumption stops holding. */
+  siteView.webContents.session.setPermissionRequestHandler((contents, permission, callback) => {
+    if (permission === 'fullscreen' && siteView && contents === siteView.webContents && isSiteUrl(contents.getURL())) {
+      callback(true);
+      return;
+    }
     console.warn('[site] denied permission request: %s', permission);
     callback(false);
+  });
+
+  /* Electron makes the window itself fullscreen; what is ours is the bar. */
+  siteView.webContents.on('enter-html-full-screen', () => {
+    siteFullscreen = true;
+    layout();
+  });
+  siteView.webContents.on('leave-html-full-screen', () => {
+    siteFullscreen = false;
+    layout();
   });
 
   /* The moment there is a document, anything held goes to it. */

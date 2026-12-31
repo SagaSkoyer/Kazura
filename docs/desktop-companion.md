@@ -166,6 +166,12 @@ reachable; pressed again it restores. What is saved is always
 to, and the app reopens at that size. Dragging the bar of a maximized window
 pulls it loose at its restored size, under the cursor.
 
+**Fullscreen is the page's to ask for**, from the document reader's toolbar and
+from Comics. It is the one permission the site is granted
+(`setPermissionRequestHandler`); Electron makes the window fullscreen, and the
+bar is hidden and its height given to the page until the page leaves
+(`siteFullscreen`, `barHeight` in `floating-window.js`).
+
 **A site older than this has no buttons.** Its sidebar has no capture buttons
 and no Watch Video, and its Settings is a dialog with no Desktop app group. The
 hotkeys and the tray still capture and open the player, and the window still

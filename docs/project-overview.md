@@ -2183,6 +2183,11 @@ large. The root rather than `.player__stage`, because Settings and
 Mined cards mount on the root. Anything new that is appended to `<body>` has to
 use `document.fullscreenElement || document.body`, as `mining.js` does.
 
+The document reader's fullscreen button follows the same rule
+(`client/src/hooks/use-document-fullscreen.ts`): the whole document, since its
+pop-up and dialogs are portalled to `<body>`. It is drawn only with a mouse or
+trackpad (`pointer: fine`), because a phone's toolbar has no room for it.
+
 ### One accent on video, on both surfaces
 
 `--primary-on-video` (player) and `--s-primary` (card) are the same

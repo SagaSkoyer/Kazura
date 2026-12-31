@@ -645,6 +645,34 @@ app.whenReady().then(async () => {
     }
   });
 
+  await check('the page can go fullscreen, and the bar gives way until it leaves', async () => {
+    const host = floatingWindow.get();
+    const [site, controls] = host.contentView.children;
+    const before = site.getBounds();
+    const saved = host.getNormalBounds();
+    /* `true`: requestFullscreen needs a user gesture. */
+    await site.webContents.executeJavaScript('document.documentElement.requestFullscreen()', true);
+    await waitFor(() => host.isFullScreen() && site.getBounds().y === 0, { label: 'fullscreen' });
+    await waitFor(
+      () => site.getBounds().height === host.getContentBounds().height,
+      { label: 'the page to fill the window' },
+    );
+    /* This Electron has no View#getVisible; the bar's own document knows. */
+    const barShown = () => controls.webContents.executeJavaScript("document.visibilityState === 'visible'");
+    await waitFor(async () => !(await barShown()), { label: 'the bar to go' });
+
+    await site.webContents.executeJavaScript('document.exitFullscreen()', true);
+    await waitFor(() => !host.isFullScreen() && site.getBounds().y === before.y, { label: 'leaving fullscreen' });
+    await waitFor(
+      () => site.getBounds().height === host.getContentBounds().height - before.y,
+      { label: 'the page to sit below the bar again' },
+    );
+    await waitFor(barShown, { label: 'the bar to come back' });
+    /* By hand: restoring the size is the window manager's job on Linux, and
+       xvfb has none. */
+    host.setBounds(saved);
+  });
+
   await check('the companion identifies itself in the user agent', async () => {
     const view = floatingWindow.get().contentView.children[0];
     const ua = await view.webContents.executeJavaScript('navigator.userAgent');

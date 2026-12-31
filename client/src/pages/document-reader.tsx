@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { useRoute } from "wouter";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
-import { Languages, ArrowLeft, HelpCircle, Keyboard, Headphones, Pause, Play, Check, EyeOff as EyeSlash, ChevronUp, ChevronDown, ChevronsUp, ChevronsDown, ChevronLeft, ChevronRight, GraduationCap, Pickaxe, Volume2, Bot, FastForward, Star, X, ExternalLink } from "lucide-react";
+import { Languages, ArrowLeft, HelpCircle, Keyboard, Headphones, Pause, Play, Check, EyeOff as EyeSlash, ChevronUp, ChevronDown, ChevronsUp, ChevronsDown, ChevronLeft, ChevronRight, GraduationCap, Pickaxe, Volume2, Bot, FastForward, Star, X, ExternalLink, Maximize2, Minimize2 } from "lucide-react";
 import { useForvoPronunciations } from "@/hooks/use-forvo";
 import { PronunciationButtons, PronunciationList } from "@/components/word-pronunciation";
 import {
@@ -53,6 +53,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { useWordPopoverPlacement } from "@/lib/word-popover-placement";
+import { useDocumentFullscreen } from "@/hooks/use-document-fullscreen";
 
 // Module-level ref to track the play function of the currently hovered word
 export const hoveredWordPlayRef = { current: null as (() => void) | null };
@@ -1222,6 +1223,7 @@ function DocumentReader() {
   const { toast } = useToast();
   const [currentSentenceIndex, setCurrentSentenceIndex] = useState<number | null>(null);
   const [focusMode, setFocusMode] = useState(false);
+  const { fullscreen, toggleFullscreen } = useDocumentFullscreen();
   const [showHelp, setShowHelp] = useState(false);
   const [showJump, setShowJump] = useState(false);
   const [jumpText, setJumpText] = useState('');
@@ -2285,6 +2287,20 @@ function DocumentReader() {
                   aria-label="Help"
                 >
                   <HelpCircle className="w-4 h-4" />
+                </Button>
+
+                {/* PC only: a phone's reader already has the whole screen, and
+                    its toolbar has no room for a sixth control. */}
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={toggleFullscreen}
+                  className="hidden w-10 h-10 p-0 focus-visible:ring-0 focus-visible:ring-offset-0 [@media(pointer:fine)]:inline-flex"
+                  aria-label={fullscreen ? 'Exit fullscreen' : 'Fullscreen'}
+                  title={fullscreen ? 'Exit fullscreen (Esc)' : 'Fullscreen'}
+                  data-testid="button-toggle-fullscreen"
+                >
+                  {fullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
                 </Button>
 
                 {/* Space held for the header toggle below, which paints in its
