@@ -152,7 +152,7 @@ export function OnboardingModal({ initialAction = "signup" }: { initialAction?: 
               <div className="space-y-2">
                 <h3 className="text-lg font-semibold">To Start</h3>
                 <p className="text-muted-foreground leading-relaxed">
-                  Our program works best with reading material that interests you. Don't worry about its difficulty, with our tool to assist you, it's more important to find something you want to read than something that's beginner friendly.
+                  This program works best with content that interests you. Prioritize interesting books and shows over easy ones.
                 </p>
               </div>
             )}
