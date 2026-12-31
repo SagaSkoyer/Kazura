@@ -19,6 +19,8 @@
  *   <userData>/align-tools/
  *     venv/                    the interpreter and the wheels
  *     .requirements.snapshot   the requirements.txt this venv was built from
+ *     .requirements-gpu.snapshot   the same for requirements-gpu.txt, only there
+ *                              once "Use graphics card" has been used
  *     alass/                   the unpacked alass-windows64 release
  *     whisper-models/          faster-whisper's download_root
  *
@@ -102,6 +104,15 @@ function snapshotPath() {
   return path.join(toolsDir(), '.requirements.snapshot');
 }
 
+/* The CUDA libraries, an optional second install into the same venv. */
+function gpuRequirementsPath() {
+  return path.join(pythonDir(), 'requirements-gpu.txt');
+}
+
+function gpuSnapshotPath() {
+  return path.join(toolsDir(), '.requirements-gpu.snapshot');
+}
+
 function alassDir() {
   return path.join(toolsDir(), 'alass');
 }
@@ -130,7 +141,7 @@ function exists(file) {
 const children = new Set();
 let stopping = false;
 
-function run(command, args, { onLine, cwd, env } = {}) {
+function run(command, args, { onLine, onSpawn, cwd, env } = {}) {
   /* The step after a killed one must not start while the app is exiting. */
   if (stopping) return Promise.resolve({ ok: false, code: -1 });
   return new Promise((resolve) => {
@@ -141,6 +152,7 @@ function run(command, args, { onLine, cwd, env } = {}) {
       shell: false,
     });
     children.add(child);
+    if (onSpawn) onSpawn(child);
     let tail = '';
     const feed = (chunk) => {
       tail += chunk.toString();
@@ -211,14 +223,17 @@ async function findFfmpeg() {
  * The install
  * ------------------------------------------------------------------ */
 
-/** True when the venv exists and was built from the current requirements.txt. */
-function venvIsCurrent() {
-  if (!exists(venvPython())) return false;
+function sameText(a, b) {
   try {
-    return fs.readFileSync(snapshotPath(), 'utf8') === fs.readFileSync(requirementsPath(), 'utf8');
+    return fs.readFileSync(a, 'utf8') === fs.readFileSync(b, 'utf8');
   } catch {
     return false;
   }
+}
+
+/** True when the venv exists and was built from the current requirements.txt. */
+function venvIsCurrent() {
+  return exists(venvPython()) && sameText(snapshotPath(), requirementsPath());
 }
 
 function alassZip() {
@@ -292,6 +307,7 @@ async function buildVenv(report) {
      attempt cheap. */
   if (!exists(venvPython()) || !exists(snapshotPath())) {
     report({ step: 'venv', message: 'Creating the Python environment…', percent: 0 });
+    fs.rmSync(gpuSnapshotPath(), { force: true });
     fs.rmSync(venvDir(), { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
     fs.mkdirSync(toolsDir(), { recursive: true });
     const made = await run(interpreter.command, [...interpreter.args, '-m', 'venv', venvDir()], {
@@ -377,4 +393,35 @@ async function install(report) {
   };
 }
 
-module.exports = { ensure, installNeeded, stop, toolsDir, venvPython, modelDir, scriptPath };
+/**
+ * Get the CUDA libraries in place for a run that wants the graphics card. Call
+ * it after `ensure`, which owns the venv they go into.
+ *
+ * Never throws: without them the run listens on the processor, which is slower
+ * and just as good. The driver ships `nvidia-smi`, so a machine where it does
+ * not answer is not made to download 1.3 GB it cannot use.
+ *
+ * @param {(message: string) => void} report
+ * @param {(child: object) => void} onSpawn hands over pip, for a Cancel
+ * @returns {Promise<{ok: boolean, message?: string}>}
+ */
+async function ensureGpu(report, onSpawn) {
+  if (!(await run('nvidia-smi', ['-L'])).ok) {
+    return { ok: false, message: 'No NVIDIA graphics card was found.' };
+  }
+  if (sameText(gpuSnapshotPath(), gpuRequirementsPath())) return { ok: true };
+  report('Downloading the graphics card libraries…');
+  /* No cache: it would keep a second 1.3 GB on the disk for good. */
+  const installed = await run(
+    venvPython(),
+    ['-m', 'pip', 'install', '-r', gpuRequirementsPath(), '--no-cache-dir', '--disable-pip-version-check'],
+    { onLine: report, onSpawn },
+  );
+  if (!installed.ok) {
+    return { ok: false, message: 'The graphics card libraries could not be installed.' };
+  }
+  fs.copyFileSync(gpuRequirementsPath(), gpuSnapshotPath());
+  return { ok: true };
+}
+
+module.exports = { ensure, ensureGpu, installNeeded, stop, toolsDir, venvPython, modelDir, scriptPath };

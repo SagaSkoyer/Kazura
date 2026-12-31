@@ -9,7 +9,8 @@ This is the worker behind the desktop app's **Bulk Align Subtitles** window
 `embed_video`, `make_condensed_audio` and `compute_shift_stats` do what that
 script does, with the same ffmpeg and engine arguments, so a subtitle retimed
 here and one retimed by `run.bat` get the same timings. Change one and change
-the other. The track NAMES and their order are this app's own (`ENGINE_ORDER`,
+the other. `run_autosubsync` is the one that has moved on: it fits on the spoken
+cues alone and keeps a fit autosubsync doubts. The track NAMES and their order are this app's own (`ENGINE_ORDER`,
 `ENGINE_LABELS`): "Aligned (method 1)" and so on, shared with the video player.
 
 Two things are NOT ports, and they are why this file exists:
@@ -48,6 +49,7 @@ import shutil
 import statistics
 import subprocess
 import sys
+import sysconfig
 import tempfile
 import time
 import unicodedata
@@ -437,6 +439,19 @@ def ngrams(text: str, n: int = NGRAM) -> set:
     return {text[i:i + n] for i in range(len(text) - n + 1)}
 
 
+def add_gpu_libraries() -> None:
+    """Let CTranslate2 find the CUDA DLLs that requirements-gpu.txt installed.
+
+    The wheels unpack to site-packages/nvidia/<library>/bin, which nothing
+    searches. CTranslate2 loads them by bare name in the middle of a decode, and
+    that lookup reads PATH; `os.add_dll_directory` alone does not reach it.
+    """
+    root = Path(sysconfig.get_path("purelib")) / "nvidia"
+    found = [str(folder) for folder in sorted(root.glob("*/bin")) if folder.is_dir()]
+    if found:
+        os.environ["PATH"] = os.pathsep.join([*found, os.environ.get("PATH", "")])
+
+
 class Transcriber:
     """faster-whisper, loaded once for the whole batch.
 
@@ -463,12 +478,15 @@ class Transcriber:
     #: missing library, and twelve episodes would each pay for the discovery.
     DEVICES = (("cuda", "float16"), ("cpu", "int8"))
 
-    def __init__(self, model_name: str, download_root: Path, language: str):
+    def __init__(self, model_name: str, download_root: Path, language: str, gpu: bool = False):
         self.model_name = model_name
         self.download_root = download_root
         self.language = language or None
         self._model = None
-        self._at = 0
+        #: "Use graphics card" off starts past the cuda entry.
+        self._at = 0 if gpu else 1
+        if gpu:
+            add_gpu_libraries()
 
     def _load(self):
         """The model on the current device, building it if it is not up yet."""
@@ -868,16 +886,83 @@ def run_ffsubsync(reference: Path, incorrect: Path, out: Path, tools: dict):
     return out
 
 
+def spoken_cues_only(srt: Path, out: Path) -> Path:
+    """`srt` reduced to the cues someone says, for autosubsync to fit on.
+
+    autosubsync compares "somebody is speaking" with "a subtitle is showing", so
+    a caption for a sound (（ドアの音）) or for music (♪) is a cue where it is
+    told to expect speech and there is none. Only the times matter to it, so the
+    text is a placeholder. `srt` itself comes back when it is not UTF-8, where a
+    caption cannot be told from a line, or when nothing would be left.
+    """
+    try:
+        text = srt.read_bytes().decode("utf-8-sig")
+    except UnicodeDecodeError:
+        return srt
+    marks = list(_SRT_TIME.finditer(text))
+    kept = []
+    for i, m in enumerate(marks):
+        end = marks[i + 1].start() if i + 1 < len(marks) else len(text)
+        # What follows a cue's text is the next cue's number.
+        said = re.sub(r"\n\s*\d+\s*$", "", text[m.end():end]) if i + 1 < len(marks) else text[m.end():end]
+        if not re.search("[♪♫♬♩]", said) and normalize_for_match(said):
+            kept.append("{}:{}:{},{} --> {}:{}:{},{}".format(*m.groups()))
+    if not kept:
+        return srt
+    out.write_text("\n".join(f"{n}\n{times}\n-\n" for n, times in enumerate(kept, 1)),
+                   encoding="utf-8")
+    return out
+
+
+def transform_srt(srt: Path, out: Path, skew: float, shift: float) -> Path:
+    """Every cue of `srt` at `time * skew + shift`, and nothing else changed.
+
+    Bytes that are not UTF-8 survive as they are. A cue pushed before the start
+    is held at zero.
+    """
+    def stamp(parts) -> str:
+        ms = max(0, round((_srt_to_seconds(*parts) * skew + shift) * 1000))
+        s, ms = divmod(ms, 1000)
+        return f"{s // 3600:02d}:{s // 60 % 60:02d}:{s % 60:02d},{ms:03d}"
+
+    text = srt.read_bytes().decode("utf-8", errors="surrogateescape")
+    moved = _SRT_TIME.sub(lambda m: f"{stamp(m.groups()[:4])} --> {stamp(m.groups()[4:])}", text)
+    out.write_bytes(moved.encode("utf-8", errors="surrogateescape"))
+    return out
+
+
+#: autosubsync's own report of its answer, e.g.
+#: "optimal shift: -0.35 seconds, skew: 24/23.976" and
+#: "quality of fit: 0.524333, threshold 0.75".
+_AUTOSUBSYNC_FIT = re.compile(r"optimal shift: (\S+) seconds, skew: ([\d.]+)/([\d.]+)")
+_AUTOSUBSYNC_QUALITY = re.compile(r"quality of fit: ([^\s,]+), threshold ([\d.]+)")
+
+
 def run_autosubsync(reference: Path, incorrect: Path, out: Path, tools: dict):
+    """Fit on the spoken cues, then move the WHOLE file by the answer.
+
+    A LOW FIT IS KEPT, NOT FAILED. autosubsync exits 1 when its quality is under
+    0.75, which is its guess that the subtitle is the wrong one. That is already
+    settled here (by listening, or by the user watching with this track on), and
+    over a season it refused 11 episodes of 12 with answers within half a second
+    of ffsubsync's. So the answer is read from its report, not its exit code.
+    """
     exe = venv_tool("autosubsync")
     if not exe.is_file():
         log("autosubsync is not installed; skipping that method.", "warn")
         return None
-    proc = run_quiet([str(exe), str(reference), str(incorrect), str(out)])
-    if proc.returncode != 0 or not out.exists():
+    spoken = spoken_cues_only(incorrect, out.with_suffix(".spoken.srt"))
+    fitted = out.with_suffix(".fitted.srt")
+    proc = run_quiet([str(exe), str(reference), str(spoken), str(fitted)])
+    fit = _AUTOSUBSYNC_FIT.search(proc.stdout or "")
+    if not fit or not fitted.exists():
         log(f"autosubsync failed: {((proc.stderr or '') + (proc.stdout or ''))[-600:]}", "warn")
         return None
-    return out
+    quality = _AUTOSUBSYNC_QUALITY.search(proc.stdout or "")
+    if quality:
+        log(f"autosubsync: shift {fit[1]}s, speed {fit[2]}/{fit[3]}, "
+            f"fit {float(quality[1]):.2f} (it is sure of itself above {quality[2]})")
+    return transform_srt(incorrect, out, float(fit[2]) / float(fit[3]), float(fit[1]))
 
 
 ENGINE_RUNNERS = {
@@ -1248,6 +1333,7 @@ def do_run(job: dict) -> int:
             job.get("whisperModel") or "small",
             Path(job.get("modelDir") or (work_root / "models")),
             sub_lang,
+            gpu=bool(job.get("useGpu")),
         )
         assigned = match_subtitles(videos, subs, plan, transcriber, work_root)
 
