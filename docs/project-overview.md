@@ -1096,6 +1096,14 @@ reason the replay branch hands `PLAY_RANGE` the seek rather than issuing a
 player: a stop point left by a Left replay belongs to the line just left, and
 with playback resumed it would pause the new line on its first frame.
 
+**The player has to take focus back from the native controls**
+(`keepKeysOnVideo` in `player.js`). Once a native button such as Play has been
+clicked, Chromium keeps every key event inside the `<video>`'s shadow tree, so
+no listener on the page sees it, capture phase included: the arrows only light
+up the button. The click is hidden the same way, so focus returns to the
+`<video>` on the control's effect (`play`, `pause`, `seeked`, `volumechange`,
+`ratechange`). Not on `pointermove`: that closes the ⋮ menu under the pointer.
+
 Three things about the card's half are not obvious.
 
 - The listener is on **`window`, capture phase**. All three sites bind their own

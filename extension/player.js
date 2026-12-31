@@ -2568,6 +2568,7 @@ function renderPlayer() {
     if (e.offsetY < video.clientHeight - NATIVE_CONTROLS_PX) toggleFullscreen();
   });
   currentVideo = video;
+  keepKeysOnVideo(video);
 
   // Subtitle overlay (piece 3): the target-language line, and one translation
   // line below it. The translation's SOURCE is whatever the secondary picker
@@ -2942,6 +2943,16 @@ function installCueHotkeys() {
   // Capture phase: <video controls> handles arrows itself (±5s) once focused, and
   // we have to win before it does.
   document.addEventListener("keydown", onCueHotkey, true);
+}
+
+// Chromium keeps a native control's key and click events inside the <video>'s
+// shadow tree: once Play has been clicked, no listener of ours, capture phase
+// included, sees another key. The page cannot see that click either, so focus is
+// handed back to the <video> on the control's effect. Not on pointer movement:
+// losing focus closes the native overflow menu before a row can be pressed.
+function keepKeysOnVideo(video) {
+  const reclaim = () => { if (document.activeElement === video) video.focus({ preventScroll: true }); };
+  for (const type of ["play", "pause", "seeked", "volumechange", "ratechange"]) video.addEventListener(type, reclaim);
 }
 
 function isTypingTarget(node) {
