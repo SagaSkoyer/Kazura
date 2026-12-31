@@ -130,8 +130,8 @@ kazura.io goes in that script's list.
 
 `.github/workflows/extension-zip.yml` runs `tools/build_zip.py` on every push
 to `beta` or `main` touching `extension/` and publishes the zip, plus loose `manifest.json` and
-`config.js`, as the rolling `latest-prerelease` release — the same arrangement as
-the desktop and Android builds. `Extension_zip/` is git-ignored build output: do
+`config.js`, as the rolling `latest-prerelease` release. The desktop and
+Android apps publish the same way but are built only by hand. `Extension_zip/` is git-ignored build output: do
 not commit it, and do not rebuild it or ask about rebuilding it after a change
 to `extension/`.
 
@@ -1083,8 +1083,9 @@ only: the streaming surfaces stay in the browser extension. Details in
 `docs/desktop-companion.md`, "The video player".
 
 `tools/build_icons.py` generates the icons (see the icon section above) and
-`.github/workflows/desktop-app.yml` builds the .exe on every push to `beta` or `main` touching
-`desktop/`, `extension/` or `client/`, publishing it as the rolling `desktop-latest-prerelease` release.
+`.github/workflows/desktop-app.yml` tests every pull request, and every push to `beta` or `main`, touching
+`desktop/`, `extension/` or `client/`. It builds the .exe **only from Run workflow**,
+publishing it as the rolling `desktop-latest-prerelease` release.
 Like the extension zip, **CI does not commit the binary back**. New Electron
 dependencies go in `desktop/package.json`, which is its own package root —
 nothing there touches `pyproject.toml` or the Railway deploy.
@@ -1138,8 +1139,9 @@ Five rules hold it together:
   the OCR Reader's four messages, the two `update-*` ones, and `open-player`. Its page-side twin is
   `client/src/lib/android-app.ts`.
 
-`.github/workflows/android-app.yml` runs the adapter test and then builds the
-APK on every push to `beta` or `main` touching `Android/`, `extension/`, `client/` or `tools/build_icons.py`,
+`.github/workflows/android-app.yml` runs the adapter test on every pull request, and every push to
+`beta` or `main`, touching `Android/`, `extension/`, `client/` or `tools/build_icons.py`. It builds the
+APK **only from Run workflow**,
 publishing it as the rolling `android-latest-prerelease` release. Like the
 extension zip and the desktop installer, **CI does not commit the APK back**.
 Release signing comes from four `ANDROID_*` repository secrets; without them
@@ -1150,7 +1152,7 @@ nothing to do with `pyproject.toml` or the Railway deploy.
 ## Comics is Fushi's OCR-and-tap — the site parses, the apps only relay
 
 Full detail: the "Comics" trap in `docs/project-overview.md`.
-`client/src/pages/comics.tsx` opens a comic's page images, has each read by
+`client/src/pages/comic-reader.tsx` opens a comic's page images, has each read by
 Google Lens, lays a transparent box over every character, and opens the word
 under a tap. It is a port of Fushi's manga reader
 (github.com/hajisensai/Fushi) and is offered only inside the desktop companion
@@ -1187,9 +1189,10 @@ Chromium's own and a browser cannot reach it.
   not let a save invent a row, and do not gloss on tap or on page turn —
   reading a comic must stay free.
 
-**Comics has a library, and it points at the user's files.** `/comics`
-(`pages/comics.tsx`) is the Read library's shape — rows with a cover and
-progress that open on a click, and an Add Comic dialog — and `/comics/read/:id`
+**Comics are a section of the Library, and it points at the user's files.** The
+section (`components/library-comics.tsx`, on `/r`) has the documents' shape — rows
+with a cover and progress that open on a click, and an Add Comic dialog behind
+New Document — and `/comics/read/:id`
 (`pages/comic-reader.tsx`) opens a volume at the page last read and saves the
 page on every turn. A volume is a **reference to the user's own file, never a
 copy**: Add Comic asks the app for its native picker, the app remembers each
@@ -1236,9 +1239,10 @@ pixels, so the overlay adds no ink to either scheme.
 
 Some text is pixels: a webtoon strip, a scanned page, a game. `/ocr-reader`
 (`client/src/pages/ocr-reader.tsx`) is the way into reading it, offered only
-inside the desktop companion and the Android app (`ocrReaderAvailable()`), and
-it is a **sidebar entry of its own, below Comics** rather than a row of the
-Comics library.
+inside the desktop companion and the Android app (`ocrReaderAvailable()`), and it opens from **the Library's
+Webtoons section** (`components/library-webtoons.tsx`): an entry is an address
+kept on the account (`/api/webtoons`, `lib/webtoon-library.ts`), and it follows the
+reader along its own site only: a page elsewhere is never sent to the server. There is no sidebar row for it or for Comics; do not add one back.
 
 Two panes, split by a divider the reader drags:
 

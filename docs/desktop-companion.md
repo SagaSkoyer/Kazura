@@ -23,9 +23,10 @@ Two more sidebar rows are the other half of the app. **Watch Video** sits under
   the result back in. See [Bulk Align Subtitles](#bulk-align-subtitles).
 
 Downloads: the rolling `desktop-latest-prerelease` release, built by
-`.github/workflows/desktop-app.yml` on every push to `beta` or `main` that touches `desktop/`,
-`extension/` (the installer carries the extension folder for the player) or
-`client/` (it carries the site's UI). That release is for testing; how a build
+`.github/workflows/desktop-app.yml` **only when asked** (Actions → **Desktop
+companion** → *Run workflow*). Pull requests, and pushes to `beta` or `main`, that
+touch `desktop/`, `extension/` (the installer carries the extension folder for the
+player) or `client/` (it carries the site's UI) run the tests alone. That release is for testing; how a build
 reaches users, and the update pop-up, are in `docs/app-releases.md`.
 
 ---
@@ -449,8 +450,8 @@ page).
 
 ### Comics: the page parses, the app relays
 
-The site's **Comics** page (`client/src/pages/comics.tsx`, in the sidebar only
-inside the companion and the Android app) reads comic pages with Google Lens
+The site's comic reader (`client/src/pages/comic-reader.tsx`, opened from the
+Library's Comics section, only inside the companion and the Android app) reads comic pages with Google Lens
 the way Fushi does: per-character boxes laid over the page, a tap looks up the
 word under it. A browser cannot reach Lens's endpoint, so the page asks the
 app — and the app does as little as it can:
@@ -629,7 +630,7 @@ apart from the site by a WebView profile instead of an Electron partition.
 
 ## The OCR Reader
 
-The sidebar's **OCR Reader** opens a **browse view** — a second
+A webtoon in the site's **Library** opens the OCR Reader: a **browse view** — a second
 `WebContentsView` in the floating window, ABOVE the site view, showing whatever
 site the reader navigated to — and shrinks the site view into a **reader pane**
 at the bottom. `src/main/ocr-reader.js` drives it and

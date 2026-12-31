@@ -1,27 +1,30 @@
 # Builds the Desktop Companion .exe from desktop/ and publishes it as the
-# rolling `desktop-latest-prerelease` release, so the newest installer is
-# always one stable URL away:
+# rolling `desktop-latest-prerelease` release, so the last published installer
+# is always one stable URL away:
 #
 #   https://github.com/SagaSkoyer/Kazura/releases/download/desktop-latest-prerelease/Kazura-Desktop-Setup.exe
 #
 # and the same for the `beta` branch, at `desktop-latest-prerelease-beta`.
 #
-# Two jobs, and the order matters. The tests run on Linux, where they are
+# Two jobs, and the order matters. The tests run on every pull request and on
+# every push to `beta` or `main`; the build runs only when someone presses Run
+# workflow, and only after the tests pass. The tests run on Linux, where they are
 # cheap; the .exe is built on Windows, because electron-builder's NSIS target
 # needs a Windows toolchain and cross-building an installer that nobody can run
 # is worse than not building one. A failing test therefore costs no Windows
 # minutes.
 #
 # This deliberately does NOT commit anything back. The same rule as the
-# extension zip: a ~90 MB installer re-committed on every push would bloat the
+# extension zip: a ~90 MB installer re-committed on every build would bloat the
 # history for a file the release asset already serves fresher. The only
 # generated files under desktop/ that are in git are the icons, which are a few
 # kilobytes and are what the build consumes.
 name: Desktop companion
 
 on:
-  # Not other branches: the repository is private, so every run costs Actions
-  # minutes, and a branch with an open pull request would build twice.
+  # A push or a pull request runs the tests only; `build` is manual. Not other
+  # branches: the repository is private, so every run costs Actions minutes, and
+  # a branch with an open pull request would be tested twice.
   push:
     branches: [main, beta]
     paths:
@@ -56,17 +59,18 @@ on:
         type: boolean
         default: false
 
-# A release is in a group of its own, so a push landing while it uploads cannot
-# cancel it halfway.
+# A release and a manual build are each in a group of their own, so a push
+# landing on the branch (tests only) cannot cancel them halfway.
 concurrency:
-  group: desktop-app-${{ github.ref }}-${{ inputs.release && 'release' || 'build' }}
+  group: desktop-app-${{ github.ref }}-${{ inputs.release && 'release' || github.event_name }}
   cancel-in-progress: true
 
 # `beta` and `main` publish separately. A beta build talks to beta.kazura.io
-# (tools/set_channel.py) and goes to its own release; a pull request only
-# builds, so a work in progress never replaces either download.
+# (tools/set_channel.py) and goes to its own release. Any other branch builds as
+# beta, since that is where it is headed, and publishes only a workflow artifact,
+# so a work in progress never replaces either download.
 env:
-  CHANNEL: ${{ (github.ref == 'refs/heads/beta' || github.base_ref == 'beta') && 'beta' || 'main' }}
+  CHANNEL: ${{ github.ref == 'refs/heads/main' && 'main' || 'beta' }}
 
 permissions:
   contents: write
@@ -153,6 +157,8 @@ jobs:
           fi
 
   build:
+    # Manual only: Actions -> this workflow -> Run workflow, on the branch to build.
+    if: github.event_name == 'workflow_dispatch'
     needs: test
     runs-on: windows-latest
     timeout-minutes: 30
@@ -206,12 +212,12 @@ jobs:
           ls -l desktop/dist/*.exe >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload the build as a workflow artifact
-        # Pull requests only. A branch push publishes the release below, which
-        # serves the same two files from storage that is not metered — doing
-        # both charges the artifact quota ~180 MB for a build already available
-        # elsewhere. A PR build publishes nothing, so this is the only way to
-        # get at one.
-        if: github.event_name == 'pull_request'
+        # Feature branches only. `beta` and `main` publish the release below,
+        # which serves the same two files from storage that is not metered —
+        # doing both charges the artifact quota ~180 MB for a build already
+        # available elsewhere. Any other branch publishes nothing, so this is
+        # the only way to get at its build.
+        if: github.ref != 'refs/heads/main' && github.ref != 'refs/heads/beta'
         # And it must never take the release with it. This step has already
         # failed once on an account-wide artifact storage quota, and because a
         # failed step skips the rest of the job, it skipped the publish and
@@ -226,10 +232,9 @@ jobs:
           compression-level: 0
 
       - name: Publish the rolling desktop-latest-prerelease build
-        # Only from a branch push in this repository: a pull_request run has no
-        # write token on a fork, and a PR build must not overwrite the shared
-        # prerelease asset anyway.
-        if: github.event_name != 'pull_request' && !github.event.repository.fork && (github.ref_name == 'main' || github.ref_name == 'beta')
+        # Only from `beta` or `main`: a feature branch's build must not
+        # overwrite the shared prerelease asset.
+        if: ${{ !github.event.repository.fork && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/beta') }}
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -239,7 +244,7 @@ jobs:
           label="Main"
           if [ "$CHANNEL" = beta ]; then tag="$tag-beta"; label="Beta"; fi
           notes=$(printf '%s\n' \
-            "Automatic build of \`desktop/\` — version ${{ steps.meta.outputs.version }}." \
+            "Build of \`desktop/\` — version ${{ steps.meta.outputs.version }}." \
             "" \
             "- branch: \`${{ github.ref_name }}\`" \
             "- commit: ${{ github.sha }}" \
@@ -251,7 +256,7 @@ jobs:
             "The build is unsigned, so SmartScreen will warn on first run:" \
             "More info -> Run anyway." \
             "" \
-            "This tag always points at the newest build of this branch; it is not a stable release.")
+            "This tag always points at the newest published build of this branch; it is not a stable release.")
           # Move the tag first — gh release edit does not retarget an existing
           # release's commit, and a release still pinned to an old commit is a
           # lie about what the asset contains.
@@ -279,8 +284,8 @@ jobs:
           echo "published $tag" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Release to users
-        # Never from a push: every merge would otherwise be a pop-up and a large
-        # download for every user. Actions -> this workflow -> Run workflow ->
+        # Only with the box ticked: every build would otherwise be a pop-up and a
+        # large download for every user. Actions -> this workflow -> Run workflow ->
         # tick the box.
         if: github.event_name == 'workflow_dispatch' && inputs.release
         shell: bash

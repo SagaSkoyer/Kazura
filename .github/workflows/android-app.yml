@@ -1,17 +1,19 @@
 # Builds the Android app from Android/ and publishes it as the rolling
-# `android-latest-prerelease` release, so the newest APK is always one stable
-# URL away:
+# `android-latest-prerelease` release, so the last published APK is always one
+# stable URL away:
 #
 #   https://github.com/SagaSkoyer/Kazura/releases/download/android-latest-prerelease/Kazura-Android.apk
 #
-# Two jobs, as desktop-app.yml has. The adapter test runs first and is cheap:
+# Two jobs, as desktop-app.yml has. The adapter test runs on every pull request
+# and every push to `beta` or `main`; the build runs only when someone presses
+# Run workflow, and only after the test passes. The test is cheap:
 # it drives the Watch tab's chrome.* host (Android/app/src/main/assets/
 # kazura-host/) against the real extension in headless Chromium. A broken
 # adapter is a player that paints and then never answers a click, which no
 # Gradle build would notice.
 #
 # The APK carries extension/ (the Watch tab IS extension/player.html), so a
-# change there rebuilds it. It also carries one file from desktop/: the OCR
+# change there runs the test. It also carries one file from desktop/: the OCR
 # Reader's region selector, which is shared with the desktop app and synced in
 # by `syncOcrSelect` — so that path is a trigger too, or a gesture fixed on one
 # platform would ship to the other and not to this one.
@@ -29,8 +31,9 @@
 name: Android app
 
 on:
-  # Not other branches: the repository is private, so every run costs Actions
-  # minutes, and a branch with an open pull request would build twice.
+  # A push or a pull request runs the tests only; `build` is manual. Not other
+  # branches: the repository is private, so every run costs Actions minutes, and
+  # a branch with an open pull request would be tested twice.
   push:
     branches: [main, beta]
     paths:
@@ -65,17 +68,18 @@ on:
         type: boolean
         default: false
 
-# A release is in a group of its own, so a push landing while it uploads cannot
-# cancel it halfway.
+# A release and a manual build are each in a group of their own, so a push
+# landing on the branch (tests only) cannot cancel them halfway.
 concurrency:
-  group: android-app-${{ github.ref }}-${{ inputs.release && 'release' || 'build' }}
+  group: android-app-${{ github.ref }}-${{ inputs.release && 'release' || github.event_name }}
   cancel-in-progress: true
 
 # `beta` and `main` publish separately. A beta build talks to beta.kazura.io
-# (tools/set_channel.py) and goes to its own release; a pull request only
-# builds, so a work in progress never replaces either download.
+# (tools/set_channel.py) and goes to its own release. Any other branch builds as
+# beta, since that is where it is headed, and publishes only a workflow artifact,
+# so a work in progress never replaces either download.
 env:
-  CHANNEL: ${{ (github.ref == 'refs/heads/beta' || github.base_ref == 'beta') && 'beta' || 'main' }}
+  CHANNEL: ${{ github.ref == 'refs/heads/main' && 'main' || 'beta' }}
 
 permissions:
   contents: write
@@ -117,6 +121,8 @@ jobs:
           fi
 
   build:
+    # Manual only: Actions -> this workflow -> Run workflow, on the branch to build.
+    if: github.event_name == 'workflow_dispatch'
     needs: test
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -187,9 +193,9 @@ jobs:
           ls -l Android/dist/*.apk >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload the build as a workflow artifact
-        # Pull requests only, and never allowed to take the release with it —
+        # Feature branches only, and never allowed to take the release with it —
         # the same two rules desktop-app.yml learned the hard way.
-        if: github.event_name == 'pull_request'
+        if: github.ref != 'refs/heads/main' && github.ref != 'refs/heads/beta'
         continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
@@ -199,7 +205,7 @@ jobs:
           compression-level: 0
 
       - name: Publish the rolling android-latest-prerelease build
-        if: github.event_name != 'pull_request' && !github.event.repository.fork && (github.ref_name == 'main' || github.ref_name == 'beta')
+        if: ${{ !github.event.repository.fork && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/beta') }}
         env:
           GH_TOKEN: ${{ github.token }}
           SIGNED: ${{ steps.signing.outputs.file != '' }}
@@ -214,7 +220,7 @@ jobs:
             signing="Signed with a throwaway debug key: uninstall the previous build first."
           fi
           notes=$(printf '%s\n' \
-            "Automatic build of \`Android/\` — version ${{ steps.meta.outputs.version }} (versionCode ${{ steps.meta.outputs.code }})." \
+            "Build of \`Android/\` — version ${{ steps.meta.outputs.version }} (versionCode ${{ steps.meta.outputs.code }})." \
             "" \
             "- branch: \`${{ github.ref_name }}\`" \
             "- commit: ${{ github.sha }}" \
@@ -225,7 +231,7 @@ jobs:
             "" \
             "$signing" \
             "" \
-            "This tag always points at the newest build of this branch; it is not a stable release.")
+            "This tag always points at the newest published build of this branch; it is not a stable release.")
           # Move the tag first — gh release edit does not retarget an existing
           # release's commit.
           git tag -f "$tag" "${{ github.sha }}"
@@ -247,8 +253,8 @@ jobs:
           echo "published $tag" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Release to users
-        # Never from a push: every merge would otherwise be a pop-up and a large
-        # download for every user. Actions -> this workflow -> Run workflow ->
+        # Only with the box ticked: every build would otherwise be a pop-up and a
+        # large download for every user. Actions -> this workflow -> Run workflow ->
         # tick the box.
         if: github.event_name == 'workflow_dispatch' && inputs.release
         shell: bash

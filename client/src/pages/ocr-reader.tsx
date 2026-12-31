@@ -97,6 +97,7 @@ import {
   type OcrReaderState,
 } from "@/lib/ocr-reader";
 import { createTextFeed } from "@/lib/text-feed";
+import { getWebtoon, saveWebtoonPlace, webtoonPlace, type Webtoon } from "@/lib/webtoon-library";
 import QuickReader from "@/pages/quick-reader";
 import WordLookup from "@/pages/word-lookup";
 
@@ -108,6 +109,9 @@ import WordLookup from "@/pages/word-lookup";
 type Mode = "read" | "lookup";
 
 const MODE_KEY = "kazura_ocr_reader_mode";
+/* How long the pane has to rest on a page before it is saved as the webtoon's
+   place: some sites rewrite the address continuously while a strip scrolls. */
+const PLACE_SAVE_MS = 1000;
 /* Where the divider was left. Per device, like the reader's other layout
    preferences, and remembered because a reader who wants a tall strip wants it
    on every chapter. */
@@ -219,20 +223,77 @@ export default function OcrReader() {
      decides which of the two is mounted to receive it. */
   const feed = useMemo(() => createTextFeed(), []);
 
+  /* The Library entry this was opened from (`?webtoon=<id>`), if any. */
+  const webtoonId = useMemo(() => new URLSearchParams(window.location.search).get("webtoon"), []);
+  /* undefined while it is being fetched, which is what the pane waits for, so
+     it does not open on the last site first. null when there is none. */
+  const [webtoon, setWebtoon] = useState<Webtoon | null | undefined>(webtoonId ? undefined : null);
+  useEffect(() => {
+    if (!available || !webtoonId) return;
+    let cancelled = false;
+    getWebtoon(webtoonId).then(
+      (found) => {
+        if (!cancelled) setWebtoon(found);
+      },
+      () => {
+        if (cancelled) return;
+        setWebtoon(null);
+        setError("This webtoon could not be loaded from your Library, so your place is not being saved.");
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [available, webtoonId]);
+  /* The first address the host reports can be the page the pane was LEFT on,
+     from before the entry's own address loads, and it may well be on the same
+     site. So nothing is saved until the pane has moved off it. */
+  const firstUrl = useRef("");
+  const moved = useRef(false);
+  const unsaved = useRef<string | null>(null);
+  const savePlace = useCallback(() => {
+    const url = unsaved.current;
+    unsaved.current = null;
+    /* A failed save loses one page; the next page turn saves again. */
+    if (webtoon && url) saveWebtoonPlace(webtoon.id, url).catch(() => {});
+  }, [webtoon]);
+  useEffect(() => {
+    if (!webtoon || !host.url) return;
+    if (!firstUrl.current) firstUrl.current = host.url;
+    if (host.url !== firstUrl.current) moved.current = true;
+    if (!moved.current && host.url !== webtoon.url) return;
+    const place = webtoonPlace(webtoon, host.url);
+    if (!place) return;
+    unsaved.current = place;
+    const timer = window.setTimeout(savePlace, PLACE_SAVE_MS);
+    return () => window.clearTimeout(timer);
+  }, [host.url, savePlace, webtoon]);
+  /* Leaving within that second still saves: on unmount, and when the app is
+     closed or put away. */
+  useEffect(() => {
+    window.addEventListener("pagehide", savePlace);
+    return () => {
+      window.removeEventListener("pagehide", savePlace);
+      savePlace();
+    };
+  }, [savePlace]);
+
   /* Listening first, then opening: the host answers an open with the state the
      chrome row draws itself from, and an answer that arrived before this
      listener existed would leave the row blank until the next navigation. */
   useEffect(() => (available ? subscribeOcrState(setHost) : undefined), [available]);
 
   /* Open the browse pane for as long as this route is mounted, and give the
-     window back on the way out. Which site it shows is the host's setting; no
-     URL crosses the bridge except one the reader typed here. */
+     window back on the way out. It shows the site the host last had open unless
+     the Library named one; no URL crosses the bridge except one the reader
+     typed, here or there. */
   useEffect(() => {
-    if (!available) return;
+    if (!available || webtoon === undefined) return;
     setOcrReaderMode(true);
     setOcrSplit({ fraction: restoreTo.current });
+    if (webtoon) ocrNavigate("go", webtoon.url);
     return () => setOcrReaderMode(false);
-  }, [available]);
+  }, [available, webtoon]);
 
   /* Watch the reader's own room. A `ResizeObserver` rather than the state
      message, because the host's answer and the pane's actual resize are two
@@ -516,7 +577,7 @@ export default function OcrReader() {
   };
 
   const leave = () => {
-    /* Back where they came from — the sidebar's entry is a link, so there is
+    /* Back where they came from — the Library's rows are links, so there is
        history. A fresh window opened straight onto this route has none, and
        the Library is the app's own front door. */
     if (window.history.length > 1) window.history.back();
@@ -544,8 +605,8 @@ export default function OcrReader() {
         </h2>
         <p className="text-sm text-muted-foreground">
           The OCR Reader opens a site in a pane of the app's own and reads the text in a box you
-          draw, which only the Kazura desktop app and the Android app can do. Open it from the
-          sidebar in either app.
+          draw, which only the Kazura desktop app and the Android app can do. Add a webtoon to
+          your Library in either app to open it.
         </p>
       </div>
     );

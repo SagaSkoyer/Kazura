@@ -56,14 +56,16 @@ removed tab bar could do that the sidebar cannot.
 
 ## How it is built
 
-`.github/workflows/android-app.yml` rebuilds the APK on every push to `beta` or `main` that touches
-`Android/`, `extension/`, `client/` or `tools/build_icons.py`, and republishes the rolling
-release. Like the extension zip and the desktop installer, **the APK is never
+`.github/workflows/android-app.yml` builds the APK **only when asked**: Actions →
+**Android app** → *Run workflow*. From `beta` or `main` that republishes the
+rolling release; from any other branch the APK is a one-day workflow artifact. Like the extension zip and the desktop installer, **the APK is never
 committed back**.
 
 The workflow's first job runs `test/host-smoke.mjs`: the Watch tab's adapter
 against the real `background.js`, offscreen document, popup and `mined.html`,
-in headless Chromium. Only if that passes does it build.
+in headless Chromium. That job also runs by itself on pull requests and on pushes
+to `beta` or `main` that touch the app; it does not compile the Kotlin. A build
+starts only if it passes.
 
 ### Signing
 
@@ -150,8 +152,8 @@ node test/host-smoke.mjs
 
 ## Comics, in the Read tab
 
-The site's **Comics** page (sidebar, beside Quick Reader) shows only inside
-this app and the desktop companion. **Add Comic** opens the system file
+The **Comics** section of the site's Library shows only inside this app and the
+desktop companion. **New Document**, then **Comic**, opens the system file
 picker — a `.cbz` / `.zip`, page images, or a folder of them — and the library
 points at those files where they are: nothing is copied, and the library
 resumes each one at the page you left it on. `ComicFiles.kt` takes a
@@ -177,7 +179,7 @@ types together.
 
 ## The OCR Reader, in the Read tab
 
-The sidebar's **OCR Reader** opens a **third WebView** — `OcrReaderHost.kt` —
+A webtoon in the site's **Library** opens the OCR Reader: a **third WebView** — `OcrReaderHost.kt` —
 showing whatever site the reader navigates to, and `MainActivity` splits
 `pages` in two: that WebView takes the top pane and the Read tab's own
 WebView — the site — becomes the **reader pane** at the bottom, where
@@ -288,8 +290,8 @@ image's own digest.
 
 `.github/workflows/android-app.yml` triggers on `desktop/src/shared/ocr-select.js`
 as well as on `Android/**` and `extension/**`, since that one file from `desktop/`
-is synced into the APK: without it a gesture fixed on the desktop would ship
-there and not here.
+is synced into the APK. The trigger runs the adapter test only; a gesture fixed
+on the desktop reaches this app with the next manual build.
 
 ML Kit's models are per SCRIPT and **unbundled** — the artifacts are the
 `com.google.android.gms:play-services-mlkit-text-recognition-*` ones, so no

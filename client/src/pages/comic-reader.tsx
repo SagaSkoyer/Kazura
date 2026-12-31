@@ -1,6 +1,6 @@
 /* The Comics reader — one volume from the library, at /comics/read/:id.
  *
- * The library (`pages/comics.tsx`, `@/lib/comic-library`) holds the volume on
+ * The library (`components/library-comics.tsx`, `@/lib/comic-library`) holds the volume on
  * this device; this page opens it at the page the reader last stopped on and
  * saves the page on every turn, the way the document reader resumes a book.
  *
@@ -30,7 +30,7 @@
  * has no `sentences` row to buy it against. Nothing on this page reaches the
  * model or writes to the database.
  *
- * Only offered inside the two apps (the sidebar's Comics row is gated on
+ * Only offered inside the two apps (the Library's Comics section is gated on
  * `comicOcrAvailable()`); reached on the plain website it says why it cannot
  * read pages here.
  */
@@ -92,7 +92,7 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { wrapTargetInSentence } from "@/pages/document-reader";
 import { dictionaryPresence } from "@/lib/dictionary-store";
-import { ComicsUnavailable } from "@/pages/comics";
+import { ComicsUnavailable } from "@/components/library-comics";
 import { WordEntries, keysFor, lookupFirstHit, type WordMatch } from "@/components/word-entries";
 
 type PageState =
@@ -750,13 +750,10 @@ export default function ComicReader() {
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-3">
       <div className="flex min-w-0 items-center gap-2">
-        <Link href="/comics">
-          {/* "Comics", not "Library": the sidebar's Library row is the Read
-              library, and two buttons of one name on one screen go to two
-              places. */}
-          <Button variant="ghost" size="sm" className="-ml-2 shrink-0" title="Back to the Comics library">
+        <Link href="/r">
+          <Button variant="ghost" size="sm" className="-ml-2 shrink-0" title="Back to the Library">
             <ChevronLeft className="mr-1 h-4 w-4" />
-            Comics
+            Library
           </Button>
         </Link>
         <h2 className="min-w-0 flex-1 truncate text-2xl font-semibold leading-tight tracking-tight">
@@ -843,7 +840,7 @@ export default function ComicReader() {
               Locate file
             </Button>
           ) : (
-            <Link href="/comics" className="underline underline-offset-4">
+            <Link href="/r" className="underline underline-offset-4">
               Back to the library
             </Link>
           )}
