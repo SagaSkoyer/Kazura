@@ -68,9 +68,10 @@ export function OnboardingModal({ initialAction = "signup" }: { initialAction?: 
   const setField = (field: keyof typeof credentials) => (e: React.ChangeEvent<HTMLInputElement>) =>
     setCredentials((prev) => ({ ...prev, [field]: e.target.value }));
 
+  // A pop-up from `sm` up; on a phone it is the whole screen, with no edge.
   return (
-    <div role="dialog" aria-modal="true" aria-labelledby="onboarding-title" className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
-      <Card className={`w-full ${signingIn ? "max-w-md" : "max-w-2xl"} max-h-[90vh] overflow-y-auto rounded-2xl border-transparent bg-background shadow-ui-elevated`}>
+    <div role="dialog" aria-modal="true" aria-labelledby="onboarding-title" className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 sm:p-4">
+      <Card className={`w-full ${signingIn ? "sm:max-w-md" : "sm:max-w-2xl"} h-full overflow-y-auto overscroll-contain rounded-none border-0 bg-background shadow-none sm:h-auto sm:max-h-[90vh] sm:rounded-2xl sm:border sm:border-transparent sm:shadow-ui-elevated`}>
         <CardHeader className="pb-3">
           <div className="flex items-center gap-2">
             <h2 id="onboarding-title" className="text-lg font-semibold">
@@ -91,7 +92,7 @@ export function OnboardingModal({ initialAction = "signup" }: { initialAction?: 
 
         <CardContent>
           <form
-            className="space-y-6"
+            className="space-y-5 sm:space-y-6"
             onSubmit={(e) => {
               e.preventDefault();
               void submit();
