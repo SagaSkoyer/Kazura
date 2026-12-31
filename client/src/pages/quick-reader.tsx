@@ -1180,7 +1180,7 @@ export default function QuickReader({ feed, embedded = false }: { feed?: TextFee
         {!embedded && (
           <div className="flex items-center gap-2">
             <Zap className="h-5 w-5 text-primary" />
-            <h2 className="text-2xl font-semibold leading-none tracking-tight">Quick Reader</h2>
+            <h2 className="text-2xl font-semibold leading-none tracking-tight">Quick Translate</h2>
           </div>
         )}
         {/* The two data hooks are for the Desktop Companion's compatibility

@@ -69,6 +69,9 @@ Routes: `/` dashboard, `/r` library, `/r/read/:id` reader, `/quick-reader`,
 redirects to `/r`),
 `/my-vocabulary`, `/stats`, `/saved-sentences`, `/pre-learn/:id`.
 
+The Quick Reader is labelled **Quick Translate** in the UI. The route, the
+`/api/quick-reader/*` endpoints, the code and these docs keep the old name.
+
 ## Traps worth knowing before you hit them
 
 **The extension zip is a build artifact.** CI builds and publishes it on every push

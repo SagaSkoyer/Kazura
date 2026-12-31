@@ -741,7 +741,7 @@ export default function OcrReader() {
               "flex h-7 w-7 items-center justify-center text-muted-foreground transition-colors hover:text-foreground",
               mode === "read" && "bg-ui-button-soft-hover text-foreground",
             )}
-            title="Parse sentences (Quick Reader)"
+            title="Parse sentences (Quick Translate)"
             aria-label="Parse sentences"
             aria-pressed={mode === "read"}
           >

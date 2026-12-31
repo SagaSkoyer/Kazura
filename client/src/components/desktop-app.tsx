@@ -258,7 +258,7 @@ export function DesktopAppSettings() {
       <section className="space-y-1">
         <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Capture</h3>
         <div className="soft-panel">
-          <Row label="Parse text" hint="Grab a region and read it in the Quick Reader">
+          <Row label="Parse text" hint="Grab a region and read it in Quick Translate">
             <HotkeyButton field="captureHotkey" value={settings.captureHotkey} />
           </Row>
           <Row label="Word lookup" hint="Grab a region and look it up in your dictionaries">

@@ -2,7 +2,23 @@ import { useAuth } from "@/contexts/AuthContext";
 import { Link, useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { useState, useEffect } from "react";
-import { BookOpen, Languages, Zap, Pickaxe, Play, ArrowRight } from "lucide-react";
+import { BookOpen, Languages, Zap, Pickaxe, Play, ArrowRight, MonitorPlay, Captions } from "lucide-react";
+import { androidBridgeAvailable } from "@/lib/android-app";
+import { isDesktopCompanion } from "@/lib/desktop-companion";
+
+/* What only the PC client can do, offered greyed out on the web. */
+const PC_CLIENT_TOOLS = [
+  {
+    name: "Watch videos",
+    Icon: MonitorPlay,
+    description: "Play your own video files with clickable subtitles and instant word lookups.",
+  },
+  {
+    name: "Bulk align subtitles",
+    Icon: Captions,
+    description: "Match a folder of subtitles to a folder of videos and fix their timing.",
+  },
+];
 
 export default function Dashboard() {
   const { user } = useAuth();
@@ -10,6 +26,7 @@ export default function Dashboard() {
   const [, navigate] = useLocation();
 
   const language = (user as any)?.lastLanguage || "Japanese";
+  const onWeb = !isDesktopCompanion() && !androidBridgeAvailable();
   const firstName = user?.name?.split(" ")[0] || "Reader";
 
   // Load the user's most recent document for the selected language (same
@@ -81,6 +98,18 @@ export default function Dashboard() {
             </div>
           </Link>
 
+          {/* Quick Reader */}
+          <Link href="/quick-reader">
+            <div className={cardClass}>
+              <div className={headClass}>
+                <Zap className={iconClass} />
+                <h2 className="font-serif text-base font-semibold">Quick Translate</h2>
+              </div>
+              <p className="flex-1 text-sm text-muted-foreground leading-relaxed">Drop in a snippet of text to parse &amp; translate instantly. Good for quick copy/paste you don't intend to keep.</p>
+              <span className={moreClass}>Open quick translate <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" /></span>
+            </div>
+          </Link>
+
           {/* Create from an article */}
           <Link href="/create">
             <div className={cardClass}>
@@ -90,18 +119,6 @@ export default function Dashboard() {
               </div>
               <p className="flex-1 text-sm text-muted-foreground leading-relaxed">Paste any article and we'll translate and grade it into reader-ready study material.</p>
               <span className={moreClass}>Translate content <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" /></span>
-            </div>
-          </Link>
-
-          {/* Quick Reader */}
-          <Link href="/quick-reader">
-            <div className={cardClass}>
-              <div className={headClass}>
-                <Zap className={iconClass} />
-                <h2 className="font-serif text-base font-semibold">Quick Reader</h2>
-              </div>
-              <p className="flex-1 text-sm text-muted-foreground leading-relaxed">Drop in a snippet of text and start reading instantly — no upload required.</p>
-              <span className={moreClass}>Open quick reader <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" /></span>
             </div>
           </Link>
 
@@ -116,6 +133,20 @@ export default function Dashboard() {
               <span className={moreClass}>Start pre-learning <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" /></span>
             </div>
           </Link>
+
+          {/* PC client only: greyed out, but still a link to the download */}
+          {onWeb && PC_CLIENT_TOOLS.map(({ name, Icon, description }) => (
+            <Link key={name} href="/downloads">
+              <div className={cardClass}>
+                <div className={`${headClass} text-ui-muted`}>
+                  <Icon className="h-5 w-5 shrink-0" />
+                  <h2 className="font-serif text-base font-semibold">{name}</h2>
+                </div>
+                <p className="flex-1 text-sm text-ui-muted leading-relaxed">{description}</p>
+                <span className={moreClass}>Download the PC client <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" /></span>
+              </div>
+            </Link>
+          ))}
         </div>
       </section>
     </div>
