@@ -869,7 +869,8 @@ that writes it to the database (lucide's `Bot`, the same glyph as the reader's
 re-parse control; disabled once the line is parsed, pulsing while it is in
 flight), and the **cog**, which opens the shared video settings panel — see
 below. In the desktop companion the player has one more, left of the robot: the
-**align button**, which retimes the primary track against the audio
+**align button**, which retimes the primary track against the audio and shifts
+the secondary by the same amount
 (`docs/desktop-companion.md`, "The align button").
 
 The exception is the settings that describe *how the reader reads*, which have
@@ -996,7 +997,7 @@ off: e-ink ghosts under anything that loops. If the treatment changes, move both
 `word-popup.js` is to a word click: one panel, opened identically by the
 streaming card (`content.js`) and the local player (`player.js`). It carries
 three sections, in this order — Translation line, Playback (the two pause
-switches) and Subtitle display (sizes, plate opacity, the player's Timing,
+switches) and Subtitle display (sizes, plate opacity, the player's Shift subtitles,
 reset position):
 what appears on screen at all before how big it is. Each host passes
 accessors rather than values, because the same setting is stored differently on
@@ -1095,6 +1096,14 @@ reason the replay branch hands `PLAY_RANGE` the seek rather than issuing a
 `play` event to hear. Right also drops any pending `replayStopAt` in the
 player: a stop point left by a Left replay belongs to the line just left, and
 with playback resumed it would pause the new line on its first frame.
+
+**The player has to take focus back from the native controls**
+(`keepKeysOnVideo` in `player.js`). Once a native button such as Play has been
+clicked, Chromium keeps every key event inside the `<video>`'s shadow tree, so
+no listener on the page sees it, capture phase included: the arrows only light
+up the button. The click is hidden the same way, so focus returns to the
+`<video>` on the control's effect (`play`, `pause`, `seeked`, `volumechange`,
+`ratechange`). Not on `pointermove`: that closes the ⋮ menu under the pointer.
 
 Three things about the card's half are not obvious.
 
@@ -2304,7 +2313,7 @@ Change one bar's colours and change the other in the same commit.
 **The local player's manual subtitle sync offset shifts lookups, never the cue
 objects.** `opts.subOffsetMs` (`player.js`) corrects a `.srt` that is out of
 sync with the video it was dropped alongside — Alt+Left/Alt+Right nudge it by
-100ms during playback, and the cog's Timing row (local player only,
+100ms during playback, and the cog's Shift subtitles row (local player only,
 in seconds; see `video-settings.js`) edits it directly. Cue `start`/`end` are never
 mutated: they are the identity used to key the translation cache
 (`startMs`/`endMs` in the `TRANSLATE_SUBTITLES` request) and the window ffmpeg

@@ -898,7 +898,7 @@ html.sntc-shift .subov__w:hover:not(.-open) { background: transparent; }
 @keyframes player-align-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) {
   .player__parse.-busy { animation: none; }
-  .player__align[data-phase="busy"] svg, .player__dd-spinner svg { animation-duration: 4s; }
+  .player__align[data-phase="busy"] svg, .player__dd-spinner svg, .audio-toast__spinner svg { animation-duration: 4s; }
 }
 /* The cog's panel is the shared component in video-settings.css — the same one
    the streaming card opens. It carries its own tokens and its own backdrop, so
@@ -1029,10 +1029,13 @@ html.sntc-shift .subov__w:hover:not(.-open) { background: transparent; }
 }
 /* Clear of the toolbar, which is drawn over the stage and would cover them. */
 .player.-barpinned .resume-toast,
+.player.-barpinned .audio-toast,
 .player.-barpinned .analyzer-toast { top: 58px; }
 /* A picker's menu opens over the same spot, and its glass would let the notice's
    text through its own. */
-.player:has(.player__dd-menu:not(.hidden)) :is(.resume-toast, .analyzer-toast) { visibility: hidden; }
+.player:has(.player__dd-menu:not(.hidden)) :is(.resume-toast, .analyzer-toast, .audio-toast) { visibility: hidden; }
+/* One notice in that spot at a time; the one the viewer is waiting on wins. */
+.player__stage:has(.audio-toast) :is(.resume-toast, .analyzer-toast) { visibility: hidden; }
 .resume-toast.-fade { opacity: 0; }
 /* Also used for one-off notices (a subtitle file attached, or one that couldn't
    be read) — same box, so the player only has one kind of transient message. */
@@ -1074,6 +1077,44 @@ html.sntc-shift .subov__w:hover:not(.-open) { background: transparent; }
   overflow: hidden;
 }
 .analyzer-toast__bar > span {
+  display: block;
+  height: 100%;
+  width: 0;
+  border-radius: 999px;
+  background: var(--primary);
+  transition: width 0.2s linear;
+}
+
+/* Audio track being switched the slow way (remuxToAudioTrack). The same box,
+   wider and with a spinner: a feature film takes a while and has to look busy. */
+.audio-toast {
+  position: absolute;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(360px, 76vw);
+  background: var(--ui-surface-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--ui-radius-soft);
+  padding: 14px 16px;
+  font: var(--ui-type-body);
+  z-index: 8;
+}
+.audio-toast [hidden] { display: none; }
+.audio-toast__title { display: flex; align-items: center; gap: 10px; }
+.audio-toast__msg { flex: 1; }
+.audio-toast__percent { color: var(--muted); font-variant-numeric: tabular-nums; }
+.audio-toast__spinner { display: grid; }
+.audio-toast__spinner svg { width: 16px; height: 16px; animation: player-align-spin 1s linear infinite; }
+.audio-toast__detail { margin-top: 4px; color: var(--muted); font: var(--ui-type-support); }
+.audio-toast__bar {
+  margin-top: 12px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--border);
+  overflow: hidden;
+}
+.audio-toast__bar > span {
   display: block;
   height: 100%;
   width: 0;

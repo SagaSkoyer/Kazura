@@ -326,11 +326,13 @@ app.whenReady().then(async () => {
   await check('the options are remembered', async () => {
     assert.equal(await shown('padding-row'), false);
     await fire('condensed', 'checked', true);
+    await fire('use-gpu', 'checked', true);
     await run('document.querySelector("#method-menu [data-value=ALASS]").click()');
     await settle();
     assert.equal(await run('!document.getElementById("padding-row").hidden'), true);
     const saved = settings.get().aligner;
     assert.equal(saved.condensedAudio, true);
+    assert.equal(saved.useGpu, true);
     assert.equal(saved.method, 'ALASS');
     assert.equal(saved.videoDir, other);
   });

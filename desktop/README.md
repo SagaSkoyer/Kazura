@@ -50,6 +50,7 @@ npm start                 # that UI, against the live server
 npm test                  # pure modules — runs anywhere, any Node
 npm run test:electron     # needs a display: xvfb-run -a npm run test:electron
 npm run test:site         # needs a display and openssl
+npm run test:audio        # needs a display: audio track switching, by ear
 npm run dist              # the .exe — Windows only
 ```
 

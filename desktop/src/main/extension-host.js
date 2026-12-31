@@ -153,6 +153,9 @@ function openContext(type, url, options = {}) {
          is that exemption; the Origin rewrite above is what the far end sees. */
       webSecurity: false,
       backgroundThrottling: !hidden,
+      /* `video.audioTracks`, off by default in Chromium: it is what lets the
+         player change audio track in place instead of rebuilding the file. */
+      enableBlinkFeatures: type === 'tab' ? 'AudioVideoTracks' : '',
       /* Chrome sizes a popup to its content, up to 800x600; this is the hook
          that lets the window do the same (see 'preferred-size-changed'). */
       enablePreferredSizeMode: type === 'popup',
