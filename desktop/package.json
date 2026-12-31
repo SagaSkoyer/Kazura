@@ -1,6 +1,6 @@
 {
   "name": "kazura-desktop",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "private": true,
   "description": "Kazura Desktop Companion — grab text off the screen with Google Lens and read it in the Quick Reader.",
   "license": "UNLICENSED",
@@ -41,9 +41,27 @@
       "package.json"
     ],
     "extraResources": [
-      { "from": "../extension", "to": "extension", "filter": ["**/*", "!README.md"] },
-      { "from": "../dist/app", "to": "site" },
-      { "from": "python", "to": "python", "filter": ["**/*", "!__pycache__/**", "!test_*.py"] }
+      {
+        "from": "../extension",
+        "to": "extension",
+        "filter": [
+          "**/*",
+          "!README.md"
+        ]
+      },
+      {
+        "from": "../dist/app",
+        "to": "site"
+      },
+      {
+        "from": "python",
+        "to": "python",
+        "filter": [
+          "**/*",
+          "!__pycache__/**",
+          "!test_*.py"
+        ]
+      }
     ],
     "publish": {
       "provider": "generic",
@@ -52,8 +70,18 @@
     "win": {
       "icon": "src/assets/app.ico",
       "target": [
-        { "target": "nsis", "arch": ["x64"] },
-        { "target": "portable", "arch": ["x64"] }
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
       ]
     },
     "nsis": {
