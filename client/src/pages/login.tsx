@@ -346,7 +346,7 @@ export default function LoginPage() {
 
           <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-4">
             <Step n={1} title="Find content">
-              Find books, articles, or videos that interests you from the target language.
+              Find books, articles, or videos that interest you from the target language.
             </Step>
             <Step n={2} title="Read at your pace">
               Depending on your level, progress sentence by sentence, or a full page at a time. For videos,
