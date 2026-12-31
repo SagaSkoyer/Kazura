@@ -1,9 +1,10 @@
 /* The Library's Webtoons section and its Add dialog. A row opens the OCR
  * Reader (`/ocr-reader?webtoon=<id>`) on the page last read; the entries are
- * addresses kept on this device (`@/lib/webtoon-library`). Rendered only where
+ * addresses kept on the account (`@/lib/webtoon-library`). Rendered only where
  * the OCR Reader exists, in the two apps. */
 
 import { useState, type FormEvent } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation } from "wouter";
 import { ScanLine, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -16,14 +17,34 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { useToast } from "@/hooks/use-toast";
 import { LibraryEmpty, LibrarySection } from "@/components/library-section";
 import { addWebtoon, listWebtoons, removeWebtoon, webtoonAddress, type Webtoon } from "@/lib/webtoon-library";
 
-const readerPath = (id: string) => `/ocr-reader?webtoon=${encodeURIComponent(id)}`;
+const WEBTOONS_KEY = "/api/webtoons";
+const readerPath = (id: number) => `/ocr-reader?webtoon=${id}`;
 
-export function LibraryWebtoons({ adding, onAddingChange }: { adding: boolean; onAddingChange: (open: boolean) => void }) {
-  const [, navigate] = useLocation();
-  const [webtoons, setWebtoons] = useState<Webtoon[]>(listWebtoons);
+export function LibraryWebtoons({
+  language,
+  adding,
+  onAddingChange,
+}: {
+  language: string;
+  adding: boolean;
+  onAddingChange: (open: boolean) => void;
+}) {
+    const [, navigate] = useLocation();
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  /* Refetched on every visit: another device, or the OCR Reader just left, may
+     have moved an entry. */
+  const { data: webtoons, isError } = useQuery({
+    queryKey: [WEBTOONS_KEY, language],
+    queryFn: () => listWebtoons(language),
+    staleTime: 0,
+    refetchOnMount: "always",
+  });
+  const [busy, setBusy] = useState(false);
   const [address, setAddress] = useState("");
   const [title, setTitle] = useState("");
   const [error, setError] = useState("");
@@ -38,33 +59,44 @@ export function LibraryWebtoons({ adding, onAddingChange }: { adding: boolean; o
     onAddingChange(open);
   };
 
-  const add = (event: FormEvent) => {
+  const add = async (event: FormEvent) => {
     event.preventDefault();
+    if (busy) return;
     const url = webtoonAddress(address);
     if (!url) {
       setError("Enter a web address, such as comic.naver.com.");
       return;
     }
+    setBusy(true);
     try {
-      const { id } = addWebtoon(url, title);
+      const { id } = await addWebtoon(url, title, language);
       setOpen(false);
       navigate(readerPath(id));
     } catch {
-      setError("The library on this device could not be saved.");
+      setError("The webtoon could not be added. Check your connection and try again.");
+    } finally {
+      setBusy(false);
     }
   };
 
-  const confirmRemove = () => {
+  const confirmRemove = async () => {
     if (!pendingRemove) return;
-    removeWebtoon(pendingRemove.id);
+    const { id } = pendingRemove;
     setPendingRemove(null);
-    setWebtoons(listWebtoons());
+    try {
+      await removeWebtoon(id);
+    } catch {
+      toast({ title: "Could not remove the webtoon", variant: "destructive" });
+    }
+    void queryClient.invalidateQueries({ queryKey: [WEBTOONS_KEY] });
   };
 
   return (
     <>
       <LibrarySection title="Webtoons">
-        {webtoons.length === 0 ? (
+        {!webtoons ? (
+          <LibraryEmpty>{isError ? "Your webtoons could not be loaded." : "Loading…"}</LibraryEmpty>
+        ) : webtoons.length === 0 ? (
           <LibraryEmpty>No webtoons yet.</LibraryEmpty>
         ) : (
           <div className="divide-y divide-border">
@@ -91,7 +123,7 @@ export function LibraryWebtoons({ adding, onAddingChange }: { adding: boolean; o
                     onClick={() => setPendingRemove(webtoon)}
                     className="relative z-10 shrink-0 p-2 text-destructive hover:bg-ui-button-secondary-hover hover:text-destructive"
                     aria-label={`Remove ${webtoon.title}`}
-                    title="Remove from this device"
+                    title="Remove from your library"
                   >
                     <Trash2 className="h-4 w-4" />
                   </Button>
@@ -147,7 +179,7 @@ export function LibraryWebtoons({ adding, onAddingChange }: { adding: boolean; o
               />
             </div>
             {error && <p className="text-sm text-muted-foreground" role="alert">{error}</p>}
-            <Button type="submit" variant="soft" disabled={!address.trim()}>
+            <Button type="submit" variant="soft" disabled={busy || !address.trim()}>
               Start reading
             </Button>
           </form>
@@ -167,7 +199,7 @@ export function LibraryWebtoons({ adding, onAddingChange }: { adding: boolean; o
             <Button variant="soft" onClick={() => setPendingRemove(null)}>
               Cancel
             </Button>
-            <Button variant="destructive" className="rounded-xl" onClick={confirmRemove}>
+            <Button variant="destructive" className="rounded-xl" onClick={() => void confirmRemove()}>
               Remove
             </Button>
           </DialogFooter>

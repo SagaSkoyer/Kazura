@@ -40,6 +40,12 @@ export default function PrivacyPage() {
             learning over time.
           </li>
           <li>
+            <strong>Webtoon links.</strong> When you add a webtoon to your Library,
+            Kazura stores its web address and updates it to the last page you opened on
+            that site, so you can pick up where you left off on any device. Pages on
+            other sites are not recorded, and removing the webtoon deletes its address.
+          </li>
+          <li>
             <strong>Video activity statistics.</strong> When you are signed in and a
             supported video is playing, Kazura records watch-time totals by date,
             language, and supported video source. Watch-time statistics are collected

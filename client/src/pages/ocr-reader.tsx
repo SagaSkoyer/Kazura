@@ -97,7 +97,7 @@ import {
   type OcrReaderState,
 } from "@/lib/ocr-reader";
 import { createTextFeed } from "@/lib/text-feed";
-import { getWebtoon, saveWebtoonPlace } from "@/lib/webtoon-library";
+import { getWebtoon, saveWebtoonPlace, webtoonPlace, type Webtoon } from "@/lib/webtoon-library";
 import QuickReader from "@/pages/quick-reader";
 import WordLookup from "@/pages/word-lookup";
 
@@ -109,6 +109,9 @@ import WordLookup from "@/pages/word-lookup";
 type Mode = "read" | "lookup";
 
 const MODE_KEY = "kazura_ocr_reader_mode";
+/* How long the pane has to rest on a page before it is saved as the webtoon's
+   place: some sites rewrite the address continuously while a strip scrolls. */
+const PLACE_SAVE_MS = 1000;
 /* Where the divider was left. Per device, like the reader's other layout
    preferences, and remembered because a reader who wants a tall strip wants it
    on every chapter. */
@@ -221,21 +224,59 @@ export default function OcrReader() {
   const feed = useMemo(() => createTextFeed(), []);
 
   /* The Library entry this was opened from (`?webtoon=<id>`), if any. */
-  const webtoon = useMemo(
-    () => getWebtoon(new URLSearchParams(window.location.search).get("webtoon") || ""),
-    [],
-  );
+  const webtoonId = useMemo(() => new URLSearchParams(window.location.search).get("webtoon"), []);
+  /* undefined while it is being fetched, which is what the pane waits for, so
+     it does not open on the last site first. null when there is none. */
+  const [webtoon, setWebtoon] = useState<Webtoon | null | undefined>(webtoonId ? undefined : null);
+  useEffect(() => {
+    if (!available || !webtoonId) return;
+    let cancelled = false;
+    getWebtoon(webtoonId).then(
+      (found) => {
+        if (!cancelled) setWebtoon(found);
+      },
+      () => {
+        if (cancelled) return;
+        setWebtoon(null);
+        setError("This webtoon could not be loaded from your Library, so your place is not being saved.");
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [available, webtoonId]);
   /* The first address the host reports can be the page the pane was LEFT on,
      from before the entry's own address loads, and it may well be on the same
      site. So nothing is saved until the pane has moved off it. */
   const firstUrl = useRef("");
   const moved = useRef(false);
+  const unsaved = useRef<string | null>(null);
+  const savePlace = useCallback(() => {
+    const url = unsaved.current;
+    unsaved.current = null;
+    /* A failed save loses one page; the next page turn saves again. */
+    if (webtoon && url) saveWebtoonPlace(webtoon.id, url).catch(() => {});
+  }, [webtoon]);
   useEffect(() => {
     if (!webtoon || !host.url) return;
     if (!firstUrl.current) firstUrl.current = host.url;
     if (host.url !== firstUrl.current) moved.current = true;
-    if (moved.current || host.url === webtoon.url) saveWebtoonPlace(webtoon.id, host.url);
-  }, [host.url, webtoon]);
+    if (!moved.current && host.url !== webtoon.url) return;
+    const place = webtoonPlace(webtoon, host.url);
+    if (!place) return;
+    unsaved.current = place;
+    const timer = window.setTimeout(savePlace, PLACE_SAVE_MS);
+    return () => window.clearTimeout(timer);
+  }, [host.url, savePlace, webtoon]);
+  /* Leaving within that second still saves: on unmount, and when the app is
+     closed or put away. */
+  useEffect(() => {
+    window.addEventListener("pagehide", savePlace);
+    return () => {
+      window.removeEventListener("pagehide", savePlace);
+      savePlace();
+    };
+  }, [savePlace]);
 
   /* Listening first, then opening: the host answers an open with the state the
      chrome row draws itself from, and an answer that arrived before this
@@ -247,7 +288,7 @@ export default function OcrReader() {
      the Library named one; no URL crosses the bridge except one the reader
      typed, here or there. */
   useEffect(() => {
-    if (!available) return;
+    if (!available || webtoon === undefined) return;
     setOcrReaderMode(true);
     setOcrSplit({ fraction: restoreTo.current });
     if (webtoon) ocrNavigate("go", webtoon.url);

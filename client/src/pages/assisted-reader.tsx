@@ -24,7 +24,10 @@ import { LibraryWebtoons } from "@/components/library-webtoons";
 import { NewContentDialog, type ContentKind } from "@/components/new-content-dialog";
 import { comicOcrAvailable } from "@/lib/comic-ocr";
 import { ocrReaderAvailable } from "@/lib/ocr-reader";
-import { isPastedText, PASTED_TEXT_FILENAME, rememberPastedText } from "@/lib/pasted-text";
+
+/* The server lists an upload under Text rather than Books by this name
+   (`library_content.py`), so do not change it on one side alone. */
+const PASTED_TEXT_FILENAME = 'pasted-text.txt';
 
 interface SentenceData {
   id: number;
@@ -44,7 +47,7 @@ interface Document {
   id: number;
   title: string;
   filename: string;
-  ai_generated?: boolean;
+  content_type?: 'book' | 'text';
   sentences: SentenceData[];
   uploadedAt: string;
   currentSentence: number;
@@ -135,8 +138,8 @@ export default function AssistedReader() {
   // Documents are already transformed by global queryClient transformation
   const documents = (documentsData as any)?.documents || [];
   const loadFailed = !!error && !documentsData;
-  const texts = documents.filter(isPastedText);
-  const books = documents.filter((doc: Document) => !isPastedText(doc));
+  const texts = documents.filter((doc: Document) => doc.content_type === 'text');
+  const books = documents.filter((doc: Document) => doc.content_type !== 'text');
 
   // Upload document mutation
   const uploadMutation = useMutation({
@@ -161,9 +164,6 @@ export default function AssistedReader() {
       return response.json();
     },
     onSuccess: (data, variables) => {
-      if ((variables.get('document') as File | null)?.name === PASTED_TEXT_FILENAME) {
-        rememberPastedText(data?.document?.id);
-      }
       if (data?._languageMismatch) {
         if (data.code === 'LANGUAGE_MISMATCH_LATIN') {
           setPendingMismatch({
@@ -404,9 +404,9 @@ export default function AssistedReader() {
         </Button>
       </div>
 
-      {/* One section per kind of content. Books and text are the account's
-          documents; comics and webtoons live on this device, and only in the
-          two apps, so the website does not draw sections nothing can fill. */}
+      {/* One section per kind of content. Books, text
+          and webtoons are the account's; comics live on this device. Comics and
+          webtoons only open in the two apps, so the website draws neither. */}
       <LibrarySection title="Books">
         {isLoading ? (
           <LibrarySkeleton />
@@ -422,7 +422,7 @@ export default function AssistedReader() {
         <LibraryComics adding={adding === 'comic'} onAddingChange={openFor('comic')} />
       )}
       {ocrReaderAvailable() && (
-        <LibraryWebtoons adding={adding === 'webtoon'} onAddingChange={openFor('webtoon')} />
+        <LibraryWebtoons language={selectedLanguage} adding={adding === 'webtoon'} onAddingChange={openFor('webtoon')} />
       )}
       {!isLoading && !loadFailed && (
         <LibrarySection title="Text">

@@ -721,15 +721,16 @@ which host draws it.
 different places.** `/r` (`pages/assisted-reader.tsx`) lists Books, Comics,
 Webtoons and Text, and New Document asks "What will you be reading?"
 (`components/new-content-dialog.tsx`) before opening that kind's own dialog.
-Books and Text are both server documents. Comics (`lib/comic-library.ts`) and
-webtoons (`lib/webtoon-library.ts`) are references kept on the device, in the two
-apps only; the website draws neither section and greys their boxes. The server
-does not record what a document was made from, so `lib/pasted-text.ts` works out
-Text: ids pasted on this device, the title an untitled paste is given, and
-`ai_generated`. A titled paste made on another device lists under Books.
+Books and Text are both server documents, told apart by `content_type`, which the
+server sets from the filename a paste is uploaded under (`pasted-text.txt`; keep
+it). Webtoons (`lib/webtoon-library.ts`) are rows on the account, per language.
+Comics (`lib/comic-library.ts`) are references kept on the device. Comics and
+webtoons open only in the two apps, so the website draws neither section and
+greys their boxes.
 
 A webtoon is an address and the last page read on that site. The OCR Reader
-opens it from `?webtoon=<id>` and saves each page the browse pane reaches, but
+opens it from `?webtoon=<id>` and saves (`PATCH /api/webtoons/<id>`) each page the
+browse pane rests on for a second, but
 only on the entry's own site, and not the first address the host reports: that
 can be the page the pane was left on last time, from before the entry's loads.
 

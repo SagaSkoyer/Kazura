@@ -1238,9 +1238,9 @@ pixels, so the overlay adds no ink to either scheme.
 Some text is pixels: a webtoon strip, a scanned page, a game. `/ocr-reader`
 (`client/src/pages/ocr-reader.tsx`) is the way into reading it, offered only
 inside the desktop companion and the Android app (`ocrReaderAvailable()`), and it opens from **the Library's
-Webtoons section** (`components/library-webtoons.tsx`): an entry is an address kept
-on the device (`lib/webtoon-library.ts`), and it follows the reader along its own
-site only. There is no sidebar row for it or for Comics; do not add one back.
+Webtoons section** (`components/library-webtoons.tsx`): an entry is an address
+kept on the account (`/api/webtoons`, `lib/webtoon-library.ts`), and it follows the
+reader along its own site only: a page elsewhere is never sent to the server. There is no sidebar row for it or for Comics; do not add one back.
 
 Two panes, split by a divider the reader drags:
 
