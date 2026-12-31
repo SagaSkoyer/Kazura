@@ -1,13 +1,16 @@
 import { softSelectContent, softSelectTrigger } from "@/components/ui/select";
 import { useEffect, useState } from "react";
-import { ChevronRight, Info, LogOut, Settings as SettingsIcon, User } from "lucide-react";
+import { ChevronRight, LogOut, Settings as SettingsIcon, User } from "lucide-react";
+import { SiDiscord } from "react-icons/si";
 
+import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useAuth } from "@/contexts/AuthContext";
 import { useColorScheme, type ColorScheme } from "@/components/color-scheme-provider";
 import { DictionarySettings } from "@/components/dictionary-settings";
-import { InfoModal } from "@/components/info-modal";
+import { clientVersion } from "@/lib/client-version";
+import { DISCORD_URL } from "@/lib/links";
 import { cn } from "@/lib/utils";
 import { languageHasReading } from "@/lib/languages";
 import { isDesktopCompanion } from "@/lib/desktop-companion";
@@ -112,7 +115,6 @@ function SiteSettings() {
   // this nor the scheme waits on (or writes to) `user_preferences`.
   const [readerTextSize, setReaderTextSize] = useState(loadReaderTextSize);
   const [advancedOpen, setAdvancedOpen] = useState(false);
-  const [showInfoModal, setShowInfoModal] = useState(false);
 
   // The three per-language toggles, re-read whenever the language changes.
   useEffect(() => {
@@ -277,16 +279,14 @@ function SiteSettings() {
         )}
       </section>
 
-      {/* --- Footer: Info + Sign Out --- */}
+      {/* --- Footer: Discord, Sign Out, version --- */}
       <div className="space-y-2 pt-3">
-        <button
-          type="button"
-          onClick={() => setShowInfoModal(true)}
-          className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-accent transition-colors"
-        >
-          <Info className="h-4 w-4" />
-          <span>Info &amp; how to use</span>
-        </button>
+        <Button asChild variant="soft" className="w-full">
+          <a href={DISCORD_URL} target="_blank" rel="noopener noreferrer">
+            <SiDiscord />
+            Join Discord
+          </a>
+        </Button>
         <div className="flex items-center justify-between px-2">
           <span className="flex items-center gap-2 text-xs text-muted-foreground truncate">
             <User className="h-3.5 w-3.5 shrink-0" />
@@ -301,9 +301,8 @@ function SiteSettings() {
             Sign Out
           </button>
         </div>
+        <p className="px-2 text-xs text-muted-foreground">{clientVersion()}</p>
       </div>
-
-      {showInfoModal && <InfoModal onClose={() => setShowInfoModal(false)} />}
     </div>
   );
 }
