@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { InfoHover } from '@/components/info-hover';
+import { isDesktopCompanion } from '@/lib/desktop-companion';
 import { DISCORD_URL } from '@/lib/links';
 import { BookOpen, Sparkles, Video, ArrowRight, Loader2, X } from 'lucide-react';
 import { SiDiscord } from 'react-icons/si';
@@ -149,6 +150,105 @@ export default function LoginPage() {
 
   const scrollTo = (id: string) =>
     document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
+
+  const signInPanel = (
+    <div className="rounded-2xl bg-white/[0.07] p-4 text-left shadow-2xl">
+      <div className="mb-3.5 grid grid-cols-[auto_1fr] gap-1 rounded-xl bg-black/20 p-1">
+        {(['signin', 'signup'] as const).map((mode) => (
+          <button
+            key={mode}
+            type="button"
+            onClick={() => switchLocalMode(mode)}
+            aria-pressed={localMode === mode}
+            className={`whitespace-nowrap rounded-lg px-2 py-1.5 sm:px-4 text-support font-semibold transition ${
+              localMode === mode
+                ? 'bg-white text-[var(--ui-n950)] shadow-sm'
+                : 'text-white/70 hover:text-white'
+            }`}
+          >
+            {mode === 'signin' ? 'Sign in' : 'Create account (free)'}
+          </button>
+        ))}
+      </div>
+
+      <form onSubmit={handleLocalSubmit} className="space-y-3">
+        {localMode === 'signup' && (
+          <LocalField
+            id="local-email"
+            label="Email"
+            type="email"
+            value={localForm.email}
+            onChange={setField('email')}
+            autoComplete="email"
+            placeholder="you@example.com"
+            hint="Optional -- used for account recovery."
+          />
+        )}
+
+        <LocalField
+          id="local-username"
+          label={localMode === 'signin' ? 'Username or email' : 'Username'}
+          value={localForm.username}
+          onChange={setField('username')}
+          autoComplete="username"
+          placeholder={localMode === 'signin' ? 'yourname' : '3-32 characters'}
+          required
+        />
+
+        <LocalField
+          id="local-password"
+          label="Password"
+          type="password"
+          value={localForm.password}
+          onChange={setField('password')}
+          autoComplete={localMode === 'signin' ? 'current-password' : 'new-password'}
+          placeholder={localMode === 'signup' ? 'At least 8 characters' : ''}
+          required
+        />
+
+        {localMode === 'signup' && (
+          <LocalField
+            id="local-confirm-password"
+            label="Confirm password"
+            type="password"
+            value={localForm.confirmPassword}
+            onChange={setField('confirmPassword')}
+            autoComplete="new-password"
+            required
+          />
+        )}
+
+        {localError && (
+          <p role="alert" className="rounded-lg bg-red-500/15 px-3 py-2 text-support leading-snug text-red-100">
+            {localError}
+          </p>
+        )}
+
+        <Button
+          type="submit"
+          disabled={localBusy}
+          className="mx-auto flex rounded-xl bg-white text-[var(--ui-n950)] hover:bg-white/90"
+        >
+          {localBusy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+          {localMode === 'signin' ? 'Sign in' : 'Create account'}
+        </Button>
+      </form>
+    </div>
+  );
+
+  // Someone in the desktop app has already chosen Kazura, so it opens on the
+  // sign-in panel alone. The panel's type is white in both schemes, hence the
+  // hero's dark ground behind it.
+  if (isDesktopCompanion()) {
+    return (
+      <main
+        className="flex min-h-screen items-center justify-center p-4 text-white"
+        style={{ background: HERO_GRADIENT }}
+      >
+        <div className="w-[320px] max-w-full">{signInPanel}</div>
+      </main>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-background">
@@ -337,88 +437,7 @@ export default function LoginPage() {
           </p>
 
           <div className="mx-auto flex w-[320px] max-w-full flex-col items-stretch gap-2.5">
-            <div className="rounded-2xl bg-white/[0.07] p-4 text-left shadow-2xl">
-              <div className="mb-3.5 grid grid-cols-[auto_1fr] gap-1 rounded-xl bg-black/20 p-1">
-                {(['signin', 'signup'] as const).map((mode) => (
-                  <button
-                    key={mode}
-                    type="button"
-                    onClick={() => switchLocalMode(mode)}
-                    aria-pressed={localMode === mode}
-                    className={`whitespace-nowrap rounded-lg px-2 py-1.5 sm:px-4 text-support font-semibold transition ${
-                      localMode === mode
-                        ? 'bg-white text-[var(--ui-n950)] shadow-sm'
-                        : 'text-white/70 hover:text-white'
-                    }`}
-                  >
-                    {mode === 'signin' ? 'Sign in' : 'Create account (free)'}
-                  </button>
-                ))}
-              </div>
-
-              <form onSubmit={handleLocalSubmit} className="space-y-3">
-                {localMode === 'signup' && (
-                  <LocalField
-                    id="local-email"
-                    label="Email"
-                    type="email"
-                    value={localForm.email}
-                    onChange={setField('email')}
-                    autoComplete="email"
-                    placeholder="you@example.com"
-                    hint="Optional -- used for account recovery."
-                  />
-                )}
-
-                <LocalField
-                  id="local-username"
-                  label={localMode === 'signin' ? 'Username or email' : 'Username'}
-                  value={localForm.username}
-                  onChange={setField('username')}
-                  autoComplete="username"
-                  placeholder={localMode === 'signin' ? 'yourname' : '3-32 characters'}
-                  required
-                />
-
-                <LocalField
-                  id="local-password"
-                  label="Password"
-                  type="password"
-                  value={localForm.password}
-                  onChange={setField('password')}
-                  autoComplete={localMode === 'signin' ? 'current-password' : 'new-password'}
-                  placeholder={localMode === 'signup' ? 'At least 8 characters' : ''}
-                  required
-                />
-
-                {localMode === 'signup' && (
-                  <LocalField
-                    id="local-confirm-password"
-                    label="Confirm password"
-                    type="password"
-                    value={localForm.confirmPassword}
-                    onChange={setField('confirmPassword')}
-                    autoComplete="new-password"
-                    required
-                  />
-                )}
-
-                {localError && (
-                  <p role="alert" className="rounded-lg bg-red-500/15 px-3 py-2 text-support leading-snug text-red-100">
-                    {localError}
-                  </p>
-                )}
-
-                <Button
-                  type="submit"
-                  disabled={localBusy}
-                  className="mx-auto flex rounded-xl bg-white text-[var(--ui-n950)] hover:bg-white/90"
-                >
-                  {localBusy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                  {localMode === 'signin' ? 'Sign in' : 'Create account'}
-                </Button>
-              </form>
-            </div>
+            {signInPanel}
 
             <a
               href={DISCORD_URL}
