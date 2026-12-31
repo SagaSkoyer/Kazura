@@ -564,7 +564,10 @@ input:focus-visible,
 }
 .player__stage video {
   max-width: 100%;
-  max-height: 100%;
+  /* Not 100%: the player only has a min-height, so a percentage resolves to
+     nothing and a window wider than the film pushed the control strip, and the
+     fullscreen button in it, below the fold. */
+  max-height: 100vh;
   width: 100%;
   height: 100%;
   object-fit: contain;
@@ -583,6 +586,49 @@ input:focus-visible,
 /* `controlslist="nofullscreen"` only greys the native button out. It enlarges the
    <video> without its subtitles, so it goes: see toggleFullscreen. */
 .player__stage video::-webkit-media-controls-fullscreen-button { display: none; }
+
+/* Ours goes right of the three dots. The strip has no slot, so its panel is
+   padded by one button and draws the icon as its own background, which is what
+   makes it fade with the strip. bindFullscreenCorner in player.js takes the
+   presses and reads its box from these same `--fs-*` values. The timeline gets
+   the padding back, so it still runs the full width.
+
+   The numbers are Chrome's: 48px buttons, 24px of timeline under them, and from
+   a 1441px-wide video 64px buttons with a 16px margin and a taller shade. */
+.player__stage video {
+  --fs-size: 48px;
+  --fs-right: 0px;
+  --fs-bottom: 24px;
+  --fs-icon: 18px;
+  --fs-shade: 112px;
+  --fs-hover: transparent;
+}
+@media (min-width: 1441px) {
+  .player__stage video { --fs-size: 64px; --fs-right: 16px; --fs-icon: 24px; --fs-shade: 222px; }
+}
+.player__stage video.-fullscreen-hover {
+  --fs-hover: rgba(255, 255, 255, 0.16);
+  cursor: pointer;
+}
+.player__stage video::-webkit-media-controls-panel {
+  padding-right: var(--fs-size);
+  /* The last layer is Chrome's own shade, which a background here replaces. */
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3'/%3E%3C/svg%3E"),
+    radial-gradient(circle closest-side, var(--fs-hover) 96%, transparent),
+    linear-gradient(transparent, rgba(0, 0, 0, 0.106) 22.5%, rgba(0, 0, 0, 0.353) 41.2%,
+      rgba(0, 0, 0, 0.647) 58.8%, rgba(0, 0, 0, 0.894) 77.5%, #000);
+  background-repeat: no-repeat, no-repeat, repeat-x;
+  background-size:
+    var(--fs-icon) var(--fs-icon),
+    calc(var(--fs-size) * 0.75) calc(var(--fs-size) * 0.75),
+    auto var(--fs-shade);
+  background-position:
+    right calc(var(--fs-right) + (var(--fs-size) - var(--fs-icon)) / 2) bottom calc(var(--fs-bottom) + (var(--fs-size) - var(--fs-icon)) / 2),
+    right calc(var(--fs-right) + var(--fs-size) * 0.125) bottom calc(var(--fs-bottom) + var(--fs-size) * 0.125),
+    left bottom;
+}
+.player__stage video::-webkit-media-controls-timeline { margin-right: calc(var(--fs-size) * -1); }
 
 /* ---------- Drop-to-attach overlay ----------
    Shown while files are dragged over the player, so subtitles can be attached

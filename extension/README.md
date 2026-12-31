@@ -516,8 +516,8 @@ Planned pieces:
 
 ## Notes
 
-- The local player goes fullscreen from its own button, F or a double-click on
-  the film. The browser's button is switched off because it leaves the subtitles
+- The local player goes fullscreen from its own button (right of the three dots
+  in the video's control strip), F or a double-click on the film. The browser's button is switched off because it leaves the subtitles
   behind — see "The player's fullscreen is the page root" in
   `docs/project-overview.md`.
 - The local player's Files page (Watch Video) is laid out like the site's

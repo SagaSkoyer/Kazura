@@ -2567,6 +2567,7 @@ function renderPlayer() {
     // presses.
     if (e.offsetY < video.clientHeight - NATIVE_CONTROLS_PX) toggleFullscreen();
   });
+  bindFullscreenCorner(video);
   currentVideo = video;
 
   // Subtitle overlay (piece 3): the target-language line, and one translation
@@ -2919,7 +2920,9 @@ let cueHotkeysInstalled = false;
 const CUE_REPLAY_GRACE = 0.4;
 
 // Chrome's own control strip, along the bottom of the <video>.
-const NATIVE_CONTROLS_PX = 80;
+const NATIVE_CONTROLS_PX = 90;
+// How long Chrome leaves the strip up after a touch while the film plays.
+const TOUCH_CONTROLS_MS = 3000;
 
 /* Fullscreen is the whole page root, not the <video> and not the stage: the
  * Settings and Mined cards panels mount on the root, and an element outside the
@@ -2929,10 +2932,42 @@ function toggleFullscreen() {
   change.catch((e) => console.warn("[Kazura] fullscreen failed:", e));
 }
 
-function buildFullscreenButton(className) {
-  return el("button", {
-    class: className, type: "button", title: "Fullscreen (F)", "aria-label": "Fullscreen",
-    html: ICON_FULLSCREEN, onclick: toggleFullscreen,
+/* The fullscreen button is drawn BY the browser's control strip (a background
+ * on its panel, in player.css), so it fades in and out exactly as the strip
+ * does; the presses are read here, off the <video>. An element of ours laid
+ * over that corner would take the pointer off the <video>, and Chrome fades the
+ * strip the moment that happens. */
+function bindFullscreenCorner(video) {
+  const inCorner = (e) => {
+    // Read each time: the strip has a larger size on a wide video.
+    const style = getComputedStyle(video);
+    const px = (name) => parseFloat(style.getPropertyValue(name)) || 0;
+    const x = video.clientWidth - e.offsetX - px("--fs-right");
+    const y = video.clientHeight - e.offsetY - px("--fs-bottom");
+    const size = px("--fs-size");
+    return x >= 0 && x <= size && y >= 0 && y <= size;
+  };
+  const hover = (on) => {
+    if (video.classList.contains("-fullscreen-hover") === on) return;
+    video.classList.toggle("-fullscreen-hover", on);
+    if (on) video.title = "Fullscreen (F)";
+    else video.removeAttribute("title");
+  };
+  // A mouse cannot reach the corner without bringing the strip up, but a finger
+  // can: its first tap only shows the strip. Read on pointerup because Chrome
+  // sends no click for a touch on a <video> with controls.
+  let lastTouch = -Infinity;
+  let pressed = false;
+  video.addEventListener("pointerdown", (e) => {
+    const shown = e.pointerType !== "touch" || video.paused || e.timeStamp - lastTouch < TOUCH_CONTROLS_MS;
+    pressed = e.button === 0 && shown && inCorner(e);
+    if (e.pointerType === "touch") lastTouch = e.timeStamp;
+  });
+  video.addEventListener("pointermove", (e) => hover(e.pointerType !== "touch" && inCorner(e)));
+  video.addEventListener("pointerleave", () => hover(false));
+  video.addEventListener("pointerup", (e) => {
+    if (pressed && inCorner(e)) toggleFullscreen();
+    pressed = false;
   });
 }
 
@@ -3160,7 +3195,6 @@ const ICON_REPLAY = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none"
 /* The streaming card's `CARET_SVG` (content.js) — lucide `chevron-down`. The
    dropdowns used to close on a "⌄" character, which rendered at whatever
    size and weight the font gave it. */
-const ICON_FULLSCREEN = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg>`;
 const ICON_CARET = `<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>`;
 const ICON_INFO = `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 10v6"/><path d="M12 7h.01"/></svg>`;
 
@@ -3237,9 +3271,6 @@ function buildBarPeek() {
   return el("div", { class: "player__peek-controls" }, [
     btn,
     el("button", { class: "player__peek", title: "Replay this subtitle line", html: ICON_REPLAY, onclick: replaySubtitleLine }),
-    // The bar starts collapsed and the native button is off, so fullscreen has
-    // to be reachable from here too.
-    buildFullscreenButton("player__peek"),
   ]);
 }
 
@@ -4430,7 +4461,7 @@ function buildProcessingControls() {
 
   const gear = el("button", { class: "player__gear", title: "Settings", html: ICON_COG });
   gear.addEventListener("click", () => toggleDisplayOptions());
-  group.append(gear, buildFullscreenButton("player__gear"));
+  group.append(gear);
 
   // PARSE_SENTENCE is per-user — word colours and underlines come from the
   // signed-in user's vocabulary — so without a user we can only show raw text.

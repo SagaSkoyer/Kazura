@@ -2160,9 +2160,14 @@ The native fullscreen button enlarges the `<video>` alone, and an element
 outside the fullscreen one is not drawn at all: the subtitles, the word pop-up
 and the toolbar all disappeared. So the `<video>` carries
 `controlslist="nofullscreen"`, `player.css` hides the greyed-out button that
-leaves, and `toggleFullscreen` in `player.js` (the bar's button, its copy beside
-the collapsed chevron, F, and a double-click on the film) enlarges
-`#player-root`. The root rather than `.player__stage`, because Settings and
+leaves, and `toggleFullscreen` in `player.js` (our button in the browser's
+control strip, F, and a double-click on the film) enlarges `#player-root`.
+That button sits right of the three dots and is not an element: `player.css`
+pads the strip's panel and draws the icon as the panel's background, and
+`bindFullscreenCorner` reads the press off the `<video>`. An element laid over
+the corner takes the pointer off the `<video>`, and Chrome fades the strip
+the moment that happens. The sizes in `--fs-*` are Chrome's own, small and
+large. The root rather than `.player__stage`, because Settings and
 Mined cards mount on the root. Anything new that is appended to `<body>` has to
 use `document.fullscreenElement || document.body`, as `mining.js` does.
 
