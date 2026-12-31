@@ -578,10 +578,9 @@
 
 /* The mining editor stays in the video page. It uses the word pop-up's frosted
    surface language, but gives media enough room to inspect and trim. Sentence
-   audio comes first, followed by the sentence, frame, and dictionary definition
-   — the last of those can run long and is left to
-   clip into smce__body's own scrollbar rather than getting a bounded box of
-   its own. The footer (Anki status + Save/Cancel) sits outside that scroll
+   audio comes first, then the word, the sentence beside its translation, and the
+   frame beside the dictionary definition. A definition can run long, so its box
+   takes the frame's height and scrolls inside it. The footer (Anki status + Save/Cancel) sits outside that scroll
    area so it's always reachable. */
 .smce-overlay {
   --smce-bg: var(--ui-surface);
@@ -631,22 +630,23 @@
 }
 
 /* The close control is the glyph itself — no chip, no hover plate. It sits over
-   the panel's own top edge where a box would read as a second surface. */
-.smce__close {
+   the panel's own top edge where a box would read as a second surface. Scoped
+   under .smce because it is also an .smce__icon-btn, whose own fill is declared
+   further down and wins a tie. The padding is only the press target. */
+.smce .smce__close {
   position: absolute;
-  top: 10px;
+  top: 7px;
   right: 10px;
   z-index: 5;
   width: auto;
   height: auto;
   flex: none;
-  padding: 0;
+  padding: 8px;
   border: 0;
-  border-radius: 0;
   background: transparent;
   color: var(--smce-muted);
 }
-.smce__close:hover:not(:disabled) { background: transparent; color: var(--smce-text); }
+.smce .smce__close:hover:not(:disabled) { background: transparent; color: var(--smce-text); }
 
 .smce__footer {
   display: flex;
@@ -659,7 +659,7 @@
 
 .smce__body {
   min-height: 0;
-  margin-top: 46px;
+  margin-top: 42px;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
@@ -758,7 +758,14 @@
 /* The dictionary definition is reference text, not the card's own language, so
    it keeps the base size. */
 .smce__rich--wide { font-size: 14px; }
-.smce__rich--wide { min-height: 90px; max-height: none; overflow-y: visible; }
+.smce__rich--wide { min-height: 90px; }
+/* Beside the frame, which sets the row's height: a zero basis keeps a long
+   definition from stretching the row, so it fills the box and scrolls. Stacked
+   (narrow panel) there is no frame beside it, and the .smce__rich cap applies. */
+@media (min-width: 721px) {
+  .smce__field--fill { display: flex; flex-direction: column; }
+  .smce__field--fill .smce__rich { flex: 1 1 0; max-height: none; }
+}
 .smce__rich:empty::before { content: attr(data-placeholder); color: var(--smce-muted); }
 .smce__field input:focus,
 .smce__rich:focus { border-color: color-mix(in srgb, var(--smce-accent) 75%, white); box-shadow: 0 0 0 3px color-mix(in srgb, var(--smce-accent) 20%, transparent); }
@@ -1104,10 +1111,9 @@
 }
 .smce--skeleton .smce__skel--input { height: 42px; }
 .smce--skeleton .smce__skel--block { height: 74px; }
-.smce--skeleton > .smce__body > .smce__skel--frame { margin: 15px 18px; width: calc(100% - 36px); aspect-ratio: 16 / 9; border-radius: 8px; }
+.smce--skeleton .smce__skel--frame { aspect-ratio: 16 / 9; border-radius: 8px; }
 .smce--skeleton > .smce__body > .smce__skel--wave { margin: 0 18px 15px; width: calc(100% - 36px); height: 86px; }
-.smce--skeleton > .smce__body > .smce__skel--row { margin: 0 18px 15px; width: calc(100% - 36px); height: 32px; }
-.smce--skeleton > .smce__body > .smce__skel--wide { margin: 0 18px 15px; width: calc(100% - 36px); height: 90px; }
+.smce--skeleton .smce__skel--wide { min-height: 90px; }
 .smce--skeleton .smce__skel--status { height: 14px; width: 160px; border-radius: 4px; }
 
 /* The word pop-up's own instances, for the sections that only the annotated
