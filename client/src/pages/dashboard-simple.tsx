@@ -55,7 +55,8 @@ export default function Dashboard() {
     "group h-full flex flex-col cursor-pointer rounded-2xl border border-transparent bg-ui-bg-secondary p-6 transition-colors hover:bg-ui-surface-hover [.color-scheme-contrast_&]:border-border";
   const headClass = "mb-2 flex items-center gap-2.5";
   const iconClass = "h-5 w-5 shrink-0 text-primary";
-  const moreClass = "mt-3.5 inline-flex items-center gap-1.5 text-sm font-semibold text-primary";
+  const moreBase = "mt-3.5 inline-flex items-center gap-1.5 text-sm font-semibold";
+  const moreClass = `${moreBase} text-primary`;
 
   return (
     <div className="space-y-8">
@@ -143,7 +144,7 @@ export default function Dashboard() {
                   <h2 className="font-serif text-base font-semibold">{name}</h2>
                 </div>
                 <p className="flex-1 text-sm text-ui-muted leading-relaxed">{description}</p>
-                <span className={moreClass}>Download the PC client <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" /></span>
+                <span className={`${moreBase} text-ui-muted`}>Download the PC client <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" /></span>
               </div>
             </Link>
           ))}

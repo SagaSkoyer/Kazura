@@ -164,7 +164,7 @@ Tailwind sizes on the website.
    page are both white and tone cannot separate them.
    The signed-out page's three feature cards are `--ui-bg-secondary` too, matching
    its "To Begin" card, and so are the dashboard's (on the web its two
-   PC client cards grey out their heading and text, and link to Downloads); the dashboard's
+   PC client cards grey out all their text, download line included, and link to Downloads); the dashboard's
    continue-reading book sits on the page with no card.
    The word pages follow the same rule: the entries card is `--ui-bg-secondary`
    with no outline, and the dictionary search field is `--ui-bg-secondary` on a
