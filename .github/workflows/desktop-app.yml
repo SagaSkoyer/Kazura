@@ -313,10 +313,15 @@ jobs:
             aws s3 cp "desktop/dist/$file" "$dest/$file" --no-progress \
               --cache-control "public, max-age=31536000, immutable"
           done
+          # The site's Downloads page: one name that every release replaces.
+          downloads=app-releases/downloads/Kazura-Desktop-Setup.exe
+          aws s3 cp "desktop/dist/Kazura-Desktop-$VERSION-Setup.exe" "s3://sentencio-public-asset/$downloads" \
+            --no-progress --cache-control "no-cache"
           # Last, because this is the moment installed apps start offering it.
           aws s3 cp desktop/dist/latest.yml "$dest/latest.yml" --no-progress \
             --cache-control "no-cache" --content-type "text/yaml"
           public=https://sentencio-public-asset.s3.us-east-2.amazonaws.com/app-releases/desktop
           curl -fsS "$public/latest.yml" | grep -F "version: $VERSION"
           curl -fsSI "$public/Kazura-Desktop-$VERSION-Setup.exe" >/dev/null
+          curl -fsSI "https://sentencio-public-asset.s3.us-east-2.amazonaws.com/$downloads" >/dev/null
           echo "released desktop $VERSION to users" >> "$GITHUB_STEP_SUMMARY"

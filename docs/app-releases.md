@@ -70,6 +70,25 @@ up. The numbers in `desktop/package.json` and a local Gradle build are
 placeholders. To withdraw a bad release, release a fixed one: an app never
 installs a lower version.
 
+## The Downloads page
+
+The site's `/downloads` page (`client/src/pages/downloads.tsx`, the sidebar's
+Downloads row) links to one fixed name per client in
+`s3://sentencio-public-asset/app-releases/downloads/`. The GitHub releases cannot
+serve it: the repository is private, so they answer 404 to everybody else.
+
+| File | Replaced by |
+|---|---|
+| `kazura-extension.zip` | every push to `main` that touches the extension (skipped with a warning while the AWS secrets are missing) |
+| `Kazura-Desktop-Setup.exe` | a desktop release to users |
+| `Kazura-Android.apk` | an Android release to users |
+
+Until the AWS secrets exist, upload the three by hand, under exactly those names,
+from the `main` GitHub releases (`latest-prerelease`, `desktop-latest-prerelease`,
+`android-latest-prerelease`). An APK from before the Android signing key exists
+has to be uninstalled before a signed one will install. beta.kazura.io links to
+the same three files.
+
 ## To do before the first release
 
 Put off for now: the apps are being built and installed locally. Until these are
@@ -78,11 +97,13 @@ done, *Release to users* refuses to run and no pop-up can appear.
 - [ ] **AWS keys.** Add `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` as GitHub
       repository secrets, able to upload to `app-releases/` in
       `sentencio-public-asset`, and make that folder publicly readable.
+- [ ] **The Downloads page's three files**, uploaded by hand until the first
+      release (see above). Its buttons answer "Access Denied" until then.
 - [ ] **Android signing key.** Create it, add the four `ANDROID_*` secrets
       (`Android/README.md`, "Signing"), and back the key up: lose it and installed
       apps can never be updated. Everyone on Android then reinstalls once.
 
-Details of each are below. Delete this section when both are ticked.
+Details of each are below. Delete this section when all are ticked.
 
 ## Setup, once
 

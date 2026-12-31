@@ -284,6 +284,11 @@ jobs:
           aws s3 cp Android/dist/Kazura-Android.apk "$dest/$file" --no-progress \
             --cache-control "public, max-age=31536000, immutable" \
             --content-type "application/vnd.android.package-archive"
+          # The site's Downloads page: one name that every release replaces.
+          downloads=app-releases/downloads/Kazura-Android.apk
+          aws s3 cp Android/dist/Kazura-Android.apk "s3://sentencio-public-asset/$downloads" --no-progress \
+            --cache-control "no-cache" \
+            --content-type "application/vnd.android.package-archive"
           # Read by Updates.kt.
           jq -n --argjson code "${{ steps.meta.outputs.code }}" --arg name "$VERSION" --arg file "$file" \
             --arg sha256 "$(sha256sum Android/dist/Kazura-Android.apk | cut -d' ' -f1)" \
@@ -295,4 +300,5 @@ jobs:
           public=https://sentencio-public-asset.s3.us-east-2.amazonaws.com/app-releases/android
           curl -fsS "$public/latest.json" | jq -e --argjson code "${{ steps.meta.outputs.code }}" '.versionCode == $code'
           curl -fsSI "$public/$file" >/dev/null
+          curl -fsSI "https://sentencio-public-asset.s3.us-east-2.amazonaws.com/$downloads" >/dev/null
           echo "released android $VERSION to users" >> "$GITHUB_STEP_SUMMARY"

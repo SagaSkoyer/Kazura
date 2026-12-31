@@ -715,7 +715,7 @@ Read is Library, Quick Reader and Create Material; comics and webtoons are
 sections of the Library, not rows. Tools is Pre-Learn and Dictionary, with Bulk Align
 Subtitles last on the desktop. Both apps also get a Watch section (Watch Video)
 above Read. A new row goes in the section for what the user does there, not for
-which host draws it.
+which host draws it. The footer holds the language picker, Downloads and Settings.
 
 **The Library is one page with a section per kind of content, and the kinds live in
 different places.** `/r` (`pages/assisted-reader.tsx`) lists Books, Comics,
