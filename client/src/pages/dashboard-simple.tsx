@@ -4,19 +4,24 @@ import { Button } from "@/components/ui/button";
 import { useState, useEffect } from "react";
 import { BookOpen, Languages, Zap, Pickaxe, Play, ArrowRight, MonitorPlay, Captions } from "lucide-react";
 import { androidBridgeAvailable } from "@/lib/android-app";
-import { isDesktopCompanion } from "@/lib/desktop-companion";
+import { isDesktopCompanion, openDesktopPlayer } from "@/lib/desktop-companion";
 
-/* What only the PC client can do, offered greyed out on the web. */
+/* What only the PC client can do: live cards there, greyed out on the web. */
 const PC_CLIENT_TOOLS = [
   {
     name: "Watch videos",
     Icon: MonitorPlay,
     description: "Play your own video files with clickable subtitles and instant word lookups.",
+    action: "Open video player",
+    // A surface of the app's own rather than a route.
+    open: openDesktopPlayer,
   },
   {
     name: "Bulk align subtitles",
     Icon: Captions,
     description: "Match a folder of subtitles to a folder of videos and fix their timing.",
+    action: "Align subtitles",
+    href: "/align-subtitles",
   },
 ];
 
@@ -26,7 +31,8 @@ export default function Dashboard() {
   const [, navigate] = useLocation();
 
   const language = (user as any)?.lastLanguage || "Japanese";
-  const onWeb = !isDesktopCompanion() && !androidBridgeAvailable();
+  const desktop = isDesktopCompanion();
+  const onWeb = !desktop && !androidBridgeAvailable();
   const firstName = user?.name?.split(" ")[0] || "Reader";
 
   // Load the user's most recent document for the selected language (same
@@ -135,19 +141,24 @@ export default function Dashboard() {
             </div>
           </Link>
 
-          {/* PC client only: greyed out, but still a link to the download */}
-          {onWeb && PC_CLIENT_TOOLS.map(({ name, Icon, description }) => (
-            <Link key={name} href="/downloads">
+          {/* PC client only. On the web: greyed out, but still a link to the download */}
+          {(desktop || onWeb) && PC_CLIENT_TOOLS.map(({ name, Icon, description, action, href, open }) => {
+            const card = (
               <div className={cardClass}>
-                <div className={`${headClass} text-ui-muted`}>
-                  <Icon className="h-5 w-5 shrink-0" />
+                <div className={desktop ? headClass : `${headClass} text-ui-muted`}>
+                  <Icon className={desktop ? iconClass : "h-5 w-5 shrink-0"} />
                   <h2 className="font-serif text-base font-semibold">{name}</h2>
                 </div>
-                <p className="flex-1 text-sm text-ui-muted leading-relaxed">{description}</p>
-                <span className={`${moreBase} text-ui-muted`}>Download the PC client <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" /></span>
+                <p className={`flex-1 text-sm leading-relaxed ${desktop ? "text-muted-foreground" : "text-ui-muted"}`}>{description}</p>
+                <span className={desktop ? moreClass : `${moreBase} text-ui-muted`}>{desktop ? action : "Download the PC client"} <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" /></span>
               </div>
-            </Link>
-          ))}
+            );
+            return desktop && open ? (
+              <button key={name} type="button" className="text-left" onClick={() => open()}>{card}</button>
+            ) : (
+              <Link key={name} href={desktop && href ? href : "/downloads"}>{card}</Link>
+            );
+          })}
         </div>
       </section>
     </div>
