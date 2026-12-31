@@ -86,7 +86,9 @@ installed the bad one are only told if the fix raises the major.
 
 The site's `/downloads` page (`client/src/pages/downloads.tsx`, the sidebar's
 Downloads row) links to one fixed name per app in
-`s3://sentencio-public-asset/app-releases/downloads/`. The GitHub releases cannot
+`s3://sentencio-public-asset/app-releases/`. Replace a file by
+uploading over it, never by deleting it first: S3 serves the old one until the new
+upload has finished, so nobody meets a missing or half-written file. The GitHub releases cannot
 serve it: the repository is private, so they answer 404 to everybody else. The
 extension reads "Coming soon": it will be on the Chrome Web Store, which updates it
 too, and is not handed out as a zip.
