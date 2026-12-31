@@ -465,7 +465,7 @@ export default function LoginPage() {
                 {shot.callout && <CalloutPointer x={shot.callout.x} y={shot.callout.y} />}
                 {shot.callout && (
                   <p
-                    className="absolute right-[3%] hidden w-[25%] -translate-y-1/2 rounded-lg bg-white px-3 py-2 text-support font-medium leading-snug text-black shadow-lg md:block"
+                    className="absolute left-[72%] hidden w-max max-w-[min(225px,25%)] [text-wrap:balance] -translate-y-1/2 rounded-md border border-white/20 bg-neutral-900 px-2 py-1 text-2xs font-medium leading-snug text-white/90 shadow-lg md:block"
                     style={{ top: `${shot.callout.y}%` }}
                   >
                     {shot.callout.text}
@@ -474,7 +474,7 @@ export default function LoginPage() {
               </div>
               {/* No room beside the subtitle on a phone: the label goes under the image. */}
               {shot.callout && (
-                <p className="mt-3 w-0 min-w-full rounded-lg bg-white px-3 py-2 text-center text-support font-medium leading-snug text-black md:hidden">
+                <p className="mx-auto mt-3 w-max max-w-[225px] [text-wrap:balance] rounded-md border border-white/20 bg-neutral-900 px-2 py-1 text-center text-2xs font-medium leading-snug text-white/90 md:hidden">
                   {shot.callout.text}
                 </p>
               )}
@@ -500,15 +500,15 @@ function CalloutPointer({ x, y }: { x: number; y: number }) {
   return (
     <span aria-hidden="true" className="pointer-events-none">
       <span
-        className="absolute right-[28%] hidden h-0.5 -translate-y-1/2 bg-white md:block"
+        className="absolute right-[28%] hidden h-px -translate-y-1/2 bg-neutral-300 md:block"
         style={{ left: `${x}%`, top: `${y}%` }}
       />
       <span
-        className="absolute -bottom-3 w-0.5 -translate-x-1/2 bg-white md:hidden"
+        className="absolute -bottom-3 w-px -translate-x-1/2 bg-neutral-300 md:hidden"
         style={{ left: `${x}%`, top: `${y}%` }}
       />
       <span
-        className="absolute h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white"
+        className="absolute h-1.5 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-neutral-300"
         style={{ left: `${x}%`, top: `${y}%` }}
       />
     </span>
