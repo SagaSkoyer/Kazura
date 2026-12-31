@@ -53,7 +53,7 @@ function CheckForUpdates() {
   );
 
   return (
-    <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
       <button
         type="button"
         disabled={status === "checking"}
