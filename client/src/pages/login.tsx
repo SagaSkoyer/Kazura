@@ -22,8 +22,9 @@ import shotAnkiMining from '@assets/screenshot-anki-mining.png';
 // monochrome scheme can flatten it.
 const HERO_GRADIENT = 'var(--hero-gradient)';
 
-/** A screenshot a feature card can open in the lightbox. */
-type Shot = { src: string; alt: string };
+/** A screenshot a feature card can open in the lightbox. `callout` is a label
+ *  with a line to the point (`x`, `y`) of the image, in percent of its size. */
+type Shot = { src: string; alt: string; callout?: { text: string; x: number; y: number } };
 
 /** A bullet on a feature card. A plain string is just text; the object form
  *  turns `link` — which must appear verbatim in `text` — into the control that
@@ -37,6 +38,12 @@ const SHOT_READER: Shot = {
 const SHOT_VIDEO: Shot = {
   src: shotVideo,
   alt: 'A video with dual subtitles — the target-language line above its English translation — and a word pop-up open over the target-language line.',
+  // The right end of the translation line's plate.
+  callout: {
+    text: 'Dual-language subtitles can be disabled or blurred until mouse hover',
+    x: 65,
+    y: 79.6,
+  },
 };
 const SHOT_ANKI: Shot = {
   src: shotAnkiMining,
@@ -72,7 +79,7 @@ export default function LoginPage() {
   //   };
   // }, [demoOpen]);
 
-  // The screenshot the "See example screenshot" links open, or null when the
+  // The screenshot the feature cards' example links open, or null when the
   // lightbox is closed.
   const [shot, setShot] = useState<Shot | null>(null);
 
@@ -308,9 +315,12 @@ export default function LoginPage() {
                   link: 'example',
                   shot: SHOT_ANKI,
                 },
-                'Dual-subtitle generation support to see your native and target languages side by side',
+                {
+                  text: 'Dual-subtitle generation support to see your native and target languages side by side (example)',
+                  link: 'example',
+                  shot: SHOT_VIDEO,
+                },
               ]}
-              shot={SHOT_VIDEO}
               onOpenShot={setShot}
             />
             <FeatureCard
@@ -434,8 +444,7 @@ export default function LoginPage() {
       )}
       ===== */}
 
-      {/* ===== Screenshot lightbox (the feature cards' "See example
-          screenshot" links) ===== */}
+      {/* ===== Screenshot lightbox (the feature cards' example links) ===== */}
       {shot && (
         <div
           role="dialog"
@@ -445,11 +454,31 @@ export default function LoginPage() {
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 sm:p-8"
         >
           <div className="relative max-h-full w-full max-w-5xl" onClick={(e) => e.stopPropagation()}>
-            <img
-              src={shot.src}
-              alt={shot.alt}
-              className="mx-auto block max-h-[85vh] w-auto max-w-full rounded-xl border border-border/60 shadow-2xl"
-            />
+            {/* Shrunk to the image, so a callout's percentages are the image's. */}
+            <div className="mx-auto w-fit">
+              <div className="relative">
+                <img
+                  src={shot.src}
+                  alt={shot.alt}
+                  className="mx-auto block max-h-[85vh] w-auto max-w-full rounded-xl border border-border/60 shadow-2xl"
+                />
+                {shot.callout && <CalloutPointer x={shot.callout.x} y={shot.callout.y} />}
+                {shot.callout && (
+                  <p
+                    className="absolute right-[3%] hidden w-[25%] -translate-y-1/2 rounded-lg bg-white px-3 py-2 text-support font-medium leading-snug text-black shadow-lg md:block"
+                    style={{ top: `${shot.callout.y}%` }}
+                  >
+                    {shot.callout.text}
+                  </p>
+                )}
+              </div>
+              {/* No room beside the subtitle on a phone: the label goes under the image. */}
+              {shot.callout && (
+                <p className="mt-3 w-0 min-w-full rounded-lg bg-white px-3 py-2 text-center text-support font-medium leading-snug text-black md:hidden">
+                  {shot.callout.text}
+                </p>
+              )}
+            </div>
             <button
               type="button"
               onClick={() => setShot(null)}
@@ -462,6 +491,27 @@ export default function LoginPage() {
         </div>
       )}
     </div>
+  );
+}
+
+/** The line from a callout's label to the point it names, with a dot on the
+ *  point: sideways to a label beside it, or down to one under the image. */
+function CalloutPointer({ x, y }: { x: number; y: number }) {
+  return (
+    <span aria-hidden="true" className="pointer-events-none">
+      <span
+        className="absolute right-[28%] hidden h-0.5 -translate-y-1/2 bg-white md:block"
+        style={{ left: `${x}%`, top: `${y}%` }}
+      />
+      <span
+        className="absolute -bottom-3 w-0.5 -translate-x-1/2 bg-white md:hidden"
+        style={{ left: `${x}%`, top: `${y}%` }}
+      />
+      <span
+        className="absolute h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white"
+        style={{ left: `${x}%`, top: `${y}%` }}
+      />
+    </span>
   );
 }
 
