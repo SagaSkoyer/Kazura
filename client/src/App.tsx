@@ -1,5 +1,5 @@
 import React from "react";
-import { Switch, Route, useLocation, Router } from "wouter";
+import { Switch, Route, Redirect, useLocation, Router } from "wouter";
 import { useState, useEffect } from "react";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
@@ -17,7 +17,6 @@ import LoginPage from "@/pages/login";
 import SavedSentences from "@/pages/saved-sentences";
 import QuickReader from "@/pages/quick-reader";
 import WordLookup from "@/pages/word-lookup";
-import ComicsLibrary from "@/pages/comics";
 import ComicReader from "@/pages/comic-reader";
 import OcrReader from "@/pages/ocr-reader";
 import AlignSubtitles from "@/pages/align-subtitles";
@@ -106,7 +105,8 @@ function AuthenticatedLayout() {
                     in has nothing in common with that shape. */}
                 <Route path="/quick-reader">{() => <QuickReader />}</Route>
                 <Route path="/word-lookup">{() => <WordLookup />}</Route>
-                <Route path="/comics" component={ComicsLibrary} />
+                {/* Comics had a library page of its own until it became a section of /r. */}
+                <Route path="/comics">{() => <Redirect to="/r" replace />}</Route>
                 <Route path="/comics/read/:id" component={ComicReader} />
                 <Route path="/dict/:lang/:word" component={WordPage} />
                 <Route path="/align-subtitles" component={AlignSubtitles} />

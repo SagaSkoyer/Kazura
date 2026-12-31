@@ -3,7 +3,7 @@
 /* The Comics library's files: picked in the OS dialog, remembered under an
  * opaque token, read where they lie.
  *
- * The Comics page on kazura.io (`client/src/pages/comics.tsx`) keeps a
+ * The Library's comics on kazura.io (`client/src/components/library-comics.tsx`) keeps a
  * library of volumes the user already has on disk. It cannot hold onto a file
  * itself — a File from an <input> dies with the page — so the companion holds
  * the reference: the page asks for the OS picker, gets back tokens, and later

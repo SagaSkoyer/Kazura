@@ -1,21 +1,19 @@
-/* Comics — the library of volumes on this device, at /comics.
+/* The Library's Comics section — the volumes on this device.
  *
- * The Read library's shape (`pages/assisted-reader.tsx`), for comics: a list
- * of volumes, each with its progress, and Add Comic for a new one. Clicking
- * a row opens `/comics/read/:id` (`pages/comic-reader.tsx`) at
- * the page last read.
+ * A row per volume, with its cover and progress, and the Add Comic dialog,
+ * which the page's New Document button opens. Clicking a row opens
+ * `/comics/read/:id` (`pages/comic-reader.tsx`) at the page last read.
  *
- * Unlike the Read library this one is client-side (`@/lib/comic-library`):
+ * Unlike the documents beside it this is client-side (`@/lib/comic-library`):
  * Comics only runs inside the desktop companion and the Android app, and a
  * comic is a file on the user's device. Add Comic opens the app's own picker
  * and the library remembers where the file is (`@/lib/comic-files`) — nothing
- * is copied, nothing is uploaded, and nothing about the library touches the
- * server.
+ * is copied, nothing is uploaded, and nothing about it touches the server.
  */
 
 import { useCallback, useEffect, useState } from "react";
 import { Link, useLocation } from "wouter";
-import { BookImage, FolderOpen, ImagePlus, Loader2, Plus, Trash2 } from "lucide-react";
+import { BookImage, FolderOpen, ImagePlus, Loader2, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
@@ -27,7 +25,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { comicOcrAvailable } from "@/lib/comic-ocr";
+import { LibraryEmpty, LibrarySection } from "@/components/library-section";
 import { ComicArchiveError } from "@/lib/comic-archive";
 import { pickComicFiles, type HostFile } from "@/lib/comic-files";
 import {
@@ -49,7 +47,7 @@ function formatSize(bytes: number): string {
   return `${Math.max(1, Math.round(bytes / 1024))} KB`;
 }
 
-/** Shown on both Comics pages when the site is not inside one of the apps. */
+/** Shown by the comic reader when the site is not inside one of the apps. */
 export function ComicsUnavailable() {
   return (
     <div className="space-y-3 max-w-2xl mx-auto">
@@ -59,7 +57,7 @@ export function ComicsUnavailable() {
       </h2>
       <p className="text-sm text-muted-foreground">
         Comics reads the text on a page with Google Lens, which only the Kazura desktop app and
-        the Android app can reach. Open Comics from the sidebar in either app.
+        the Android app can reach. Open your comics from the Library in either app.
       </p>
     </div>
   );
@@ -110,14 +108,12 @@ function LibrarySkeleton() {
   );
 }
 
-export default function ComicsLibrary() {
+export function LibraryComics({ adding: showAdd, onAddingChange: setShowAdd }: { adding: boolean; onAddingChange: (open: boolean) => void }) {
   const [, navigate] = useLocation();
-  const available = comicOcrAvailable();
   const [volumes, setVolumes] = useState<ComicVolume[] | null>(null);
   const [loadError, setLoadError] = useState("");
-  const [showAdd, setShowAdd] = useState(false);
   const [title, setTitle] = useState("");
-  const [adding, setAdding] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [pendingRemove, setPendingRemove] = useState<ComicVolume | null>(null);
   const [addError, setAddError] = useState("");
   /* Volumes whose file is no longer where it was picked from. */
@@ -138,8 +134,8 @@ export default function ComicsLibrary() {
   }, []);
 
   useEffect(() => {
-    if (available) void refresh();
-  }, [available, refresh]);
+    void refresh();
+  }, [refresh]);
 
   /* The app's own picker. Every archive picked becomes its own volume; loose
      images picked together (or a folder of them) become one. A single new
@@ -160,7 +156,7 @@ export default function ComicsLibrary() {
       setAddError("Pick page images, or a volume as a .cbz or .zip.");
       return;
     }
-    setAdding(true);
+    setBusy(true);
     const added: ComicVolume[] = [];
     const problems: string[] = [];
     const single = archives.length + (images.length ? 1 : 0) === 1;
@@ -180,7 +176,7 @@ export default function ComicsLibrary() {
         problems.push(error instanceof Error ? error.message : "Those pages could not be added.");
       }
     }
-    setAdding(false);
+    setBusy(false);
     await refresh();
     if (problems.length) {
       setAddError(problems.join(" "));
@@ -199,38 +195,15 @@ export default function ComicsLibrary() {
     await refresh();
   };
 
-  if (!available) return <ComicsUnavailable />;
-
   return (
-    <div className="space-y-6">
-      <section className="space-y-4">
-        <div className="space-y-3">
-          <h2 className="flex items-center gap-2 text-2xl font-semibold leading-none tracking-tight">
-            <BookImage className="h-5 w-5" />
-            Comics
-          </h2>
-          <Button
-            variant="soft"
-            size="sm"
-            disabled={adding}
-            onClick={() => {
-              setAddError("");
-              setShowAdd(true);
-            }}
-          >
-            {adding ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
-            Add Comic
-          </Button>
-        </div>
-
+    <>
+      <LibrarySection title="Comics">
         {loadError && <p className="text-sm text-muted-foreground">{loadError}</p>}
 
         {volumes === null ? (
           <LibrarySkeleton />
         ) : volumes.length === 0 ? (
-          <div className="py-8 text-center text-muted-foreground">
-            No comics yet. Add a volume — a .cbz, a .zip or a set of page images — to start reading.
-          </div>
+          !loadError && <LibraryEmpty>No comics yet.</LibraryEmpty>
         ) : (
           <div className="divide-y divide-border">
             {volumes.map((volume) => {
@@ -243,14 +216,14 @@ export default function ComicsLibrary() {
                   <div className="group relative -mx-3 flex items-center gap-4 rounded-md px-3 py-3 transition-colors hover:bg-ui-surface-hover">
                     <Cover volume={volume} />
                     <div className="min-w-0 flex-1 space-y-2">
-                      <h3 className="truncate font-medium text-foreground" title={volume.title}>
+                      <h4 className="truncate font-medium text-foreground" title={volume.title}>
                         <Link
                           href={`/comics/read/${volume.id}`}
                           className="outline-none after:absolute after:inset-0 after:rounded-md after:content-[''] focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-ring"
                         >
                           {volume.title}
                         </Link>
-                      </h3>
+                      </h4>
                       <p className="text-sm text-muted-foreground">
                         {volume.pageCount} pages • {formatSize(volume.sizeBytes)} •{" "}
                         {missing.has(volume.id)
@@ -282,7 +255,7 @@ export default function ComicsLibrary() {
             })}
           </div>
         )}
-      </section>
+      </LibrarySection>
 
       <Dialog open={!!pendingRemove} onOpenChange={(open) => { if (!open) setPendingRemove(null); }}>
         <DialogContent>
@@ -304,9 +277,9 @@ export default function ComicsLibrary() {
         </DialogContent>
       </Dialog>
 
-      {/* Add Comic: the New Document dialog's shape — an optional title, then
+      {/* Add Comic: the Add Book dialog's shape — an optional title, then
           the files. */}
-      <Dialog open={showAdd} onOpenChange={(open) => { if (!adding) setShowAdd(open); }}>
+      <Dialog open={showAdd} onOpenChange={(open) => { if (busy) return; setAddError(""); setShowAdd(open); }}>
         <DialogContent className="max-w-lg">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
@@ -329,15 +302,15 @@ export default function ComicsLibrary() {
                 className="border-ui-border-soft"
                 value={title}
                 onChange={(event) => setTitle(event.target.value)}
-                disabled={adding}
+                disabled={busy}
               />
             </div>
             <div className="flex flex-wrap gap-2">
-              <Button variant="soft" disabled={adding} onClick={() => void addFrom("files")}>
-                {adding ? <Loader2 className="h-4 w-4 animate-spin" /> : <ImagePlus className="h-4 w-4" />}
-                {adding ? "Adding…" : ".zip/.cbz file"}
+              <Button variant="soft" disabled={busy} onClick={() => void addFrom("files")}>
+                {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <ImagePlus className="h-4 w-4" />}
+                {busy ? "Adding…" : ".zip/.cbz file"}
               </Button>
-              <Button variant="soft" disabled={adding} onClick={() => void addFrom("folder")}>
+              <Button variant="soft" disabled={busy} onClick={() => void addFrom("folder")}>
                 <FolderOpen className="h-4 w-4" />
                 Folder of images
               </Button>
@@ -350,6 +323,6 @@ export default function ComicsLibrary() {
           </div>
         </DialogContent>
       </Dialog>
-    </div>
+    </>
   );
 }

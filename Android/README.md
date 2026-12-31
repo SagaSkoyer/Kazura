@@ -150,8 +150,8 @@ node test/host-smoke.mjs
 
 ## Comics, in the Read tab
 
-The site's **Comics** page (sidebar, beside Quick Reader) shows only inside
-this app and the desktop companion. **Add Comic** opens the system file
+The **Comics** section of the site's Library shows only inside this app and the
+desktop companion. **New Document**, then **Comic**, opens the system file
 picker — a `.cbz` / `.zip`, page images, or a folder of them — and the library
 points at those files where they are: nothing is copied, and the library
 resumes each one at the page you left it on. `ComicFiles.kt` takes a
@@ -177,7 +177,7 @@ types together.
 
 ## The OCR Reader, in the Read tab
 
-The sidebar's **OCR Reader** opens a **third WebView** — `OcrReaderHost.kt` —
+A webtoon in the site's **Library** opens the OCR Reader: a **third WebView** — `OcrReaderHost.kt` —
 showing whatever site the reader navigates to, and `MainActivity` splits
 `pages` in two: that WebView takes the top pane and the Read tab's own
 WebView — the site — becomes the **reader pane** at the bottom, where

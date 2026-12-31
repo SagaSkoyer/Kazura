@@ -1,7 +1,7 @@
 import { StaticPage } from '@/components/static-page';
 import { DISCORD_URL } from '@/lib/links';
 
-const LAST_UPDATED = 'August 15, 2026';
+const LAST_UPDATED = 'December 31, 2026';
 
 export default function PrivacyPage() {
   return (
@@ -38,6 +38,12 @@ export default function PrivacyPage() {
             <strong>Learning data.</strong> Vocabulary, saved sentences, reading
             progress, and related settings are stored so the app can track your
             learning over time.
+          </li>
+          <li>
+            <strong>Webtoon links.</strong> When you add a webtoon to your Library,
+            Kazura stores its web address and updates it to the last page you opened on
+            that site, so you can pick up where you left off on any device. Pages on
+            other sites are not recorded, and removing the webtoon deletes its address.
           </li>
           <li>
             <strong>Video activity statistics.</strong> When you are signed in and a
