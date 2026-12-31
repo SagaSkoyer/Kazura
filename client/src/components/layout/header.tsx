@@ -540,8 +540,8 @@ export default function Header() {
             blockified flex item every other row's link is. */}
         <div className="flex flex-col gap-0.5 border-t border-sidebar-border pt-3">
           {/* Inside the Desktop Companion: Parse Text and Word Lookup, first in
-              this group. Drawn here, run by the app — each press is a message
-              to it. */}
+              this group, folded behind a chevron. Drawn here, run by the app —
+              each press is a message to it. */}
           {desktop && <DesktopCaptureButtons itemClassName={navItem()} />}
 
           {/* Language selector */}

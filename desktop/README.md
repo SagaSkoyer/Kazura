@@ -30,7 +30,7 @@ front page a browser gets (`client/src/pages/login.tsx`). Sign in once, in the
 window, and the session persists across restarts.
 
 Default hotkeys, all changeable on the Settings page's **Desktop app** group (the
-sidebar's capture buttons print their own):
+sidebar's capture buttons, behind the chevron at its foot, show their own on hover):
 
 | | |
 |---|---|
