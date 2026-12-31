@@ -1,7 +1,7 @@
 import { StaticPage } from '@/components/static-page';
 import { DISCORD_URL } from '@/lib/links';
 
-const LAST_UPDATED = 'August 15, 2026';
+const LAST_UPDATED = 'December 31, 2026';
 
 export default function PrivacyPage() {
   return (
