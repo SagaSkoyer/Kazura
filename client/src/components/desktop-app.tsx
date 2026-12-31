@@ -119,11 +119,13 @@ export function DesktopCaptureButtons({ itemClassName }: { itemClassName: string
               type="button"
               disabled={busy}
               onClick={() => startDesktopCapture(mode)}
-              title={hotkey ? `${label} (${hotkey})` : label}
+              title={`${label} (OCR)${hotkey ? ` · ${hotkey}` : ""}`}
               className={cn(itemClassName, "disabled:cursor-default disabled:opacity-55")}
             >
               <Icon className="h-[18px] w-[18px] shrink-0" />
-              <span className="hidden md:inline">{label}</span>
+              <span className="hidden md:inline">
+                {label} <span className="text-2xs">(OCR)</span>
+              </span>
             </button>
           ))}
         </div>
@@ -256,7 +258,7 @@ export function DesktopAppSettings() {
       <section className="space-y-1">
         <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Capture</h3>
         <div className="soft-panel">
-          <Row label="Parse text" hint="Grab a region and read it in the Quick Reader">
+          <Row label="Parse text" hint="Grab a region and read it in Quick Translate">
             <HotkeyButton field="captureHotkey" value={settings.captureHotkey} />
           </Row>
           <Row label="Word lookup" hint="Grab a region and look it up in your dictionaries">

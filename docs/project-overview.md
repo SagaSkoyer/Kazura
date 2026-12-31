@@ -69,6 +69,9 @@ Routes: `/` dashboard, `/r` library, `/r/read/:id` reader, `/quick-reader`,
 redirects to `/r`),
 `/my-vocabulary`, `/stats`, `/saved-sentences`, `/pre-learn/:id`.
 
+The Quick Reader is labelled **Quick Translate** in the UI. The route, the
+`/api/quick-reader/*` endpoints, the code and these docs keep the old name.
+
 ## Traps worth knowing before you hit them
 
 **The extension zip is a build artifact.** CI builds and publishes it on every push
@@ -869,7 +872,8 @@ that writes it to the database (lucide's `Bot`, the same glyph as the reader's
 re-parse control; disabled once the line is parsed, pulsing while it is in
 flight), and the **cog**, which opens the shared video settings panel — see
 below. In the desktop companion the player has one more, left of the robot: the
-**align button**, which retimes the primary track against the audio
+**align button**, which retimes the primary track against the audio and shifts
+the secondary by the same amount
 (`docs/desktop-companion.md`, "The align button").
 
 The exception is the settings that describe *how the reader reads*, which have
@@ -996,7 +1000,7 @@ off: e-ink ghosts under anything that loops. If the treatment changes, move both
 `word-popup.js` is to a word click: one panel, opened identically by the
 streaming card (`content.js`) and the local player (`player.js`). It carries
 three sections, in this order — Translation line, Playback (the two pause
-switches) and Subtitle display (sizes, plate opacity, the player's Timing,
+switches) and Subtitle display (sizes, plate opacity, the player's Shift subtitles,
 reset position):
 what appears on screen at all before how big it is. Each host passes
 accessors rather than values, because the same setting is stored differently on
@@ -1095,6 +1099,14 @@ reason the replay branch hands `PLAY_RANGE` the seek rather than issuing a
 `play` event to hear. Right also drops any pending `replayStopAt` in the
 player: a stop point left by a Left replay belongs to the line just left, and
 with playback resumed it would pause the new line on its first frame.
+
+**The player has to take focus back from the native controls**
+(`keepKeysOnVideo` in `player.js`). Once a native button such as Play has been
+clicked, Chromium keeps every key event inside the `<video>`'s shadow tree, so
+no listener on the page sees it, capture phase included: the arrows only light
+up the button. The click is hidden the same way, so focus returns to the
+`<video>` on the control's effect (`play`, `pause`, `seeked`, `volumechange`,
+`ratechange`). Not on `pointermove`: that closes the ⋮ menu under the pointer.
 
 Three things about the card's half are not obvious.
 
@@ -2160,9 +2172,14 @@ The native fullscreen button enlarges the `<video>` alone, and an element
 outside the fullscreen one is not drawn at all: the subtitles, the word pop-up
 and the toolbar all disappeared. So the `<video>` carries
 `controlslist="nofullscreen"`, `player.css` hides the greyed-out button that
-leaves, and `toggleFullscreen` in `player.js` (the bar's button, its copy beside
-the collapsed chevron, F, and a double-click on the film) enlarges
-`#player-root`. The root rather than `.player__stage`, because Settings and
+leaves, and `toggleFullscreen` in `player.js` (our button in the browser's
+control strip, F, and a double-click on the film) enlarges `#player-root`.
+That button sits right of the three dots and is not an element: `player.css`
+pads the strip's panel and draws the icon as the panel's background, and
+`bindFullscreenCorner` reads the press off the `<video>`. An element laid over
+the corner takes the pointer off the `<video>`, and Chrome fades the strip
+the moment that happens. The sizes in `--fs-*` are Chrome's own, small and
+large. The root rather than `.player__stage`, because Settings and
 Mined cards mount on the root. Anything new that is appended to `<body>` has to
 use `document.fullscreenElement || document.body`, as `mining.js` does.
 
@@ -2299,7 +2316,7 @@ Change one bar's colours and change the other in the same commit.
 **The local player's manual subtitle sync offset shifts lookups, never the cue
 objects.** `opts.subOffsetMs` (`player.js`) corrects a `.srt` that is out of
 sync with the video it was dropped alongside — Alt+Left/Alt+Right nudge it by
-100ms during playback, and the cog's Timing row (local player only,
+100ms during playback, and the cog's Shift subtitles row (local player only,
 in seconds; see `video-settings.js`) edits it directly. Cue `start`/`end` are never
 mutated: they are the identity used to key the translation cache
 (`startMs`/`endMs` in the `TRANSLATE_SUBTITLES` request) and the window ffmpeg

@@ -511,6 +511,83 @@ class Timings(unittest.TestCase):
         self.assertIn("alass: 4.0s per video", lines[4])
 
 
+class Autosubsync(unittest.TestCase):
+    """Fitted on speech, applied to everything, and a doubtful fit is kept."""
+
+    REPORT = ("optimal shift: -1.5 seconds, skew: 1/1\n"
+              "quality of fit: 0.524333, threshold 0.75\n")
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.dir = Path(folder.name)
+        self.source = self.dir / "in.srt"
+
+    def _spoken(self, cues):
+        self.source.write_text(srt(cues), encoding="utf-8")
+        return A.spoken_cues_only(self.source, self.dir / "spoken.srt")
+
+    def test_sound_and_music_captions_are_left_out(self):
+        spoken = self._spoken([(1, "（ドアの音）"), (2, "（聖哉）\nそうだ"), (3, "♪ 歌詞"),
+                               (4, "♪～"), (5, "[laughs]"), (6, "10")])
+        text = spoken.read_text(encoding="utf-8")
+        self.assertEqual(A._SRT_TIME.findall(text),
+                         A._SRT_TIME.findall(srt([(2, "x"), (6, "x")])))
+
+    def test_a_file_with_no_speech_or_no_utf8_goes_in_whole(self):
+        self.assertEqual(self._spoken([(1, "♪～")]), self.source)
+        self.source.write_bytes(srt([(1, "そうだ")]).encode("shift_jis"))
+        self.assertEqual(A.spoken_cues_only(self.source, self.dir / "s.srt"), self.source)
+
+    def test_moving_a_file_changes_only_its_times(self):
+        body = srt([(1, "そうだ"), (100, "（音）")]).replace("\n", "\r\n").encode("shift_jis")
+        self.source.write_bytes(body)
+        out = A.transform_srt(self.source, self.dir / "out.srt", 1.0, -1.5)
+        self.assertEqual(out.read_bytes(), body
+                         .replace(b"00:00:01,000 --> 00:00:03,000", b"00:00:00,000 --> 00:00:01,500")
+                         .replace(b"00:01:40,000 --> 00:01:42,000", b"00:01:38,500 --> 00:01:40,500"))
+
+    def _run(self, stdout, writes=True):
+        self.source.write_text(srt([(10, "そうだ"), (20, "（音）")]), encoding="utf-8")
+        lines = []
+
+        def quiet(cmd):
+            if writes:
+                Path(cmd[3]).write_text("x", encoding="utf-8")
+            return mock.Mock(returncode=1, stdout=stdout, stderr="WARNING: low quality of fit")
+
+        with mock.patch.multiple(A, venv_tool=lambda name: self.source, run_quiet=quiet,
+                                 log=lambda m, level="info": lines.append(level)):
+            return A.run_autosubsync(Path("ref.wav"), self.source, self.dir / "o.srt", {}), lines
+
+    def test_a_low_fit_is_kept_and_moves_every_cue(self):
+        out, levels = self._run(self.REPORT)
+        self.assertEqual([start for start, _ in A.parse_srt_cues(out)], [8.5, 18.5])
+        self.assertNotIn("warn", levels)
+
+    def test_a_crash_is_still_a_failure(self):
+        self.assertEqual(self._run("", writes=False), (None, ["warn"]))
+        self.assertEqual(self._run(self.REPORT, writes=False), (None, ["warn"]))
+
+
+class GraphicsCard(unittest.TestCase):
+    def test_off_never_tries_cuda(self):
+        for gpu, first in ((False, "cpu"), (True, "cuda")):
+            with mock.patch.object(A, "add_gpu_libraries") as add:
+                made = A.Transcriber("small", Path("m"), "ja", gpu=gpu)
+            self.assertEqual(made.DEVICES[made._at][0], first)
+            self.assertEqual(add.called, gpu)
+
+    def test_the_installed_libraries_go_on_the_path(self):
+        with tempfile.TemporaryDirectory() as site:
+            folder = Path(site) / "nvidia" / "cublas" / "bin"
+            folder.mkdir(parents=True)
+            with mock.patch.object(A.sysconfig, "get_path", return_value=site), \
+                    mock.patch.dict(A.os.environ, {"PATH": "before"}):
+                A.add_gpu_libraries()
+                self.assertEqual(A.os.environ["PATH"], f"{folder}{A.os.pathsep}before")
+
+
 class Single(unittest.TestCase):
     """The video player's one-track run: what goes out on the event stream."""
 

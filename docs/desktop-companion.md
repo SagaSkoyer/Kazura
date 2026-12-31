@@ -189,7 +189,7 @@ own copy of the site and cannot meet this; a `siteUrl` override still can.
 
 ### Two buttons, one pipeline
 
-The sidebar's **Parse Text** and **Word Lookup** run the same capture and OCR; they
+The sidebar's **Parse Text (OCR)** and **Word Lookup (OCR)** run the same capture and OCR; they
 differ only in where the text lands. `runCapture(mode)` in `main.js` carries a
 `target`, `floatingWindow.deliverText` loads that route if the window is not
 already on it, and the message type tells the two pages apart (`text` for the
@@ -274,6 +274,13 @@ monitors renders at one scale factor, so on a mixed-DPI setup the frozen frame
 lands at the wrong size on the second monitor and every selection there is off
 by that ratio. The cost is that a selection cannot span two displays, which for
 reading a line of dialogue is not a real limitation.
+
+Several windows also means focus moves between them, so **a picker window losing
+focus must never cancel the capture**. It used to, and with two monitors the
+second window took focus from the first and the picker closed the instant it
+opened: a flash, and no error. Only the window on the pointer's display is
+activated, and Escape is a global shortcut while the picker is open so that it
+cancels whoever has the keyboard.
 
 ---
 
@@ -572,6 +579,14 @@ they only become selectable: they never move the primary slot.
   selected (`sourceTrackId`), so one engine's answer is never fed to another.
 * **The audio is the track being played** (`state.audioTypeIndex`). On a
   dual-audio file, pick the audio the subtitles were written for first.
+* **The secondary track moves with the primary.** It is not aligned itself: each
+  of its cues takes the shift of the nearest primary cue (`cueShifts`,
+  `shiftCues` in `player.js`), so it is right only if both files started with the
+  same timing error. The result is a copy, `<name> - shifted with primary`; the
+  original stays in the picker. Switching the primary to another method shifts it
+  again for that method, and switching back to the original track undoes it.
+  Another aligned track, and Kazura's own translation (which has no timings), are
+  left alone. A secondary picked after the alignment is not shifted.
 * **The manual timing offset is reset to 0** when the new tracks land: it was
   correcting the old timings.
 * It has its own process, apart from the batch run's, and leaving the video or
@@ -580,6 +595,36 @@ they only become selectable: they never move the primary slot.
 
 `test-electron/smoke.js` presses the real button with stub engines behind the
 real `align_subs.py`.
+
+### Changing audio track
+
+On the desktop the player changes audio track **in place**, at once and at any
+file size. `extension-host.js` turns on Chromium's `video.audioTracks`
+(`enableBlinkFeatures: 'AudioVideoTracks'`, off by default) and
+`tryNativeAudioSwitch` in `player.js` uses it. In Chrome and on Android the
+feature is absent and every switch takes the fallback.
+
+The fallback (`remuxToAudioTrack`) has ffmpeg rebuild the whole file with the
+chosen track, in memory: slow, capped at about 1.2 GB, and reported by a pop-up
+with its progress or its error. On the desktop it still serves:
+
+* a track Chromium cannot decode (AC3, E-AC3, DTS, TrueHD, ALAC), re-encoded to AAC;
+* most dual-audio **mp4** files, because Chromium lists only an mp4's default
+  track. Going back to that one is instant;
+* a switch after which playback does not move on.
+
+Three things are not obvious, all measured on Electron 31:
+
+* **Flipping `enabled` alone stalls playback**, picture included, until something
+  seeks. So the switch ends in a seek to the current position.
+* **Flipped while paused, the next play stalls even after a seek**, so the choice
+  is kept in `state.nativeAudioPending` and applied by the `play` event.
+* **The element's track ids do not match ffmpeg's.** Undecodable tracks are left
+  out and the rest renumbered. `nativeAudioTrackMap` matches by what is playable
+  and by language, and answers null (the fallback) rather than guess.
+
+`npm run test:audio` plays real files and listens to which track comes out. Run
+it on every Electron upgrade.
 
 ### Rules the adapter keeps
 
@@ -810,6 +855,19 @@ a port on purpose.** `extract_audio_reference`, the three engine runners,
 `desktop/python/align_subs.py` carry that script's ffmpeg and engine arguments
 and its `0`/`1`/`2` engine encoding, so a subtitle aligned here and one aligned
 by that `run.bat` get the same timings. **Change one and change the other.**
+
+**autosubsync is the one that has moved on** (`run_autosubsync`), and the
+retimer needs the same two changes to match it again:
+
+* **It is fitted on the spoken cues alone** (`spoken_cues_only`), and the whole
+  file is then moved by the answer. It compares "somebody is speaking" with "a
+  subtitle is showing", so a sound caption (`（ドアの音）`) or a `♪` line is a cue
+  with no speech under it. The finished track keeps every caption.
+* **A low fit is kept.** autosubsync exits 1 when its quality is under 0.75, its
+  guess that the file is the wrong one. The pairing has already settled that, and
+  over one season it threw away 11 answers of 12 that were within half a second
+  of ffsubsync's. So shift and speed are read from its report; the fit goes to
+  the log and the video is not marked. Only a run with no answer is a failure.
 
 The track names and their order are the app's own (`ENGINE_ORDER` and
 `ENGINE_LABELS`), and the video player's align button uses the same ones:
@@ -1096,6 +1154,16 @@ Deleting that directory is a clean uninstall and the next run rebuilds it. The
 snapshot is a **byte comparison** against `requirements.txt`, so adding a line
 there is what triggers a re-install — `python-env.js` never names a package.
 
+**The graphics card's libraries are a second, optional install.** Whisper on an
+NVIDIA card needs CUDA 12's cuBLAS and cuDNN, which no driver ships, and they are
+1.3 GB of wheels. So they are in `requirements-gpu.txt`, installed into the same
+venv by `ensureGpu` when a run has **Use graphics card** on and `nvidia-smi`
+answers, with a snapshot of their own (`.requirements-gpu.snapshot`). Cancel stops
+the download. No card, a failed install or a failed decode all mean the same
+thing: a line in the log and a run on the CPU. `add_gpu_libraries` in
+`align_subs.py` puts the DLLs on `PATH`, because CTranslate2 loads them by bare
+name and nothing searches `site-packages\nvidia\*\bin`.
+
 Five things here are deliberate:
 
 * **No torch.** faster-whisper runs on CTranslate2, which carries its own CPU
@@ -1157,6 +1225,8 @@ output to a new `Aligned` folder inside it.
 * **Advanced: Condensed audio**, off, with its padding (0.5s). A speech-only mp3
   per video cut from the default track, the Condenser technique. It re-cuts and
   re-encodes the whole episode, so it roughly doubles a run.
+* **Advanced: Use graphics card**, off, which means the CPU and no attempt at
+  CUDA. On, whisper listens on an NVIDIA card (see the toolchain section above).
 
 Finished videos go straight into the output folder; condensed audio and loose
 subtitles go into an `other\` folder beside them, so the output folder stays
@@ -1244,6 +1314,7 @@ npm start                 # that UI, against the live server
 npm test                  # the pure modules: parser, joining, rects, settings
 npm run test:electron     # the three joins that need a real Electron
 npm run test:site         # the bundled UI, and what still reaches the server
+npm run test:audio        # changing audio track in the video player
 npm run test:aligner      # the Bulk Align Subtitles view, no toolchain needed
 npm run dist              # the .exe, Windows only
 
@@ -1299,8 +1370,8 @@ once.
 >    an unlucky timing the capture aborted the instant it opened. In the harness
 >    that destroyed the frame while `executeJavaScript` was in flight, leaving a
 >    promise that could never settle. For a user it meant pressing the hotkey,
->    seeing a flicker, and getting nothing. Blur now only cancels a window that
->    was focused at some point, and never mid-drag.
+>    seeing a flicker, and getting nothing. Blur no longer cancels at
+>    all ("One overlay window per display").
 > 2. **The harness could grab the window before it had a page.** `selectRegion`
 >    issues `loadFile` as its last statement, so there is a gap where the window
 >    exists, its frame is an empty `about:blank`, and `isLoading()` is already

@@ -395,9 +395,9 @@ export default function Header() {
         </button>
       </Link>
       <Link href="/quick-reader">
-        <button className={navItem(location.startsWith("/quick-reader"))} title="Quick Reader">
+        <button className={navItem(location.startsWith("/quick-reader"))} title="Quick Translate">
           <Zap className="h-[18px] w-[18px] shrink-0" />
-          <span className="hidden md:inline">Quick Reader</span>
+          <span className="hidden md:inline">Quick Translate</span>
         </button>
       </Link>
       <Link href="/create">

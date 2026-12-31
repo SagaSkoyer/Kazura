@@ -134,7 +134,7 @@ label.svs__row { cursor: pointer; }
 .svs__slider { flex: 0 0 130px; width: 130px; min-width: 0; margin: 0; accent-color: var(--ui-button-primary); }
 .svs__value { flex: 0 0 40px; text-align: right; font-variant-numeric: tabular-nums; }
 
-/* Timing — local player only, see video-settings.js. */
+/* Shift subtitles — local player only, see video-settings.js. */
 .svs__stepper {
   display: flex;
   flex: none;
@@ -155,9 +155,20 @@ label.svs__row { cursor: pointer; }
 }
 .svs__stepbtn:hover { background: var(--ui-button-secondary-hover); }
 .svs :is(.svs__stepbtn, .svs__number):focus-visible { outline-offset: -2px; }
+/* Fixed width, so the buttons stay put as the number inside changes length. */
+.svs__amount {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 112px;
+  cursor: text;
+}
 .svs__number {
-  width: 52px;
-  min-width: 0;
+  width: auto;
+  field-sizing: content;
+  min-width: 2ch;
+  max-width: 52px;
   padding: 0;
   border: 0;
   background: transparent;
@@ -165,7 +176,7 @@ label.svs__row { cursor: pointer; }
   font: inherit;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-  text-align: center;
+  text-align: right;
   -moz-appearance: textfield;
 }
 .svs__number::-webkit-outer-spin-button,

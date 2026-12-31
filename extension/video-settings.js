@@ -136,7 +136,7 @@
     return row(label, [input, output], { tag: "label" });
   }
 
-  // The sync offset: a -/[seconds]/+ stepper over an accessor in milliseconds,
+  // The sync offset: a "- 0.3 seconds +" stepper over an accessor in milliseconds,
   // for a value edited by nudging as often as by typing. Unlike `slider`, every
   // change commits immediately — there's no drag to wait out — and the accessor
   // clamps and rounds, so this never has to duplicate those bounds.
@@ -144,7 +144,7 @@
     const step = timing.step || 100;
     const show = (ms) => (ms % 100 ? String(ms / 1000) : (ms / 1000).toFixed(1));
     const input = h("input", {
-      class: "svs__number", type: "number", step: String(step / 1000), "aria-label": "Timing in seconds",
+      class: "svs__number", type: "number", step: String(step / 1000), "aria-label": "Shift subtitles, in seconds",
     });
     input.value = show(timing.get());
     const commit = (ms) => {
@@ -158,8 +158,10 @@
     const nudge = (label, text, by) => h("button", {
       class: "svs__stepbtn", type: "button", "aria-label": label, onclick: () => commit(timing.get() + by),
     }, text);
-    return row("Timing (seconds)", h("div", { class: "svs__stepper" }, [
-      nudge("Show subtitles earlier", "−", -step), input, nudge("Show subtitles later", "+", step),
+    return row("Shift subtitles", h("div", { class: "svs__stepper" }, [
+      nudge("Show subtitles earlier", "−", -step),
+      h("label", { class: "svs__amount" }, [input, h("span", {}, "seconds")]),
+      nudge("Show subtitles later", "+", step),
     ]), { title: "More shows the subtitles later, less shows them earlier. Alt+← and Alt+→ do the same while you watch." });
   }
 

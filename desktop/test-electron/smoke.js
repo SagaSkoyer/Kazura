@@ -300,7 +300,10 @@ function fakeAlignToolchain() {
   fs.symlinkSync(python, path.join(bin, 'python'));
   script(path.join(bin, 'ffsubsync'), 'sed "s/00:00:01,100/00:00:01,200/" "$3" > "$5"');
   script(path.join(alass, 'alass-cli.exe'), `${wait}sed "s/00:00:01,100/00:00:01,300/" "$2" > "$3"`);
-  script(path.join(bin, 'autosubsync'), `${wait}sed "s/00:00:01,100/00:00:01,400/" "$2" > "$3"`);
+  /* Read by its report rather than its file, and it exits 1 on a fit it doubts,
+     which is kept all the same. */
+  script(path.join(bin, 'autosubsync'), `${wait}cp "$2" "$3"; ` +
+    'echo "optimal shift: 0.3 seconds, skew: 1/1"; echo "quality of fit: 0.5, threshold 0.75"; exit 1');
   script(path.join(onPath, 'ffmpeg'), 'for last; do :; done; [ "$last" = -version ] || echo wav > "$last"');
   script(path.join(onPath, 'ffprobe'), `echo '{"streams":[{"codec_type":"audio","index":1}]}'`);
   process.env.PATH = `${onPath}${path.delimiter}${process.env.PATH}`;
@@ -407,6 +410,38 @@ app.whenReady().then(async () => {
       overlay.webContents.executeJavaScript(dragScript([200, 200], [202, 201])),
     );
     assert.equal(selection, null);
+  });
+
+  await check('the picker stays open with one window per display', async () => {
+    /* Two windows from one display: what matters is that there are two, since
+       the second taking focus from the first used to cancel the capture. */
+    const { BrowserWindow: Windows, globalShortcut } = require('electron');
+    const before = new Set(Windows.getAllWindows().map((window) => window.id));
+    const overlays = () => Windows.getAllWindows().filter((window) => !before.has(window.id));
+    let answered = false;
+    const pending = selectRegion([captures[0], captures[0]]).then((value) => {
+      answered = true;
+      return value;
+    });
+    try {
+      await waitFor(
+        () => overlays().length === 2 && overlays().every((window) => window.isVisible()),
+        { label: 'both overlay windows' },
+      );
+      /* Focus moving between them, whatever the window manager did above. */
+      for (const window of overlays()) {
+        window.focus();
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        assert.equal(answered, false, 'a focus change cancelled the capture');
+      }
+      overlays()[1].webContents.executeJavaScript(dragScript([120, 80], [400, 260])).catch(() => {});
+      const selection = await withTimeout(pending, 15000, 'the second overlay to answer');
+      assert.deepEqual(selection?.rect, { x: 120, y: 80, width: 280, height: 180 });
+      assert.equal(overlays().length, 0, 'an overlay window was left open');
+      assert.equal(globalShortcut.isRegistered('Escape'), false, 'Escape was left registered');
+    } finally {
+      for (const window of overlays()) window.destroy();
+    }
   });
 
   const { server, port } = await startStubSite();
@@ -757,6 +792,8 @@ app.whenReady().then(async () => {
         return `${i + 1}\n${at},100 --> ${at},900\nあ日本語の字幕${i}\n`;
       }).slice(1);
       fs.writeFileSync(subs, cues.join('\n'));
+      const english = path.join(userData, 'film.en.srt');
+      fs.writeFileSync(english, '1\n00:00:01,000 --> 00:00:01,800\nfirst\n\n2\n00:00:05,000 --> 00:00:05,800\nlater\n');
       const before = fs.readdirSync(os.tmpdir()).filter((name) => name.startsWith('kazura-align-'));
 
       const player = extensionHost.openPlayer();
@@ -776,14 +813,17 @@ app.whenReady().then(async () => {
       const { nodeId } = await cdp.sendCommand('DOM.querySelector', {
         nodeId: root.nodeId, selector: 'input[type=file][multiple]',
       });
-      await cdp.sendCommand('DOM.setFileInputFiles', { nodeId, files: [video, subs] });
+      await cdp.sendCommand('DOM.setFileInputFiles', { nodeId, files: [video, subs, english] });
       cdp.detach();
       await waitFor(async () => Boolean(await button()), { label: 'the player bar' });
 
       assert.equal((await button()).disabled, true, 'pressable with no primary track');
       /* The pickers are greyed out until the file's own tracks are known. */
       await waitFor(() => run('!subtitleTracksSettling()'), { timeout: 20000, label: 'the file probe' });
-      await run(`setPrimaryTrack('file:film.ja.srt')`);
+      await run(`setPrimaryTrack('file:film.ja.srt'); setSecondaryTrack('file:film.en.srt')`);
+      /* The secondary's id and start times, to the millisecond. */
+      const secondary = () => run(`[state.secondaryId,
+        ...secondaryTrack().cues.map((c) => Math.round(c.start * 1000))]`);
       assert.deepEqual(await button(), {
         phase: 'idle',
         title: "Align selected primary subtitle track with video's audio track",
@@ -808,6 +848,9 @@ app.whenReady().then(async () => {
       assert.equal(await run('primaryTrack().label'), 'Aligned (method 1)');
       assert.deepEqual(await menu('Primary'), [['Aligned (method 1)', false, false], ...waiting]);
       assert.deepEqual(await menu('Secondary'), waiting);
+      /* The stub moves only the primary's first cue, so only the secondary cue
+         beside it moves. */
+      assert.deepEqual(await secondary(), ['shifted', 1100, 5000]);
 
       /* With the menu open, and the reader gone back to the original track. */
       await run(`setPrimaryTrack('file:film.ja.srt');
@@ -819,7 +862,11 @@ app.whenReady().then(async () => {
       assert.equal(await run(`!!document.querySelector('.player__dd-menu:not(.hidden)')`), true,
         'the open menu closed when a track arrived');
       assert.equal(await run('state.primaryId'), 'file:film.ja.srt', 'a later method took the slot');
+      assert.deepEqual(await secondary(), ['file:film.en.srt', 1000, 5000]);
+      await run(`setPrimaryTrack('aligned:ALASS')`);
+      assert.deepEqual(await secondary(), ['shifted', 1200, 5000]);
       await run(`setPrimaryTrack('aligned:FFSUBSYNC')`);
+      assert.deepEqual(await secondary(), ['shifted', 1100, 5000]);
 
       assert.equal(await run('state.subtitleError'), '');
       const done = await button();
@@ -834,6 +881,40 @@ app.whenReady().then(async () => {
         await run(`trackById('aligned:FFSUBSYNC').cues.every((c, i) => c.text === 'あ日本語の字幕' + (i + 1))`),
         true, 'the text did not survive the pipe',
       );
+
+      /* A split and a stretch, with the first cue pushed off the start. */
+      assert.deepEqual(await run(`(() => {
+        const cue = (text, start, end) => ({ text, start, end });
+        const before = [cue('a', 1, 2), cue('b', 10, 12), cue('a', 100, 102), cue('c', 200, 202)];
+        const after = [cue('b', 5, 7), cue('a', 110, 112), cue('c', 212, 214)];
+        return shiftCues([cue('x', 1, 2), cue('y', 10.5, 11.5), cue('z', 97, 99), cue('w', 203, 204)],
+          cueShifts(before, after)).map((c) => [c.text, c.start, c.end]);
+      })()`), [['y', 5.5, 6.5], ['z', 107, 109], ['w', 215, 216]]);
+
+      /* A generated translation of the original track, and one whose cues are
+         still loading when the alignment lands, are carried too. */
+      assert.deepEqual(await run(`(() => {
+        const source = trackById('file:film.ja.srt');
+        state.subTracks.push({ id: 'translated:x', kind: 'translated', label: 'English translation',
+          lang: 'en', cues: source.cues.map((c) => ({ ...c, text: 'T' })), parsed: [],
+          inFlight: new Set(), sourceTrackId: source.id });
+        commitPrimaryTrack(source.id);
+        commitSecondaryTrack('translated:x');
+        commitPrimaryTrack('aligned:FFSUBSYNC');
+        const shifted = [state.secondaryId, secondaryTrack().cues[0].start.toFixed(1)];
+        commitPrimaryTrack(source.id);
+        const back = state.secondaryId;
+        state.subTracks = state.subTracks.filter((t) => t.id !== 'translated:x');
+        return [...shifted, back];
+      })()`), ['shifted', '1.2', 'translated:x']);
+      assert.deepEqual(await run(`(async () => {
+        const track = trackById('file:film.en.srt');
+        const filling = fillEmbeddedTrackInBackground(track, 'secondary', NO_TRACK_ID);
+        state.shiftSecondaryOnLoad = track.id;
+        commitPrimaryTrack('aligned:FFSUBSYNC', { aligned: true });
+        await filling;
+        return [state.secondaryId, trackById(state.secondaryId).sourceTrackId];
+      })()`), ['shifted', 'file:film.en.srt']);
 
       /* Again: declined does nothing; accepted starts from the original track,
          not from the aligned one that is now selected. */

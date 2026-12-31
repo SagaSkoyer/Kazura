@@ -180,7 +180,7 @@ Step by step, including pointing it at another backend:
   the same way, in this order: Translation line (show / blur / hide, once for
   lines with new words and once for lines the reader fully knows), Playback
   ("Pause after each line" and "Pause on subtitle hover") and Subtitle display
-  (sizes, plate, position and, local player only, Timing: the manual sync offset
+  (sizes, plate, position and, local player only, Shift subtitles: the manual sync offset
   Alt+Left/Alt+Right also nudge — see player.js). It opens beside the subtitle
   with no dimming, so a change is seen as it is made. Both video
   surfaces open the identical panel; the streaming card's config never supplies
@@ -484,9 +484,15 @@ and `Android/README.md`. Both builds copy this whole folder, so a new file here
 reaches them with no change of theirs.
 
 One control is the desktop's alone: the align button left of the robot, which
-retimes the primary track against the video's audio. It needs native tools, so
+retimes the primary track against the video's audio and shifts the secondary
+track by the same amount. It needs native tools, so
 the page draws it only when the host provides `window.KazuraDesktop`. See "The
 align button" in `docs/desktop-companion.md`.
+
+Changing audio track is instant where the browser exposes `video.audioTracks`,
+which the desktop app does. Everywhere else ffmpeg rebuilds the file with the
+chosen track, behind a progress pop-up. See "Changing audio track" in
+`docs/desktop-companion.md`.
 
 Planned pieces:
 
@@ -516,8 +522,8 @@ Planned pieces:
 
 ## Notes
 
-- The local player goes fullscreen from its own button, F or a double-click on
-  the film. The browser's button is switched off because it leaves the subtitles
+- The local player goes fullscreen from its own button (right of the three dots
+  in the video's control strip), F or a double-click on the film. The browser's button is switched off because it leaves the subtitles
   behind — see "The player's fullscreen is the page root" in
   `docs/project-overview.md`.
 - The local player's Files page (Watch Video) is laid out like the site's

@@ -143,6 +143,13 @@ jobs:
         working-directory: desktop
         run: xvfb-run -a npm run test:site
 
+      # Changing audio track in the video player, judged by the tone that comes
+      # out: it leans on a Chromium feature an Electron upgrade could change.
+      # See test-electron/audio-tracks.js.
+      - name: Audio track test
+        working-directory: desktop
+        run: xvfb-run -a npm run test:audio
+
       - name: Check the committed icons are in sync
         # build_icons.py generates desktop/src/assets/app{,-light,-dark}.ico
         # from the source art. If re-running it changes anything, the

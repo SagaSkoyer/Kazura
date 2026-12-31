@@ -45,6 +45,9 @@ const BACKGROUND = { mono: '#101010', contrast: '#FFFFFF' };
 
 let view = null;
 let child = null;
+/* A run that has been started and has no worker yet: `{ cancelled, pip }`. The
+ * graphics card download is minutes of that, and Cancel has to reach it. */
+let starting = null;
 /* The code of the language the site says is being studied; what the view's
  * language picker opens on. */
 let studied = null;
@@ -118,7 +121,7 @@ const FOLDERS = {
   subsDir: 'Choose the folder with your subtitles',
   outputDir: 'Choose where the finished videos should go',
 };
-const OPTIONS = ['method', 'otherMethods', 'saveSubtitles', 'condensedAudio', 'condensedPadding'];
+const OPTIONS = ['method', 'otherMethods', 'saveSubtitles', 'condensedAudio', 'condensedPadding', 'useGpu'];
 
 /* Where the last run wrote, for "Open folder". */
 let lastOutput = null;
@@ -181,6 +184,11 @@ function killTree(proc) {
 }
 
 function cancel() {
+  if (starting) {
+    starting.cancelled = true;
+    killTree(starting.pip);
+    return true;
+  }
   if (!child) return false;
   const proc = child;
   child = null;
@@ -432,15 +440,36 @@ function register() {
   });
 
   ipcMain.handle('aligner:start', async (_event, job) => {
-    if (child) return { ok: false, message: 'A run is already in progress.' };
+    if (child || starting) return { ok: false, message: 'A run is already in progress.' };
+    const run = { cancelled: false, pip: null };
+    starting = run;
     try {
       const env = await prepare((progress) => send('aligner:install-progress', progress));
       const chosen = folders();
       lastOutput = chosen.outputDir;
       send('aligner:event', { event: 'started', outputDir: lastOutput });
+      let useGpu = Boolean(job.useGpu) && !run.cancelled;
+      if (useGpu) {
+        const gpu = await pythonEnv.ensureGpu(
+          (message) => send('aligner:event', { event: 'stage', stage: 'gpu', message }),
+          (pip) => {
+            run.pip = pip;
+            if (run.cancelled) killTree(pip);
+          },
+        );
+        useGpu = gpu.ok;
+        if (!gpu.ok && !run.cancelled) {
+          send('aligner:event', { event: 'log', level: 'warn', message: `${gpu.message} Using the processor instead.` });
+        }
+      }
+      starting = null;
+      if (run.cancelled) {
+        send('aligner:event', { event: 'finished', code: -1, cancelled: true });
+        return { ok: true };
+      }
       const { code, cancelled } = await runPython(
         'run',
-        { ...job, ...chosen, tools: env.tools, modelDir: env.modelDir, _env: env },
+        { ...job, ...chosen, useGpu, tools: env.tools, modelDir: env.modelDir, _env: env },
         { onEvent: (message) => send('aligner:event', message) },
       );
       send('aligner:event', { event: 'finished', code, cancelled: Boolean(cancelled) });
@@ -449,6 +478,8 @@ function register() {
       send('aligner:event', { event: 'fatal', message: error.message });
       send('aligner:event', { event: 'finished', code: -1, cancelled: false });
       return { ok: false, message: error.message };
+    } finally {
+      if (starting === run) starting = null;
     }
   });
 
