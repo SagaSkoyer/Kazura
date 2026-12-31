@@ -346,8 +346,7 @@ export default function LoginPage() {
 
           <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-4">
             <Step n={1} title="Find content">
-              Find any written material that interests you from the target language, or provide an article
-              from your native language.
+              Find books, articles, or videos that interests you from the target language.
             </Step>
             <Step n={2} title="Read at your pace">
               Depending on your level, progress sentence by sentence, or a full page at a time. For videos,
@@ -355,11 +354,11 @@ export default function LoginPage() {
             </Step>
             <Step n={3} title="Audio Support">
               Hear how words are pronounced by native speakers, alongside best-in-class text-to-speech
-              hand selected for natural pronunciation.
+              engines hand selected for natural pronunciation.
             </Step>
             <Step n={4} title="Keeping Consistent">
-              Even as a complete beginner, reading and watching videos in your target language becomes
-              enjoyable. By sticking with it, you'll learn words &amp; grammar all the way to fluent
+              Even as a complete beginner, reading and watching videos in your target language can be
+              enjoyable. Stick with it &amp; you'll learn words &amp; grammar all the way to fluent
               understanding.
             </Step>
           </div>
