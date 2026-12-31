@@ -41,27 +41,9 @@
       "package.json"
     ],
     "extraResources": [
-      {
-        "from": "../extension",
-        "to": "extension",
-        "filter": [
-          "**/*",
-          "!README.md"
-        ]
-      },
-      {
-        "from": "../dist/app",
-        "to": "site"
-      },
-      {
-        "from": "python",
-        "to": "python",
-        "filter": [
-          "**/*",
-          "!__pycache__/**",
-          "!test_*.py"
-        ]
-      }
+      { "from": "../extension", "to": "extension", "filter": ["**/*", "!README.md"] },
+      { "from": "../dist/app", "to": "site" },
+      { "from": "python", "to": "python", "filter": ["**/*", "!__pycache__/**", "!test_*.py"] }
     ],
     "publish": {
       "provider": "generic",
@@ -70,18 +52,8 @@
     "win": {
       "icon": "src/assets/app.ico",
       "target": [
-        {
-          "target": "nsis",
-          "arch": [
-            "x64"
-          ]
-        },
-        {
-          "target": "portable",
-          "arch": [
-            "x64"
-          ]
-        }
+        { "target": "nsis", "arch": ["x64"] },
+        { "target": "portable", "arch": ["x64"] }
       ]
     },
     "nsis": {
