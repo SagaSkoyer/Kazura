@@ -9,12 +9,13 @@
  * is the whole of what the page is told.
  *
  * Only a higher MAJOR version is offered (`offersUpdate`). A release that raises
- * the minor number reaches people from the site's Downloads page alone. The
- * comparison is made here rather than when releasing, so somebody still on 1.x
+ * the minor number reaches people from the site's Downloads page alone, by its
+ * file or by its "Check for updates" link (`checkNow`), which offers any newer
+ * version. The comparison is made here rather than when releasing, so somebody still on 1.x
  * is offered 2.3 even though 2.3 itself was a minor release.
  *
  * Nothing is downloaded until the user presses Update, and nothing restarts
- * until they press Restart. The page's two messages carry nothing but their
+ * until they press Restart. The page's messages carry nothing but their
  * type: which file is fetched, and from where, is decided here.
  *
  * The portable .exe cannot replace itself — it runs from a temp folder it
@@ -41,6 +42,7 @@ const offersUpdate = (current, next) => major(next) > major(current);
 function createUpdates({ updater, current, send, portable = false, openDownload = () => {} }) {
   let state = { status: 'none' };
   let checking = null;
+  let askedFor = null;
 
   function set(next) {
     state = next;
@@ -62,24 +64,57 @@ function createUpdates({ updater, current, send, portable = false, openDownload 
      handled. An unheard 'error' event would throw. */
   updater.on('error', () => {});
 
-  async function check() {
-    /* A download in flight or waiting is a better answer than a new check. */
-    if (checking || state.status === 'downloading' || state.status === 'ready') return;
-    checking = updater.checkForUpdates();
-    try {
-      const result = await checking;
-      const version = result && result.updateInfo && result.updateInfo.version;
-      if (result && result.isUpdateAvailable && version && offersUpdate(current, version)) {
-        set({ status: 'available', version, action: portable ? 'download' : 'install' });
-      } else {
-        set({ status: 'none' });
-      }
-    } catch (error) {
-      /* Offline, or nothing published yet. Not worth telling a reader about. */
-      console.warn('[updates] check failed: %s', error.message);
-    } finally {
-      checking = null;
+  /* A download in flight or waiting is a better answer than a new check. */
+  const busy = () => state.status === 'downloading' || state.status === 'ready';
+
+  /* Every caller at once shares one request. Null when it failed: offline, or
+     nothing published yet. */
+  function look() {
+    if (!checking) {
+      checking = (async () => updater.checkForUpdates())()
+        .then((result) => ({
+          version: (result && result.isUpdateAvailable && result.updateInfo && result.updateInfo.version) || null,
+        }))
+        .catch((error) => {
+          console.warn('[updates] check failed: %s', error.message);
+          return null;
+        })
+        .finally(() => { checking = null; });
     }
+    return checking;
+  }
+
+  const offer = (version) => (version
+    ? { status: 'available', version, action: portable ? 'download' : 'install' }
+    : { status: 'none' });
+
+  /** The app's own check. A failure is not worth telling a reader about. */
+  async function check() {
+    if (checking || busy()) return;
+    const found = await look();
+    if (!found || busy()) return;
+    const { version } = found;
+    /* What somebody asked for by hand stays offered, minor release or not. */
+    const wanted = version && (version === askedFor || offersUpdate(current, version));
+    set(offer(wanted ? version : null));
+  }
+
+  /**
+   * "Check for updates" was pressed. Any newer version is offered, not only a
+   * higher major: somebody who asks is not being interrupted. Always answered,
+   * once, with `asked` on it so the page can tell the answer from the news.
+   */
+  async function checkNow() {
+    let failed = false;
+    if (!busy()) {
+      const found = await look();
+      if (!found) failed = true;
+      else if (!busy()) {
+        askedFor = found.version;
+        state = offer(found.version);
+      }
+    }
+    send({ ...state, asked: true, failed });
   }
 
   async function install() {
@@ -104,7 +139,7 @@ function createUpdates({ updater, current, send, portable = false, openDownload 
     }
   }
 
-  return { check, install, state: () => state };
+  return { check, checkNow, install, state: () => state };
 }
 
 let live = null;
@@ -131,8 +166,14 @@ function report(send) {
   send(live ? live.state() : { status: 'none' });
 }
 
+/** "Check for updates" was pressed. A checkout has nothing to check against. */
+function checkNow(send) {
+  if (live) void live.checkNow();
+  else send({ status: 'none', asked: true, failed: true });
+}
+
 function install() {
   if (live) void live.install();
 }
 
-module.exports = { createUpdates, start, report, install };
+module.exports = { createUpdates, start, report, checkNow, install };

@@ -1,5 +1,8 @@
 import { Download, MonitorDown, Puzzle, Smartphone, type LucideIcon } from "lucide-react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { subscribeAppUpdates } from "@/lib/app-updates";
+import { checkDesktopUpdate, isDesktopCompanion } from "@/lib/desktop-companion";
 import { ANDROID_DOWNLOAD_URL, WINDOWS_DOWNLOAD_URL } from "@/lib/links";
 
 type Client = {
@@ -33,6 +36,42 @@ const CLIENTS: Client[] = [
     install: "Open the file on your phone and allow the install when Android asks.",
   },
 ];
+
+/* Inside the Windows app only. The app does the checking, and a newer version
+ * is offered by the update pop-up (`components/app-update-prompt.tsx`), so this
+ * line reports only the two answers the pop-up has nothing to say about. */
+function CheckForUpdates() {
+  const [status, setStatus] = useState<"idle" | "checking" | "current" | "failed">("idle");
+
+  useEffect(
+    () =>
+      subscribeAppUpdates((update) => {
+        if (!update.asked) return;
+        setStatus(update.failed ? "failed" : update.status === "none" ? "current" : "idle");
+      }),
+    [],
+  );
+
+  return (
+    <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+      <button
+        type="button"
+        disabled={status === "checking"}
+        onClick={() => {
+          setStatus("checking");
+          checkDesktopUpdate();
+        }}
+        className="underline underline-offset-2 hover:text-foreground disabled:no-underline"
+      >
+        {status === "checking" ? "Checking for updates…" : "Check for updates"}
+      </button>
+      <span role="status">
+        {status === "current" && "You have the latest version."}
+        {status === "failed" && "Couldn't check. Try again later."}
+      </span>
+    </div>
+  );
+}
 
 /* Plain links to another origin, not `target="_blank"`: a browser downloads in
  * place, and both apps hand the address to the system browser. */
@@ -72,6 +111,7 @@ export default function DownloadsPage() {
           </li>
         ))}
       </ul>
+      {isDesktopCompanion() && <CheckForUpdates />}
     </div>
   );
 }

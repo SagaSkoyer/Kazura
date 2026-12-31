@@ -86,6 +86,47 @@ test('a failed check says nothing', async () => {
   assert.deepEqual(sent, []);
 });
 
+test('asking by hand offers a minor release, and a later check keeps it', async () => {
+  const { updates, sent } = harness({ current: '1.0.1001', version: '1.0.1002' });
+  await updates.check();
+  assert.equal(updates.state().status, 'none');
+  await updates.checkNow();
+  assert.deepEqual(sent.at(-1), {
+    status: 'available', version: '1.0.1002', action: 'install', asked: true, failed: false,
+  });
+  await updates.check();
+  assert.equal(updates.state().status, 'available');
+});
+
+test('asking by hand is always answered', async () => {
+  const { updater, updates, sent } = harness({ available: false });
+  await updates.checkNow();
+  assert.deepEqual(sent, [{ status: 'none', asked: true, failed: false }]);
+  updater.checkForUpdates = async () => { throw new Error('offline'); };
+  await updates.checkNow();
+  assert.deepEqual(sent.at(-1), { status: 'none', asked: true, failed: true });
+});
+
+test('asking during a check of the app shares it and still gets an answer', async () => {
+  const { updater, updates, sent } = harness({ current: '1.0.1001', version: '1.0.1002' });
+  let asks = 0;
+  const once = updater.checkForUpdates;
+  updater.checkForUpdates = () => { asks += 1; return once(); };
+  await Promise.all([updates.check(), updates.checkNow()]);
+  assert.equal(asks, 1);
+  assert.equal(sent.at(-1).asked, true);
+  assert.equal(updates.state().status, 'available');
+});
+
+test('asking does not take a download away', async () => {
+  const { updates, sent } = harness();
+  await updates.check();
+  await updates.install();
+  await updates.checkNow();
+  assert.equal(sent.at(-1).status, 'downloading');
+  assert.equal(sent.at(-1).asked, true);
+});
+
 test('the portable build opens its download instead', async () => {
   const { updates, calls, opened } = harness({ portable: true });
   await updates.check();
