@@ -1,28 +1,22 @@
-import type { ReactNode } from "react";
 import { Download, MonitorDown, Puzzle, Smartphone, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { ANDROID_DOWNLOAD_URL, EXTENSION_DOWNLOAD_URL, WINDOWS_DOWNLOAD_URL } from "@/lib/links";
+import { ANDROID_DOWNLOAD_URL, WINDOWS_DOWNLOAD_URL } from "@/lib/links";
 
 type Client = {
   name: string;
   Icon: LucideIcon;
-  url: string;
+  /** Absent while there is nothing to download yet: the button reads "Coming soon". */
+  url?: string;
   description: string;
-  install: ReactNode;
+  install: string;
 };
 
 const CLIENTS: Client[] = [
   {
     name: "Chrome extension",
     Icon: Puzzle,
-    url: EXTENSION_DOWNLOAD_URL,
     description: "Read and mine subtitles on YouTube, Netflix and Bilibili, or in your own video files.",
-    install: (
-      <>
-        Unzip it, open <code>chrome://extensions</code>, turn on Developer mode, press Load unpacked
-        and choose the unzipped folder.
-      </>
-    ),
+    install: "It will be on the Chrome Web Store.",
   },
   {
     name: "Windows app",
@@ -63,12 +57,18 @@ export default function DownloadsPage() {
                 <p className="text-xs text-muted-foreground">{install}</p>
               </div>
             </div>
-            <Button asChild variant="soft" className="shrink-0">
-              <a href={url} aria-label={`Download the ${name}`}>
-                <Download />
-                Download
-              </a>
-            </Button>
+            {url ? (
+              <Button asChild variant="soft" className="shrink-0">
+                <a href={url} aria-label={`Download the ${name}`}>
+                  <Download />
+                  Download
+                </a>
+              </Button>
+            ) : (
+              <Button variant="soft" className="shrink-0" disabled>
+                Coming soon
+              </Button>
+            )}
           </li>
         ))}
       </ul>

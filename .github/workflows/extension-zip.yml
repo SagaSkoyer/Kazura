@@ -146,24 +146,3 @@ jobs:
               --target "${{ github.sha }}"
           fi
           echo "published $tag" >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Update the site's Downloads page
-        # `main` only: a beta build talks to beta.kazura.io. Unlike the apps this
-        # is every push, because an unpacked extension never updates itself and
-        # so nobody is interrupted by a new one.
-        if: github.event_name != 'pull_request' && !github.event.repository.fork && github.ref_name == 'main'
-        env:
-          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-          AWS_DEFAULT_REGION: us-east-2
-        run: |
-          set -euo pipefail
-          if [ -z "$AWS_ACCESS_KEY_ID" ] || [ -z "$AWS_SECRET_ACCESS_KEY" ]; then
-            echo "::warning::The AWS secrets are not set, so the Downloads page still has the old extension. See docs/app-releases.md."
-            exit 0
-          fi
-          file=app-releases/downloads/kazura-extension.zip
-          aws s3 cp Extension_zip/kazura-extension.zip "s3://sentencio-public-asset/$file" --no-progress \
-            --cache-control "no-cache" --content-type "application/zip"
-          curl -fsSI "https://sentencio-public-asset.s3.us-east-2.amazonaws.com/$file" >/dev/null
-          echo "updated the Downloads page" >> "$GITHUB_STEP_SUMMARY"

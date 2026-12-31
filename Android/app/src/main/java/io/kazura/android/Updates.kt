@@ -25,6 +25,9 @@ import java.util.concurrent.Executors
  * and from where, is decided here, so nothing running on the page can choose
  * what gets installed.
  *
+ * Only a higher MAJOR version is offered, as on the desktop: a release that
+ * raises the minor number reaches people from the site's Downloads page alone.
+ *
  * `latest.json` is written by .github/workflows/android-app.yml when a release
  * is published:
  *
@@ -126,11 +129,15 @@ class Updates(private val activity: Activity) {
             }
         }
         val json = JSONObject(body)
-        if (json.getLong("versionCode") <= installed().longVersionCode) return null
+        val current = installed()
+        if (json.getLong("versionCode") <= current.longVersionCode) return null
+        if (major(json.getString("versionName")) <= major(current.versionName.orEmpty())) return null
         val file = json.getString("file")
         if (!APK_NAME.matches(file)) throw IOException("bad file name")
         return Offer(json.getString("versionName"), file, json.getString("sha256").lowercase(), json.getLong("size"))
     }
+
+    private fun major(version: String): Int = version.substringBefore('.').toIntOrNull() ?: 0
 
     private fun fetchApk(wanted: Offer): File {
         val dir = File(activity.cacheDir, "updates")

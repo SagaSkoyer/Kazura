@@ -8,6 +8,11 @@
  * draws from (`client/src/components/app-update-prompt.tsx`), and what it says
  * is the whole of what the page is told.
  *
+ * Only a higher MAJOR version is offered (`offersUpdate`). A release that raises
+ * the minor number reaches people from the site's Downloads page alone. The
+ * comparison is made here rather than when releasing, so somebody still on 1.x
+ * is offered 2.3 even though 2.3 itself was a minor release.
+ *
  * Nothing is downloaded until the user presses Update, and nothing restarts
  * until they press Restart. The page's two messages carry nothing but their
  * type: which file is fetched, and from where, is decided here.
@@ -20,14 +25,20 @@
 
 const CHECK_EVERY_MS = 6 * 60 * 60 * 1000;
 
+const major = (version) => Number.parseInt(version, 10);
+
+/** Whether `next` is worth interrupting somebody on `current` for. */
+const offersUpdate = (current, next) => major(next) > major(current);
+
 /**
  * Electron-free, so `test/updates.test.js` can drive it.
  *
  * @param updater electron-updater's autoUpdater, or anything shaped like it
+ * @param current this build's own version
  * @param send    called with each new state
  * @param openDownload called with a version, when this build is portable
  */
-function createUpdates({ updater, send, portable = false, openDownload = () => {} }) {
+function createUpdates({ updater, current, send, portable = false, openDownload = () => {} }) {
   let state = { status: 'none' };
   let checking = null;
 
@@ -58,7 +69,7 @@ function createUpdates({ updater, send, portable = false, openDownload = () => {
     try {
       const result = await checking;
       const version = result && result.updateInfo && result.updateInfo.version;
-      if (result && result.isUpdateAvailable && version) {
+      if (result && result.isUpdateAvailable && version && offersUpdate(current, version)) {
         set({ status: 'available', version, action: portable ? 'download' : 'install' });
       } else {
         set({ status: 'none' });
@@ -106,6 +117,7 @@ function start({ send }) {
   const { url } = require('../../package.json').updateFeed;
   live = createUpdates({
     updater: autoUpdater,
+    current: app.getVersion(),
     send,
     portable: Boolean(process.env.PORTABLE_EXECUTABLE_FILE),
     openDownload: (version) => shell.openExternal(`${url}/Kazura-Desktop-${version}-Portable.exe`),

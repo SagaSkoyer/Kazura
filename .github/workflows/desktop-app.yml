@@ -55,7 +55,7 @@ on:
   workflow_dispatch:
     inputs:
       release:
-        description: "Offer this build to everyone who has the app (the update pop-up)"
+        description: "Release this build to users (the pop-up shows only if the major version went up)"
         type: boolean
         default: false
 
@@ -196,17 +196,21 @@ jobs:
           # moved to the commit that actually produced the asset.
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
         # The version is what the updater compares, so every build needs its own:
-        # 0.1.<run number + 1000>. The one in package.json is a placeholder. The
-        # offset is because the count restarted when the clients moved to this
-        # repository, and an app never installs a version lower than its own.
+        # package.json's major and minor, then <run number + 1000>. The offset is
+        # because the count restarted when the clients moved to this repository,
+        # and an app never installs a version lower than its own.
         shell: bash
-        run: npm run dist -- -c.extraMetadata.version=0.1.$((1000 + GITHUB_RUN_NUMBER))
+        run: |
+          set -euo pipefail
+          version=$(node -p "require('./package.json').version.split('.').slice(0, 2).join('.')").$((1000 + GITHUB_RUN_NUMBER))
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          npm run dist -- "-c.extraMetadata.version=$version"
 
       - name: Report what was built
         id: meta
         shell: bash
         run: |
-          version=0.1.$((1000 + GITHUB_RUN_NUMBER))
+          version=$VERSION
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "desktop version $version" >> "$GITHUB_STEP_SUMMARY"
           ls -l desktop/dist/*.exe >> "$GITHUB_STEP_SUMMARY"
@@ -284,9 +288,8 @@ jobs:
           echo "published $tag" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Release to users
-        # Only with the box ticked: every build would otherwise be a pop-up and a
-        # large download for every user. Actions -> this workflow -> Run workflow ->
-        # tick the box.
+        # Only with the box ticked: every build would otherwise reach users.
+        # Actions -> this workflow -> Run workflow -> tick the box.
         if: github.event_name == 'workflow_dispatch' && inputs.release
         shell: bash
         env:
@@ -317,7 +320,7 @@ jobs:
           downloads=app-releases/downloads/Kazura-Desktop-Setup.exe
           aws s3 cp "desktop/dist/Kazura-Desktop-$VERSION-Setup.exe" "s3://sentencio-public-asset/$downloads" \
             --no-progress --cache-control "no-cache"
-          # Last, because this is the moment installed apps start offering it.
+          # Last, because this is the moment apps on a lower major start offering it.
           aws s3 cp desktop/dist/latest.yml "$dest/latest.yml" --no-progress \
             --cache-control "no-cache" --content-type "text/yaml"
           public=https://sentencio-public-asset.s3.us-east-2.amazonaws.com/app-releases/desktop
