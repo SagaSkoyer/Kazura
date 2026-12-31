@@ -3,11 +3,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useState } from "react";
-import { useLocation } from "wouter";
 import { useAuth } from "@/contexts/AuthContext";
 import { authenticate, type AuthAction } from "@/lib/auth";
 import { SELECTABLE_LANGUAGES } from "@/lib/languages";
-import { Loader2, X } from "lucide-react";
+import { Loader2 } from "lucide-react";
 
 async function saveLanguage(userId: number, language: string): Promise<boolean> {
   try {
@@ -28,7 +27,6 @@ async function saveLanguage(userId: number, language: string): Promise<boolean> 
  *  language yet is asked for the language alone. */
 export function OnboardingModal({ initialAction = "signup" }: { initialAction?: AuthAction }) {
   const { user, login, updateUser } = useAuth();
-  const [, navigate] = useLocation();
   const [action, setAction] = useState<AuthAction>(initialAction);
   const [language, setLanguage] = useState<string | null>(null);
   const [credentials, setCredentials] = useState({ username: "", password: "" });
@@ -73,21 +71,9 @@ export function OnboardingModal({ initialAction = "signup" }: { initialAction?: 
     <div role="dialog" aria-modal="true" aria-labelledby="onboarding-title" className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 sm:p-4">
       <Card className={`w-full ${signingIn ? "sm:max-w-md" : "sm:max-w-2xl"} h-full overflow-y-auto overscroll-contain rounded-none border-0 bg-background shadow-none sm:h-auto sm:max-h-[90vh] sm:rounded-2xl sm:border sm:border-transparent sm:shadow-ui-elevated`}>
         <CardHeader className="pb-3">
-          <div className="flex items-center gap-2">
-            <h2 id="onboarding-title" className="text-lg font-semibold">
-              {signingIn ? "Welcome back" : "Welcome! What language are you studying?"}
-            </h2>
-            {!user && (
-              <button
-                type="button"
-                onClick={() => navigate("/")}
-                aria-label="Close"
-                className="ml-auto flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-ui-surface-hover hover:text-foreground"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            )}
-          </div>
+          <h2 id="onboarding-title" className="text-lg font-semibold">
+            {signingIn ? "Welcome back" : "Welcome! What language are you studying?"}
+          </h2>
         </CardHeader>
 
         <CardContent>
