@@ -579,6 +579,14 @@ they only become selectable: they never move the primary slot.
   selected (`sourceTrackId`), so one engine's answer is never fed to another.
 * **The audio is the track being played** (`state.audioTypeIndex`). On a
   dual-audio file, pick the audio the subtitles were written for first.
+* **The secondary track moves with the primary.** It is not aligned itself: each
+  of its cues takes the shift of the nearest primary cue (`cueShifts`,
+  `shiftCues` in `player.js`), so it is right only if both files started with the
+  same timing error. The result is a copy, `<name> - shifted with primary`; the
+  original stays in the picker. Switching the primary to another method shifts it
+  again for that method, and switching back to the original track undoes it.
+  Another aligned track, and Kazura's own translation (which has no timings), are
+  left alone. A secondary picked after the alignment is not shifted.
 * **The manual timing offset is reset to 0** when the new tracks land: it was
   correcting the old timings.
 * It has its own process, apart from the batch run's, and leaving the video or
