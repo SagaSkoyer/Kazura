@@ -1031,7 +1031,7 @@ Four rules hold it together:
   window by a pixel or more on a scaled display, which silently offsets both
   the undimmed region and the crop.
 - **The site draws the desktop sidebar; the app does the work.** The app's
-  only view is an opaque **title bar** (pin, –, ×, the capture notice); a press
+  only view is an opaque **title bar** (pin, –, □, ×, the capture notice); a press
   anywhere on it that is not an icon moves the window. The page's rectangle
   starts where the bar ends (`BAR_HEIGHT`, `floating-window.js`), so never lay
   the bar over the page and never pad a page of the site to clear it.

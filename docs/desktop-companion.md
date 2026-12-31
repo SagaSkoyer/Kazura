@@ -71,7 +71,7 @@ these pages should take rather than a desktop-only rule.
 ## The window: a bar, and the page below it
 
 The app's one view of its own is the **title bar** (`renderer/controls.*`): the
-pin, minimise, close, and the notice a capture reports into. It is the window's
+pin, minimise, maximise, close, and the notice a capture reports into. It is the window's
 controls, so it is the app's — they have to work whatever the site is showing,
 or failing to show. The site fills everything below it.
 
@@ -159,6 +159,12 @@ which is unreliable inside a child view. Each step sets the whole bounds, with
 the size the drag started at: `setPosition` re-rounds the size on a fractionally
 scaled Windows display, so the window grows as it is dragged. The bounds are
 saved once, when the drag ends.
+
+**The maximise button is `maximize()`, not fullscreen**, so the taskbar stays
+reachable; pressed again it restores. What is saved is always
+`getNormalBounds()`, so a maximized window never overwrites the size it goes back
+to, and the app reopens at that size. Dragging the bar of a maximized window
+pulls it loose at its restored size, under the cursor.
 
 **A site older than this has no buttons.** Its sidebar has no capture buttons
 and no Watch Video, and its Settings is a dialog with no Desktop app group. The

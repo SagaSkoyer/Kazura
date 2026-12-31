@@ -16,7 +16,7 @@
  * companion (the user-agent suffix below). Each press reaches this side as a
  * page message (ipc.js), and this side answers with the app's state
  * (`desktop-state`) and a capture's progress (`desktop-status`). The one view
- * of our own is the bar: the pin, minimise and close, the notice a capture
+ * of our own is the bar: the pin, minimise, maximise and close, the notice a capture
  * reports into, and the handle the window is dragged by — which must work
  * whatever the site is showing, or failing to show. The site's rectangle starts
  * where the bar ends (`layout`), so nothing of the page is ever under it.
@@ -303,6 +303,7 @@ function state() {
   const current = settings.get();
   return {
     alwaysOnTop: current.alwaysOnTop,
+    maximized: Boolean(window && !window.isDestroyed() && window.isMaximized()),
     scheme,
     /* With the OCR Reader open, what is under the bar is the browsed site. */
     sidebarWidth: browseView ? 0 : sidebarWidth,
@@ -397,13 +398,26 @@ function makeSiteTransparent() {
  * window moved by position alone grows as it is dragged. */
 let drag = null;
 
+/* How far the cursor must travel before a press on a maximized window's bar
+ * counts as pulling it loose, so a plain click leaves it maximized. */
+const PULL_LOOSE_PX = 4;
+
 function startDrag() {
   if (!window || window.isDestroyed() || drag) return;
   const cursor = screen.getCursorScreenPoint();
-  const { x, y, width, height } = window.getBounds();
+  let { x, y, width, height } = window.getBounds();
   const timer = setInterval(() => {
     if (!window || window.isDestroyed()) return endDrag();
     const now = screen.getCursorScreenPoint();
+    if (window.isMaximized()) {
+      if (Math.hypot(now.x - cursor.x, now.y - cursor.y) < PULL_LOOSE_PX) return;
+      /* Back to its own size, with the cursor the same share of the way along
+         the bar, or a narrow window would land away from the pointer. */
+      const share = (cursor.x - x) / width;
+      ({ width, height } = window.getNormalBounds());
+      x = Math.round(cursor.x - share * width);
+      window.unmaximize();
+    }
     window.setBounds({ x: x + now.x - cursor.x, y: y + now.y - cursor.y, width, height });
   }, 16);
   /* A pointerup that never arrives must not leave the window glued to the
@@ -453,7 +467,16 @@ function rememberBounds() {
   /* Once at the end of a drag (`endDrag`), not on each of its frames: a settings
      write is a file write and a repaint of everything showing the app's state. */
   if (drag) return;
-  settings.update({ windowBounds: window.getBounds() });
+  /* The restored size, so maximizing never replaces the size to go back to. */
+  settings.update({ windowBounds: window.getNormalBounds() });
+}
+
+/** The bar's maximize button: fill the screen, or go back to the last size.
+ *  Maximized rather than true fullscreen, so the taskbar stays reachable. */
+function toggleMaximize() {
+  if (!window || window.isDestroyed()) return;
+  if (window.isMaximized()) window.unmaximize();
+  else window.maximize();
 }
 
 function chromeView(page) {
@@ -575,6 +598,9 @@ function create({ icon } = {}) {
   window.on('resize', layout);
   window.on('resize', rememberBounds);
   window.on('move', rememberBounds);
+  /* Also reached without the button: Win+Up, or a drag that pulls it loose. */
+  window.on('maximize', sendBarState);
+  window.on('unmaximize', sendBarState);
   window.on('ready-to-show', () => window.show());
   /* A frameless window with nothing of its own loaded never fires
      ready-to-show, so the site's first paint is what shows it. */
@@ -916,6 +942,7 @@ module.exports = {
   setScheme,
   setSidebarWidth,
   setControlsHeight,
+  toggleMaximize,
   startDrag,
   endDrag,
   openSettings,
