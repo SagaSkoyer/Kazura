@@ -74,6 +74,11 @@ number; the first two are set by hand, for each app separately:
 | Desktop | `version` in `desktop/package.json` (its last number is ignored) |
 | Android | `kazuraVersion` in `Android/gradle.properties` |
 
+Settings shows this version under the account row, read from the app's user agent
+(`client/src/lib/client-version.ts`). In a browser it shows the site's own,
+`version` in the root `package.json`, which is set by hand and which nothing
+compares.
+
 **Raising the major is what makes installed apps show the pop-up.** Any other
 release only replaces the file on the Downloads page. The app does the comparing,
 so somebody still on 1.x is offered 2.3 even if 2.3 was a minor release. Never lower

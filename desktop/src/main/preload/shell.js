@@ -18,6 +18,7 @@ function subscribe(channel, handler) {
 contextBridge.exposeInMainWorld('kazura', {
   /* Actions */
   minimize: () => ipcRenderer.send('shell:minimize'),
+  toggleMaximize: () => ipcRenderer.send('shell:toggle-maximize'),
   close: () => ipcRenderer.send('shell:close'),
   setAlwaysOnTop: (value) => ipcRenderer.send('shell:set-always-on-top', Boolean(value)),
   reloadSite: () => ipcRenderer.send('shell:reload-site'),

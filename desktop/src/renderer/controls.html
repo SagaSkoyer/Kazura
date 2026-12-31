@@ -38,6 +38,16 @@
             <path d="M5 12h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
           </svg>
         </button>
+        <!-- One button, two glyphs: controls.css shows the one for what a press
+             does next, from `data-maximized`. -->
+        <button class="icon" id="maximize" type="button" title="Maximize" data-maximized="false">
+          <svg class="icon__maximize" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M5 5h14v14H5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" />
+          </svg>
+          <svg class="icon__restore" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 9h11v11H4zM9 9V4h11v11h-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" />
+          </svg>
+        </button>
         <button class="icon" id="close" type="button" title="Quit Kazura Desktop">
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />

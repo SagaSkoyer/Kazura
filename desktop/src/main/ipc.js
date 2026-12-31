@@ -98,6 +98,7 @@ function register({ onCapture = () => {}, onSettingsChanged = () => {}, onQuit =
     const host = floatingWindow.get();
     if (host && !host.isDestroyed()) host.minimize();
   });
+  ipcMain.on('shell:toggle-maximize', () => floatingWindow.toggleMaximize());
   ipcMain.on('shell:close', () => onQuit());
   ipcMain.on('shell:set-always-on-top', (_event, value) => settings.update({ alwaysOnTop: value }));
   ipcMain.on('shell:reload-site', () => floatingWindow.reloadSite());

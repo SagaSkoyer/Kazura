@@ -135,7 +135,7 @@ if (!protocol) {
     const input = findInput();
     if (!input) {
       if (Date.now() - startedAt > COMPAT_DEADLINE_MS) {
-        reportFailure('The Quick Reader did not appear — sign in to Kazura and capture again.');
+        reportFailure('Quick Translate did not appear — sign in to Kazura and capture again.');
         return;
       }
       setTimeout(() => deliverByDom(text, autoParse, startedAt), COMPAT_RETRY_MS);
@@ -155,7 +155,7 @@ if (!protocol) {
         return;
       }
       if (Date.now() - startedAt > COMPAT_DEADLINE_MS) {
-        reportFailure('The text was placed in the Quick Reader but Parse could not be pressed.');
+        reportFailure('The text was placed in Quick Translate but Parse could not be pressed.');
         return;
       }
       setTimeout(() => press(attempt + 1), COMPAT_RETRY_MS);

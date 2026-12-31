@@ -16,7 +16,7 @@
  * companion (the user-agent suffix below). Each press reaches this side as a
  * page message (ipc.js), and this side answers with the app's state
  * (`desktop-state`) and a capture's progress (`desktop-status`). The one view
- * of our own is the bar: the pin, minimise and close, the notice a capture
+ * of our own is the bar: the pin, minimise, maximise and close, the notice a capture
  * reports into, and the handle the window is dragged by — which must work
  * whatever the site is showing, or failing to show. The site's rectangle starts
  * where the bar ends (`layout`), so nothing of the page is ever under it.
@@ -129,6 +129,9 @@ let scheme = 'mono';
 /* The site's sidebar, in DIP: where the bar changes from the sidebar's colour
  * to the page's. Reported by the site preload; 0 with no sidebar showing. */
 let sidebarWidth = 0;
+/* Whether the page has asked for fullscreen (the document reader, a comic).
+ * The bar goes away for as long as it holds; Esc or the page's button ends it. */
+let siteFullscreen = false;
 
 /* Where each kind of capture is read. The value is the site route, and the
  * host message type the page listens for — see `src/shared/messages.js`. */
@@ -161,15 +164,21 @@ function isSiteUrl(url) {
  * Layout
  * ------------------------------------------------------------------ */
 
+/** The bar's height as laid out: none while the page is fullscreen. */
+function barHeight() {
+  return siteFullscreen ? 0 : BAR_HEIGHT;
+}
+
 /** The height below the bar, in DIP: what the site, or the two panes, share. */
 function paneAreaHeight() {
-  return Math.max(0, window.getContentBounds().height - BAR_HEIGHT);
+  return Math.max(0, window.getContentBounds().height - barHeight());
 }
 
 /* Bounds are in DIP, the same units getContentBounds reports, so no scale
  * factor enters into it. */
 function layout() {
   if (!window || window.isDestroyed() || !siteView) return;
+  const bar = barHeight();
   const { width, height: windowContent } = window.getContentBounds();
   /* Everything below the bar, which is all either pane may use. */
   const height = paneAreaHeight();
@@ -187,21 +196,22 @@ function layout() {
     ? splitPanes(height, splitWant, MIN_READER_PX)
     : { reader: height, browse: 0, fraction: 1 };
   if (overlay && browseView && panes.browse > 0) {
-    siteView.setBounds({ x: 0, y: BAR_HEIGHT, width, height });
+    siteView.setBounds({ x: 0, y: bar, width, height });
   } else {
-    siteView.setBounds({ x: 0, y: BAR_HEIGHT + panes.browse, width, height: panes.reader });
+    siteView.setBounds({ x: 0, y: bar + panes.browse, width, height: panes.reader });
   }
   if (browseView) {
     /* A pane with no height is not given a zero-sized rectangle: the reader
        asked for the whole window, so the view steps out of the way entirely. */
     setViewVisible(browseView, panes.browse > 0);
-    browseView.setBounds({ x: 0, y: BAR_HEIGHT, width, height: Math.max(0, panes.browse) });
+    browseView.setBounds({ x: 0, y: bar, width, height: Math.max(0, panes.browse) });
   }
   if (paneView) {
     setViewVisible(paneView, paneShown);
     const left = Math.round(paneLeft * width);
-    paneView.setBounds({ x: left, y: BAR_HEIGHT, width: width - left, height });
+    paneView.setBounds({ x: left, y: bar, width: width - left, height });
   }
+  setViewVisible(controlsView, !siteFullscreen);
   /* A view blocks clicks and the wheel across its whole rectangle, transparent
      or not, so this one is only ever taller than the bar while a long notice
      needs it to be. */
@@ -303,6 +313,7 @@ function state() {
   const current = settings.get();
   return {
     alwaysOnTop: current.alwaysOnTop,
+    maximized: Boolean(window && !window.isDestroyed() && window.isMaximized()),
     scheme,
     /* With the OCR Reader open, what is under the bar is the browsed site. */
     sidebarWidth: browseView ? 0 : sidebarWidth,
@@ -397,13 +408,26 @@ function makeSiteTransparent() {
  * window moved by position alone grows as it is dragged. */
 let drag = null;
 
+/* How far the cursor must travel before a press on a maximized window's bar
+ * counts as pulling it loose, so a plain click leaves it maximized. */
+const PULL_LOOSE_PX = 4;
+
 function startDrag() {
   if (!window || window.isDestroyed() || drag) return;
   const cursor = screen.getCursorScreenPoint();
-  const { x, y, width, height } = window.getBounds();
+  let { x, y, width, height } = window.getBounds();
   const timer = setInterval(() => {
     if (!window || window.isDestroyed()) return endDrag();
     const now = screen.getCursorScreenPoint();
+    if (window.isMaximized()) {
+      if (Math.hypot(now.x - cursor.x, now.y - cursor.y) < PULL_LOOSE_PX) return;
+      /* Back to its own size, with the cursor the same share of the way along
+         the bar, or a narrow window would land away from the pointer. */
+      const share = (cursor.x - x) / width;
+      ({ width, height } = window.getNormalBounds());
+      x = Math.round(cursor.x - share * width);
+      window.unmaximize();
+    }
     window.setBounds({ x: x + now.x - cursor.x, y: y + now.y - cursor.y, width, height });
   }, 16);
   /* A pointerup that never arrives must not leave the window glued to the
@@ -453,7 +477,16 @@ function rememberBounds() {
   /* Once at the end of a drag (`endDrag`), not on each of its frames: a settings
      write is a file write and a repaint of everything showing the app's state. */
   if (drag) return;
-  settings.update({ windowBounds: window.getBounds() });
+  /* The restored size, so maximizing never replaces the size to go back to. */
+  settings.update({ windowBounds: window.getNormalBounds() });
+}
+
+/** The bar's maximize button: fill the screen, or go back to the last size.
+ *  Maximized rather than true fullscreen, so the taskbar stays reachable. */
+function toggleMaximize() {
+  if (!window || window.isDestroyed()) return;
+  if (window.isMaximized()) window.unmaximize();
+  else window.maximize();
 }
 
 function chromeView(page) {
@@ -575,6 +608,9 @@ function create({ icon } = {}) {
   window.on('resize', layout);
   window.on('resize', rememberBounds);
   window.on('move', rememberBounds);
+  /* Also reached without the button: Win+Up, or a drag that pulls it loose. */
+  window.on('maximize', sendBarState);
+  window.on('unmaximize', sendBarState);
   window.on('ready-to-show', () => window.show());
   /* A frameless window with nothing of its own loaded never fires
      ready-to-show, so the site's first paint is what shows it. */
@@ -588,6 +624,7 @@ function create({ icon } = {}) {
     controlsView = null;
     controlsReady = false;
     siteTransparent = false;
+    siteFullscreen = false;
     if (paneView && !paneView.webContents.isDestroyed()) paneView.webContents.close();
     paneView = null;
     paneShown = false;
@@ -607,12 +644,26 @@ function create({ icon } = {}) {
     shell.openExternal(url);
   });
 
-  /* Nothing the Quick Reader does needs a permission — it plays audio, which
-     does not ask — so the safe default is to refuse and to be told when that
-     assumption stops holding. */
-  siteView.webContents.session.setPermissionRequestHandler((_contents, permission, callback) => {
+  /* The site needs one permission, fullscreen, for the document reader and
+     Comics. Everything else is refused, and logged so that we are told when
+     that assumption stops holding. */
+  siteView.webContents.session.setPermissionRequestHandler((contents, permission, callback) => {
+    if (permission === 'fullscreen' && siteView && contents === siteView.webContents && isSiteUrl(contents.getURL())) {
+      callback(true);
+      return;
+    }
     console.warn('[site] denied permission request: %s', permission);
     callback(false);
+  });
+
+  /* Electron makes the window itself fullscreen; what is ours is the bar. */
+  siteView.webContents.on('enter-html-full-screen', () => {
+    siteFullscreen = true;
+    layout();
+  });
+  siteView.webContents.on('leave-html-full-screen', () => {
+    siteFullscreen = false;
+    layout();
   });
 
   /* The moment there is a document, anything held goes to it. */
@@ -916,6 +967,7 @@ module.exports = {
   setScheme,
   setSidebarWidth,
   setControlsHeight,
+  toggleMaximize,
   startDrag,
   endDrag,
   openSettings,

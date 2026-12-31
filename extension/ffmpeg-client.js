@@ -23,7 +23,6 @@ const ffPending = new Map();
 // Which File is currently mounted, so repeated jobs on one video don't re-mount.
 let ffMountedFile = null;
 let ffMountedPath = "";
-let ffProgressCb = null;
 
 function ffmpegSupported() {
   return typeof Worker === "function" && typeof WebAssembly === "object";
@@ -41,7 +40,7 @@ function ffmpegWorker() {
       return;
     }
     if (data.type === "progress") {
-      if (ffProgressCb) ffProgressCb(Math.max(0, Math.min(1, data.ratio)));
+      ffPending.get(data.id)?.onProgress?.(Math.max(0, Math.min(1, data.ratio)));
       return;
     }
     const entry = ffPending.get(data.id);
@@ -61,11 +60,11 @@ function ffmpegWorker() {
   return ffWorker;
 }
 
-function ffSend(msg, transfer) {
+function ffSend(msg, onProgress) {
   const id = ++ffSeq;
   return new Promise((resolve, reject) => {
-    ffPending.set(id, { resolve, reject });
-    ffmpegWorker().postMessage({ ...msg, id }, transfer || []);
+    ffPending.set(id, { resolve, reject, onProgress });
+    ffmpegWorker().postMessage({ ...msg, id });
   });
 }
 
@@ -148,21 +147,16 @@ async function ffmpegExtractAllSubtitles(file, typeIndexes, onProgress) {
   for (const { typeIndex, out } of outputs) {
     args.push("-map", `0:s:${typeIndex}`, "-c:s", "srt", out);
   }
-  ffProgressCb = onProgress || null;
-  try {
-    const r = await ffSend({ type: "run", args, read: outputs.map((o) => o.out), timeoutMs: 300000 });
-    const result = {};
-    for (const { typeIndex, out } of outputs) {
-      const bytes = r.files[out];
-      // One stream failing to produce output (a codec quirk ffmpeg accepted at
-      // probe time but chokes on here) must not lose the others — the caller
-      // marks that one track's extraction as failed and moves on.
-      result[typeIndex] = bytes && bytes.length ? new TextDecoder("utf-8").decode(bytes) : null;
-    }
-    return result;
-  } finally {
-    ffProgressCb = null;
+  const r = await ffSend({ type: "run", args, read: outputs.map((o) => o.out), timeoutMs: 300000 }, onProgress);
+  const result = {};
+  for (const { typeIndex, out } of outputs) {
+    const bytes = r.files[out];
+    // One stream failing to produce output (a codec quirk ffmpeg accepted at
+    // probe time but chokes on here) must not lose the others — the caller
+    // marks that one track's extraction as failed and moves on.
+    result[typeIndex] = bytes && bytes.length ? new TextDecoder("utf-8").decode(bytes) : null;
   }
+  return result;
 }
 
 // Longest clip we will cut. mining.js caps a cue at MINE_AUDIO_MAX (20s) and may
@@ -187,30 +181,25 @@ async function ffmpegClipAudio(file, start, end, onProgress, audioTypeIndex = 0)
   const track = Math.max(0, Number(audioTypeIndex) || 0);
   const path = await ffmpegMount(file);
   const out = "mined-audio.wav";
-  ffProgressCb = onProgress || null;
-  try {
-    const r = await ffSend({
-      type: "run",
-      args: [
-        "-hide_banner", "-y",
-        "-ss", from.toFixed(3),
-        "-i", path,
-        "-t", duration.toFixed(3),
-        "-map", `0:a:${track}`,
-        "-vn", "-ac", "1", "-ar", "24000",
-        "-c:a", "pcm_s16le", out,
-      ],
-      read: [out],
-      timeoutMs: 120000,
-    });
-    const bytes = r.files[out];
-    if (!bytes || !bytes.length) {
-      throw new Error(`audio clip produced no output (ffmpeg exit ${r.code})`);
-    }
-    return new Blob([bytes], { type: "audio/wav" });
-  } finally {
-    ffProgressCb = null;
+  const r = await ffSend({
+    type: "run",
+    args: [
+      "-hide_banner", "-y",
+      "-ss", from.toFixed(3),
+      "-i", path,
+      "-t", duration.toFixed(3),
+      "-map", `0:a:${track}`,
+      "-vn", "-ac", "1", "-ar", "24000",
+      "-c:a", "pcm_s16le", out,
+    ],
+    read: [out],
+    timeoutMs: 120000,
+  }, onProgress);
+  const bytes = r.files[out];
+  if (!bytes || !bytes.length) {
+    throw new Error(`audio clip produced no output (ffmpeg exit ${r.code})`);
   }
+  return new Blob([bytes], { type: "audio/wav" });
 }
 
 // Extract the full audio track as low-bitrate mono AAC, for local-video "Create
@@ -220,23 +209,18 @@ async function ffmpegExtractAudioForTranscription(file, audioTypeIndex, onProgre
   const track = Math.max(0, Number(audioTypeIndex) || 0);
   const path = await ffmpegMount(file);
   const out = "speech.m4a";
-  ffProgressCb = onProgress || null;
-  try {
-    const args = [
-      "-hide_banner", "-y", "-i", path,
-      "-map", `0:a:${track}`,
-      "-vn", "-ac", "1", "-ar", "16000", "-b:a", "32k", "-c:a", "aac",
-      out,
-    ];
-    const r = await ffSend({ type: "run", args, read: [out], timeoutMs: 20 * 60 * 1000 });
-    const bytes = r.files[out];
-    if (!bytes || !bytes.length) {
-      throw new Error(`audio extraction produced no output (ffmpeg exit ${r.code})`);
-    }
-    return new Blob([bytes], { type: "audio/mp4" });
-  } finally {
-    ffProgressCb = null;
+  const args = [
+    "-hide_banner", "-y", "-i", path,
+    "-map", `0:a:${track}`,
+    "-vn", "-ac", "1", "-ar", "16000", "-b:a", "32k", "-c:a", "aac",
+    out,
+  ];
+  const r = await ffSend({ type: "run", args, read: [out], timeoutMs: 20 * 60 * 1000 }, onProgress);
+  const bytes = r.files[out];
+  if (!bytes || !bytes.length) {
+    throw new Error(`audio extraction produced no output (ffmpeg exit ${r.code})`);
   }
+  return new Blob([bytes], { type: "audio/mp4" });
 }
 
 // ---------- audio track selection / container fixing ----------
@@ -245,6 +229,19 @@ async function ffmpegExtractAudioForTranscription(file, audioTypeIndex, onProgre
 // transcoded, which is far slower, so the caller is told which it's in for.
 const MP4_OK_VIDEO = ["h264", "avc", "hevc", "h265", "mpeg4", "av1"];
 const MP4_OK_AUDIO = ["aac", "mp3", "ac3", "eac3", "alac"];
+
+// Whether this browser can decode an audio codec, by ffmpeg's name for it.
+// Chrome and Electron ship no Dolby, DTS or ALAC decoder: such a track is absent
+// from `video.audioTracks`, and copied into an mp4 it plays as silence.
+const FF_AUDIO_MP4_IDS = { ac3: "ac-3", eac3: "ec-3", alac: "alac" };
+const FF_AUDIO_ALWAYS = /^(aac|mp3|flac|opus|vorbis|pcm_)/;
+
+function ffmpegBrowserPlaysAudio(codec) {
+  const c = (codec || "").toLowerCase();
+  if (FF_AUDIO_ALWAYS.test(c)) return true;
+  const mp4Id = FF_AUDIO_MP4_IDS[c.match(/^\w+/)?.[0]];
+  return !!mp4Id && document.createElement("video").canPlayType(`audio/mp4; codecs="${mp4Id}"`) !== "";
+}
 
 function ffCodecAllowed(codec, list) {
   const c = (codec || "").toLowerCase();
@@ -256,7 +253,7 @@ function ffmpegPlanRemux(file, probe, audioTypeIndex) {
   const v = probe.video[0];
   const a = probe.audio[audioTypeIndex];
   const copyVideo = v ? ffCodecAllowed(v.codec, MP4_OK_VIDEO) : false;
-  const copyAudio = a ? ffCodecAllowed(a.codec, MP4_OK_AUDIO) : false;
+  const copyAudio = a ? ffCodecAllowed(a.codec, MP4_OK_AUDIO) && ffmpegBrowserPlaysAudio(a.codec) : false;
   return {
     tooLarge: file.size > FFMPEG_REMUX_MAX_BYTES,
     copyVideo,
@@ -285,25 +282,20 @@ async function ffmpegRemuxWithAudio(file, probe, audioTypeIndex, onProgress) {
 
   const path = await ffmpegMount(file);
   const out = "remux.mp4";
-  ffProgressCb = onProgress || null;
-  try {
-    const args = [
-      "-hide_banner", "-y", "-i", path,
-      "-map", "0:v:0",
-      "-map", `0:a:${audioTypeIndex}`,
-      "-c:v", plan.copyVideo ? "copy" : "libx264",
-      "-c:a", plan.copyAudio ? "copy" : "aac",
-      // Needed for mp4 to be seekable from a blob URL without a full download.
-      "-movflags", "+faststart",
-      out,
-    ];
-    const r = await ffSend({ type: "run", args, read: [out], timeoutMs: 30 * 60 * 1000 });
-    const bytes = r.files[out];
-    if (!bytes || !bytes.length) {
-      throw new Error(`remux produced no output (ffmpeg exit ${r.code})`);
-    }
-    return new Blob([bytes], { type: "video/mp4" });
-  } finally {
-    ffProgressCb = null;
+  const args = [
+    "-hide_banner", "-y", "-i", path,
+    "-map", "0:v:0",
+    "-map", `0:a:${audioTypeIndex}`,
+    "-c:v", plan.copyVideo ? "copy" : "libx264",
+    "-c:a", plan.copyAudio ? "copy" : "aac",
+    // Needed for mp4 to be seekable from a blob URL without a full download.
+    "-movflags", "+faststart",
+    out,
+  ];
+  const r = await ffSend({ type: "run", args, read: [out], timeoutMs: 30 * 60 * 1000 }, onProgress);
+  const bytes = r.files[out];
+  if (!bytes || !bytes.length) {
+    throw new Error(`remux produced no output (ffmpeg exit ${r.code})`);
   }
+  return new Blob([bytes], { type: "video/mp4" });
 }

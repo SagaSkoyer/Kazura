@@ -711,29 +711,23 @@
 .smce__format-btn:hover { background: color-mix(in srgb, var(--ui-text-primary) 8%, var(--ui-surface-hover)); }
 /* The Sentence translation field's only extra control — swaps between the
    subtitle track's own translation and the AI one, when a track translation
-   exists at all (card.sentenceTranslationTrack). Same 26px box as the format
-   buttons it sits beside, so it reads as part of the same toolbar. -track
-   marks which of the two is currently showing. */
+   exists at all (card.sentenceTranslationTrack). A bare arrow beside the label
+   rather than a box in the format toolbar, because it is not a format; it
+   shares the format buttons' resting opacity. */
+.smce__swap-label { display: inline-flex; align-items: center; gap: 6px; }
 .smce__source-btn {
-  width: 26px;
   height: 26px;
   display: inline-grid;
   place-items: center;
   padding: 0;
-  border-radius: 5px;
-  background: var(--ui-surface-hover);
+  border: 0;
+  background: transparent;
   color: var(--smce-text);
   cursor: pointer;
-  border: 0;
+  opacity: 0.4;
 }
-.smce__source-btn:hover { background: color-mix(in srgb, var(--ui-text-primary) 8%, var(--ui-surface-hover)); }
-/* The active state is a pressed-in version of the same neutral box, not an
-   accent colour: this button sits in the format toolbar and has to read as
-   one of those buttons. --smce-accent is the primary action's colour (Send
-   card), and spending it on a two-way source toggle made the toolbar look
-   like it held a call to action. */
-.smce__source-btn.-track { background: rgba(255,255,255,0.12); color: var(--smce-text); }
-.smce__source-btn.-track:hover { background: rgba(255,255,255,0.18); }
+.smce__source-btn:hover { opacity: 0.7; }
+.smce__source-btn:focus-visible { opacity: 1; }
 .smce__field input,
 .smce__rich {
   width: 100%;

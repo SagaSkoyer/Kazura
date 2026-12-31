@@ -72,6 +72,7 @@ const DEFAULT_SETTINGS = Object.freeze({
     saveSubtitles: false,
     condensedAudio: false,
     condensedPadding: 0.5,
+    useGpu: false,
   }),
 
   /* Remembered across restarts. null until the window has been placed once. */
@@ -192,6 +193,7 @@ function asAligner(value) {
     condensedPadding: Number.isFinite(input.condensedPadding)
       ? Math.min(10, Math.max(0, input.condensedPadding))
       : d.condensedPadding,
+    useGpu: asBoolean(input.useGpu, d.useGpu),
   };
 }
 

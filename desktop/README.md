@@ -30,7 +30,7 @@ front page a browser gets (`client/src/pages/login.tsx`). Sign in once, in the
 window, and the session persists across restarts.
 
 Default hotkeys, all changeable on the Settings page's **Desktop app** group (the
-sidebar's capture buttons print their own):
+sidebar's capture buttons, behind the chevron at its foot, show their own on hover):
 
 | | |
 |---|---|
@@ -50,6 +50,7 @@ npm start                 # that UI, against the live server
 npm test                  # pure modules — runs anywhere, any Node
 npm run test:electron     # needs a display: xvfb-run -a npm run test:electron
 npm run test:site         # needs a display and openssl
+npm run test:audio        # needs a display: audio track switching, by ear
 npm run dist              # the .exe — Windows only
 ```
 
@@ -68,7 +69,7 @@ control in the Settings panel; restart the app after editing the file.
 | `src/main/ocr/` | the engines — `lens.js` (protobuf to Google Lens), `windows-ocr.js`, `protobuf.js`, and the registry — plus `lens-relay.js`, which posts the Comics page's own Lens requests and hands the bytes back |
 | `src/main/site-bundle.js` + `shared/site-paths.js` | the site's UI, answered from the app's own files at kazura.io's address |
 | `src/main/updates.js` | the "new version available" state behind the site's pop-up |
-| `src/main/floating-window.js` + `renderer/controls.*` | the title bar (pin, –, ×, notice; it drags the window), the embedded site below it, the text bridge |
+| `src/main/floating-window.js` + `renderer/controls.*` | the title bar (pin, –, □, ×, notice; it drags the window), the embedded site below it, the text bridge |
 | `src/main/ipc.js` | every IPC channel, shared with the integration test |
 | `src/main/extension-host.js` + `preload/extension.js` + `extension-storage.js` | the `chrome.*` adapter that runs `extension/player.html` and its background as-is |
 | `src/main/aligner.js` + `preload/aligner.js` + `renderer/aligner.*` | the Bulk Align Subtitles view, in the site's main pane — folders in, retimed videos out |

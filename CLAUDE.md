@@ -1031,7 +1031,7 @@ Four rules hold it together:
   window by a pixel or more on a scaled display, which silently offsets both
   the undimmed region and the crop.
 - **The site draws the desktop sidebar; the app does the work.** The app's
-  only view is an opaque **title bar** (pin, –, ×, the capture notice); a press
+  only view is an opaque **title bar** (pin, –, □, ×, the capture notice); a press
   anywhere on it that is not an icon moves the window. The page's rectangle
   starts where the bar ends (`BAR_HEIGHT`, `floating-window.js`), so never lay
   the bar over the page and never pad a page of the site to clear it.
@@ -1511,7 +1511,9 @@ video, retimes it against that video's audio and muxes it back in.
 arguments, same `0`/`1`/`2` engine encoding, same condensed-audio technique, so
 a subtitle aligned in the app and one aligned by that `run.bat` get the same
 timings — change one and change the other in the same commit. That repo is
-outside this one, so nothing enforces it.
+outside this one, so nothing enforces it. **`run_autosubsync` is ahead of it**: it
+fits on the spoken cues alone and keeps an answer autosubsync calls a low fit
+(its exit 1), so do not "restore" the exit-code check.
 
 **The track names and their order are the app's own**, deliberately not the
 retimer's: `Aligned (method 1)` is ffsubsync, `(method 2)` alass, `(method 3)`
@@ -1637,6 +1639,10 @@ on it; hub 2.0 dropped it, so without both the install succeeds and the first
 transcription fails). `desktop/python/` is an `extraResources` entry rather than
 part of `files`, because the script is read by an external `python.exe` and an
 asar is one opaque file to every other process.
+
+**The CUDA libraries are not in that file.** They are 1.3 GB, so they live in
+`requirements-gpu.txt` and are installed only by a run with **Use graphics card**
+on (Advanced, off by default). Never merge the two lists.
 
 ## Anki note types are versioned — never edit a released one in place
 

@@ -35,7 +35,7 @@ const state = {
   videoName: "",
   // Every subtitle source the user can choose between, whatever its origin:
   //   { id, label, kind: "file" | "embedded" | "generated" | "aligned" |
-  //     "translated" | "kazura",
+  //     "translated" | "shifted" | "kazura",
   //     lang, cues:[{start,end,text}], parsed:[], inFlight:Set }
   // `parsed` is index-aligned with `cues` and filled in lazily by piece 4.
   // The "kazura" entry is a pseudo-track with no cues of its own — it
@@ -54,12 +54,24 @@ const state = {
   // finally lands. Empty when nothing is being filled.
   pendingPrimaryId: "",
   pendingSecondaryId: "",
-  // Audio tracks. Chrome never shipped HTMLMediaElement.audioTracks, so these
-  // come from an ffmpeg.wasm probe of the file (see probeWithFfmpeg) rather than
-  // from the media element. `audioTypeIndex` is ffmpeg's per-kind ordinal, i.e.
+  // The pending secondary track to retime with the primary once its cues are
+  // in, because the align button landed first. See shiftSecondaryWithPrimary.
+  shiftSecondaryOnLoad: "",
+  // Audio tracks, from an ffmpeg.wasm probe of the file (see probeWithFfmpeg)
+  // rather than from the media element: Chrome keeps HTMLMediaElement.audioTracks
+  // behind a flag, and lists only what it can decode where the flag is on. `audioTypeIndex` is ffmpeg's per-kind ordinal, i.e.
   // the N in `-map 0:a:N`.
   audioTracks: [],
   audioTypeIndex: 0,
+  // The element's own tracks as ffmpeg ordinals, when the browser can switch
+  // them itself (see nativeAudioTrackMap). Null: switching means a remux.
+  nativeAudioMap: null,
+  // Picked while paused, applied by the next `play` (see tryNativeAudioSwitch).
+  nativeAudioPending: null,
+  // A remux for another audio track is running.
+  audioSwitching: false,
+  // The original file would not play, so it cannot be switched back to.
+  originalUnplayable: false,
   // What the probe found, kept so remux planning doesn't have to re-probe.
   probe: null,
   probeState: "idle", // idle | running | done | failed | unsupported
@@ -268,7 +280,7 @@ const DEFAULT_OPTS = {
   // Manual subtitle/audio sync correction, in milliseconds. Positive delays
   // the subtitles (they appear later relative to the video); negative
   // advances them. Alt+Left/Alt+Right nudge this by 100ms during playback
-  // (see onCueHotkey), and the cog's Timing row also edits it
+  // (see onCueHotkey), and the cog's Shift subtitles row also edits it
   // directly. Local-only and NOT one of the keys the streaming card shares
   // through `kazura_player_opts` (see the storage.onChanged listener
   // below) — a mistimed .srt is a property of the file the user dropped into
@@ -797,7 +809,7 @@ function trackById(id) {
 // Kazura pseudo-track can never be primary — it IS a translation.
 function primaryTrack() {
   const t = trackById(state.primaryId);
-  return t && t.kind !== "kazura" && t.kind !== "translated" ? t : null;
+  return t && !["kazura", "translated", "shifted"].includes(t.kind) ? t : null;
 }
 
 // A real cue-bearing secondary track, or null when the secondary slot is empty
@@ -847,7 +859,7 @@ function trackTranslationForCue(cueIdx, cue) {
 // selection — so they qualify on being extractable rather than on having cues.
 function selectablePrimaryTracks() {
   return state.subTracks.filter((t) => {
-    if (t.kind === "kazura" || t.kind === "translated") return false;
+    if (t.kind === "kazura" || t.kind === "translated" || t.kind === "shifted") return false;
     if (t.kind === "embedded") return !!t.extractable;
     return t.cues.length > 0 || !!t.generating;
   });
@@ -1611,8 +1623,13 @@ async function loadVideo(file, tracks) {
   state.secondaryId = NO_TRACK_ID;
   state.pendingPrimaryId = "";
   state.pendingSecondaryId = "";
+  state.shiftSecondaryOnLoad = "";
   state.audioTracks = [];
   state.audioTypeIndex = 0;
+  state.nativeAudioMap = null;
+  state.nativeAudioPending = null;
+  state.audioSwitching = false;
+  state.originalUnplayable = false;
   state.probe = null;
   state.probeState = "idle";
   state.probeError = "";
@@ -1663,7 +1680,8 @@ function dropMissingTrackChoices() {
 /* Point the primary slot at a track and drop everything keyed to the old one.
  * Split out of setPrimaryTrack because the failure path has to hand the slot
  * back the same way it was taken. */
-function commitPrimaryTrack(id) {
+function commitPrimaryTrack(id, { aligned = false } = {}) {
+  const previousId = state.primaryId;
   state.primaryId = id;
   // Different track means different text and possibly a different language, so
   // every cached parse is stale.
@@ -1672,6 +1690,7 @@ function commitPrimaryTrack(id) {
   activePrimaryIdx = -1;
   activePrimaryParse = null;
   parseAnchorIdx = 0;
+  followPrimaryTiming(previousId, aligned);
   // Never leave both slots pointing at the same track.
   if (state.secondaryId === id) state.secondaryId = NO_TRACK_ID;
   const secondary = trackById(state.secondaryId);
@@ -1839,6 +1858,8 @@ async function generateSecondarySubtitles() {
     }
 
     state.secondaryId = translated.id;
+    // The align button may have moved the primary on while this was translating.
+    shiftSecondaryWithPrimary();
     // Same footnote the YouTube card shows: a cue the server could not align,
     // or whose translation it rejected as carrying the neighbouring cue's line,
     // arrives null and paints as a blank line. Say so rather than let it read
@@ -2001,6 +2022,89 @@ function cuesToSrt(cues) {
     `${i + 1}\n${stamp(cue.start)} --> ${stamp(cue.end)}\n${cue.text}\n`).join("\n");
 }
 
+/* The secondary track moves with the primary: each of its cues takes the shift
+ * of the primary cue nearest to it in the old timings. Per cue rather than one
+ * number for the file, because the engines also stretch a track and move its
+ * parts by different amounts.
+ */
+const SHIFTED_TRACK_ID = "shifted";
+
+// [{ start, end, shift }] in the old timings, one per primary cue.
+function cueShifts(before, after) {
+  const pair = (from, to) => ({ start: from.start, end: from.end, shift: to.start - from.start });
+  if (before.length === after.length) return before.map((cue, i) => pair(cue, after[i]));
+  // An engine may drop cues, usually those pushed before the start of the
+  // video, so match by text from the end.
+  const shifts = [];
+  let i = before.length - 1;
+  for (let j = after.length - 1; j >= 0; j--) {
+    let k = i;
+    while (k >= 0 && before[k].text !== after[j].text) k--;
+    if (k < 0) continue;
+    shifts.unshift(pair(before[k], after[j]));
+    i = k - 1;
+  }
+  return shifts;
+}
+
+function shiftCues(cues, shifts) {
+  const gap = (s, t) => (t < s.start ? s.start - t : Math.max(0, t - s.end));
+  let at = 0;
+  return cues.map((cue) => {
+    const mid = (cue.start + cue.end) / 2;
+    while (at + 1 < shifts.length && shifts[at + 1].start <= mid) at++;
+    while (at > 0 && shifts[at].start > mid) at--;
+    const next = shifts[at + 1];
+    const { shift } = next && gap(next, mid) < gap(shifts[at], mid) ? next : shifts[at];
+    return { ...cue, start: Math.max(0, cue.start + shift), end: cue.end + shift };
+  }).filter((cue) => cue.end > cue.start).sort((a, b) => a.start - b.start);
+}
+
+// Swap the secondary track for a copy retimed as the aligned primary was. The
+// original stays in the picker. Does nothing when there is nothing to shift.
+function shiftSecondaryWithPrimary() {
+  const primary = primaryTrack();
+  const source = primary?.kind === "aligned" ? trackById(primary.sourceTrackId) : null;
+  const track = secondaryTrack();
+  if (!source || !track?.cues.length || track.id === source.id) return;
+  if (track.kind === "aligned" || track.kind === "shifted") return;
+  if (track.kind === "translated" && track.sourceTrackId !== source.id) return;
+  const shifts = cueShifts(source.cues, primary.cues);
+  if (!shifts.length) return;
+
+  const tracks = state.subTracks.filter((t) => t.id !== SHIFTED_TRACK_ID);
+  tracks.splice(tracks.indexOf(track) + 1, 0, {
+    id: SHIFTED_TRACK_ID,
+    kind: "shifted",
+    label: `${trackDisplayName(track).name} - shifted with primary`,
+    lang: track.lang,
+    cues: shiftCues(track.cues, shifts),
+    parsed: [],
+    inFlight: new Set(),
+    sourceTrackId: track.id,
+  });
+  state.subTracks = tracks;
+  state.secondaryId = SHIFTED_TRACK_ID;
+}
+
+/* The primary slot has just moved. A shifted secondary belongs to the primary
+ * it was shifted for, so it goes back to its original and is shifted again if
+ * the new primary is an aligned track too. An unshifted one is only moved by
+ * the align button (`aligned`), or by going from the original track to its
+ * aligned copy: picking an original by hand is respected otherwise. */
+function followPrimaryTiming(previousId, aligned) {
+  const shifted = trackById(SHIFTED_TRACK_ID);
+  const wasShifted = !!shifted && state.secondaryId === SHIFTED_TRACK_ID;
+  if (shifted) {
+    state.subTracks = state.subTracks.filter((t) => t !== shifted);
+    if (wasShifted) state.secondaryId = trackById(shifted.sourceTrackId) ? shifted.sourceTrackId : NO_TRACK_ID;
+  }
+  const primary = primaryTrack();
+  if (aligned || wasShifted || (previousId && previousId === primary?.sourceTrackId)) {
+    shiftSecondaryWithPrimary();
+  }
+}
+
 // Leaving the video abandons its run.
 function cancelAlign() {
   if (!alignRun) return;
@@ -2067,7 +2171,9 @@ async function alignPrimarySubtitles() {
     state.pendingPrimaryId = "";
     // The manual offset corrected the old timings and would now undo the new.
     if (opts.subOffsetMs) setSubOffsetMs(0);
-    commitPrimaryTrack(id);
+    // Still loading: it is shifted when its cues arrive.
+    state.shiftSecondaryOnLoad = state.pendingSecondaryId;
+    commitPrimaryTrack(id, { aligned: true });
   };
 
   try {
@@ -2136,6 +2242,7 @@ async function probeWithFfmpeg(file) {
       codec: a.codec,
     }));
     state.probeState = "done";
+    readNativeAudioTracks();
 
     // Register each embedded subtitle track. All of them are pulled out
     // together in one ffmpeg pass below (ensureAllEmbeddedSubtitles) rather
@@ -2281,7 +2388,13 @@ async function fillEmbeddedTrackInBackground(track, slot, previousId) {
   }
 
   if (isPrimary) commitPrimaryTrack(id);
-  else commitSecondaryTrack(id);
+  else {
+    const shift = state.shiftSecondaryOnLoad === id;
+    state.shiftSecondaryOnLoad = "";
+    state.secondaryId = id;
+    if (shift) shiftSecondaryWithPrimary();
+    commitSecondaryTrack(state.secondaryId);
+  }
 }
 
 /* Start the background fill for whichever slot is already pointing at an
@@ -2430,47 +2543,182 @@ function collectEmbeddedTextTracks(video) {
   return changed;
 }
 
-// If the browser DOES expose audio tracks (Safari), switching is free and no
-// remux is needed. Returns true when it handled the switch.
-function tryNativeAudioSwitch(typeIndex) {
+// ---------- audio tracks ----------
+//
+// Two ways to change track. Where the browser exposes `video.audioTracks` (the
+// desktop app turns it on in extension-host.js) the element switches in place, at
+// once and at any file size. Everywhere else, and for a track the browser cannot
+// decode or does not list, the file is remuxed with the chosen track.
+
+// Which ffmpeg audio stream each of the element's own tracks is, or null when
+// that cannot be said for certain. The browser leaves out what it cannot decode
+// and numbers the rest from one, and lists only the default track of an mp4, so
+// neither position nor id identifies a track by itself.
+function nativeAudioTrackMap(list, audio) {
+  if (!list?.length) return null;
+  const code = (language) => (!language || language === "und" ? "" : language.toLowerCase());
+  const tracks = Array.from(list, (track) => code(track.language));
+  const playable = audio.filter((stream) => ffmpegBrowserPlaysAudio(stream.codec));
+  if (playable.length === tracks.length
+      && playable.every((stream, i) => code(stream.language) === tracks[i])) {
+    return playable.map((stream) => stream.typeIndex);
+  }
+  // Fewer than expected: a language that only one stream has still names it.
+  const byLanguage = tracks.map((language) => {
+    const matches = audio.filter((stream) => language && code(stream.language) === language);
+    return matches.length === 1 ? matches[0].typeIndex : -1;
+  });
+  return !byLanguage.includes(-1) && new Set(byLanguage).size === byLanguage.length ? byLanguage : null;
+}
+
+// Needs both the probe and the element's metadata, which land in either order.
+// The tracks are the original file's, so not while a remux is loaded.
+function readNativeAudioTracks() {
   const list = currentVideo?.audioTracks;
-  if (!list || list.length <= typeIndex) return false;
-  for (let i = 0; i < list.length; i++) list[i].enabled = i === typeIndex;
-  state.audioTypeIndex = typeIndex;
+  if (state.nativeAudioMap || state.remuxUrl || !state.probe || !list?.length) return;
+  state.nativeAudioMap = nativeAudioTrackMap(list, state.probe.audio);
+  // The file's first track is not always the one that plays.
+  const playing = Array.from(list).findIndex((track) => track.enabled);
+  if (state.nativeAudioMap && playing >= 0) state.audioTypeIndex = state.nativeAudioMap[playing];
+  refreshBar();
+}
+
+// The seek is not optional. Chromium swaps the decoder and then stalls, picture
+// and all, until something seeks.
+function enableNativeAudio(video, typeIndex) {
+  const wanted = state.nativeAudioMap.indexOf(typeIndex);
+  Array.from(video.audioTracks).forEach((track, i) => { track.enabled = i === wanted; });
+  video.currentTime = video.currentTime;
+}
+
+// True once playback has moved on, false if it is stuck. Paused or left is not
+// stuck: there is nothing to wait for.
+async function playbackAdvances(video, timeoutMs = 4000) {
+  const from = video.currentTime;
+  const until = performance.now() + timeoutMs;
+  while (performance.now() < until) {
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    if (video !== currentVideo || video.paused || video.ended || video.currentTime !== from) return true;
+  }
+  return false;
+}
+
+// Let the element switch by itself. False means it could not, and the file has to
+// be remuxed.
+async function tryNativeAudioSwitch(typeIndex) {
+  const video = currentVideo;
+  if (!video || !state.nativeAudioMap?.includes(typeIndex)) return false;
+  if (state.remuxUrl) {
+    if (state.originalUnplayable) return false;
+    // A remux is on screen: go back to the original, which has this track.
+    state.nativeAudioPending = typeIndex;
+    const { remuxUrl } = state;
+    state.remuxUrl = "";
+    loadVideoSource(state.videoUrl, video.currentTime, !video.paused);
+    URL.revokeObjectURL(remuxUrl);
+  } else if (video.paused) {
+    // Switched while paused, the next play stalls whatever is done here, so the
+    // switch waits for it. See the `play` listener in renderPlayer.
+    state.nativeAudioPending = typeIndex;
+  } else {
+    state.nativeAudioPending = null;
+    enableNativeAudio(video, typeIndex);
+    if (!(await playbackAdvances(video))) return false;
+  }
   return true;
 }
 
-// Switch audio track. Chrome can't do this on a blob-backed <video>, so the file
-// is remuxed with just the chosen audio stream and the element is pointed at the
-// result. Streams are copied, not re-encoded, where the codecs allow it.
-//
-// Playback position is preserved across the swap — losing your place in a film
-// because you changed audio track would be worse than the original problem.
-async function setAudioTrack(typeIndex, onStatus) {
-  if (typeIndex === state.audioTypeIndex) return;
-  const file = state.videoFile, probe = state.probe;
-  if (!file || !probe) throw new Error("No probe data for this file yet");
-
-  if (tryNativeAudioSwitch(typeIndex)) { refreshBar(); return; }
-
-  const say = (t) => { if (onStatus) onStatus(t); };
-  const plan = ffmpegPlanRemux(file, probe, typeIndex);
-  if (plan.slow) {
-    say(`${plan.videoCodec || "This video"} can't go into an mp4 unchanged — re-encoding, which is slow.`);
+async function applyPendingNativeAudio(video) {
+  const typeIndex = state.nativeAudioPending;
+  if (typeIndex === null || video !== currentVideo) return;
+  state.nativeAudioPending = null;
+  enableNativeAudio(video, typeIndex);
+  if (!(await playbackAdvances(video)) && state.audioTypeIndex === typeIndex) {
+    await remuxToAudioTrack(typeIndex);
   }
-  const at = currentVideo ? currentVideo.currentTime : 0;
-  const wasPlaying = currentVideo ? !currentVideo.paused : false;
+}
 
-  say("Remuxing…");
-  const blob = await ffmpegRemuxWithAudio(file, probe, typeIndex, (ratio) => {
-    say(`Remuxing… ${Math.round(ratio * 100)}%`);
-  });
+async function setAudioTrack(typeIndex) {
+  if (typeIndex === state.audioTypeIndex || state.audioSwitching) return;
+  const file = state.videoFile;
+  if (!file || !state.probe) throw new Error("No probe data for this file yet");
 
-  if (state.videoFile !== file) return; // user moved on
-  swapVideoSource(blob, at, wasPlaying);
+  const previous = state.audioTypeIndex;
   state.audioTypeIndex = typeIndex;
-  say("Done.");
   refreshBar();
+  if (await tryNativeAudioSwitch(typeIndex)) return;
+  // Left, or picked another track, while that was being found out.
+  if (state.videoFile !== file || state.audioTypeIndex !== typeIndex) return;
+  state.audioTypeIndex = previous;
+  await remuxToAudioTrack(typeIndex);
+}
+
+// The slow way: rebuild the file with just the chosen audio stream and point the
+// element at the result. Streams are copied, not re-encoded, where the codecs
+// allow it. Reads the whole file, so a pop-up reports it from start to finish.
+//
+// Playback carries on with the old track meanwhile and keeps its place.
+async function remuxToAudioTrack(typeIndex) {
+  const { videoFile: file, probe } = state;
+  if (!file || !probe || state.audioSwitching) return;
+  const plan = ffmpegPlanRemux(file, probe, typeIndex);
+  const title = "Switching audio track…";
+  const detail = plan.slow
+    ? `${plan.videoCodec || "This video"} has to be re-encoded, which is slow`
+    : "Rebuilding the video with the new audio";
+
+  state.audioSwitching = true;
+  refreshBar();
+  paintAudioToast({ title, detail, percent: null });
+  try {
+    const blob = await ffmpegRemuxWithAudio(file, probe, typeIndex, (ratio) => {
+      if (state.videoFile === file) paintAudioToast({ title, detail, percent: Math.round(ratio * 100) });
+    });
+    if (state.videoFile !== file) return; // user moved on
+    state.nativeAudioPending = null;
+    swapVideoSource(blob, currentVideo.currentTime, !currentVideo.paused);
+    state.audioTypeIndex = typeIndex;
+    paintAudioToast({ title: "Audio track switched", percent: 100, done: true });
+  } catch (e) {
+    if (state.videoFile !== file) return;
+    console.warn("[Kazura] audio track switch failed", e);
+    paintAudioToast({ title: "Couldn't switch the audio track", detail: e?.message || String(e), error: true, done: true });
+  } finally {
+    if (state.videoFile === file) {
+      state.audioSwitching = false;
+      refreshBar();
+    }
+  }
+}
+
+// { title, detail, percent (null: not known yet), error, done }
+function paintAudioToast({ title, detail = "", percent = null, error = false, done = false }) {
+  const stage = document.querySelector(".player__stage");
+  if (!stage) return;
+  let toast = stage.querySelector(".audio-toast");
+  if (!toast) {
+    toast = el("div", { class: "audio-toast", role: "status" }, [
+      el("div", { class: "audio-toast__title" }, [
+        el("span", { class: "audio-toast__spinner", html: ICON_LOADER }),
+        el("span", { class: "audio-toast__msg" }),
+        el("span", { class: "audio-toast__percent" }),
+      ]),
+      el("div", { class: "audio-toast__detail" }),
+      el("div", { class: "audio-toast__bar" }, [el("span", {})]),
+    ]);
+    stage.appendChild(toast);
+  }
+  clearTimeout(toast.lingerTimer);
+  toast.querySelector(".audio-toast__spinner").hidden = done;
+  toast.querySelector(".audio-toast__msg").textContent = title;
+  toast.querySelector(".audio-toast__percent").textContent = percent === null || done ? "" : `${percent}%`;
+  const detailEl = toast.querySelector(".audio-toast__detail");
+  detailEl.textContent = detail;
+  detailEl.hidden = !detail;
+  const bar = toast.querySelector(".audio-toast__bar");
+  bar.hidden = error;
+  bar.firstElementChild.style.width = `${percent || 0}%`;
+  if (done) toast.lingerTimer = setTimeout(() => toast.remove(), error ? 12000 : 2400);
 }
 
 // Point the <video> at a remuxed blob, keeping the playback position.
@@ -2478,10 +2726,19 @@ function swapVideoSource(blob, seekTo, resumePlaying) {
   if (!currentVideo) return;
   if (state.remuxUrl) URL.revokeObjectURL(state.remuxUrl);
   state.remuxUrl = URL.createObjectURL(blob);
+  // A previously-shown "can't play this" card no longer applies.
+  const err = currentVideo.closest(".player__stage")?.querySelector(".player__error");
+  if (err) err.remove();
+  loadVideoSource(state.remuxUrl, seekTo, resumePlaying);
+}
 
+function loadVideoSource(url, seekTo, resumePlaying) {
   const video = currentVideo;
+  // Loading a source puts the speed back to normal.
+  const { playbackRate } = video;
   const onReady = () => {
     video.removeEventListener("loadedmetadata", onReady);
+    video.playbackRate = playbackRate;
     if (seekTo > 0 && isFinite(video.duration) && seekTo < video.duration) {
       video.currentTime = seekTo;
     }
@@ -2489,10 +2746,7 @@ function swapVideoSource(blob, seekTo, resumePlaying) {
     if (overlayRefresh) overlayRefresh(true);
   };
   video.addEventListener("loadedmetadata", onReady);
-  // A previously-shown "can't play this" card no longer applies.
-  const err = video.closest(".player__stage")?.querySelector(".player__error");
-  if (err) err.remove();
-  video.src = state.remuxUrl;
+  video.src = url;
   video.load();
 }
 
@@ -2516,6 +2770,7 @@ async function convertUnplayable(onStatus) {
     say(`Converting… ${Math.round(r * 100)}%`);
   });
   if (state.videoFile !== file) return;
+  state.originalUnplayable = true;
   swapVideoSource(blob, state.resumeTime || 0, false);
   refreshBar();
 }
@@ -2567,7 +2822,9 @@ function renderPlayer() {
     // presses.
     if (e.offsetY < video.clientHeight - NATIVE_CONTROLS_PX) toggleFullscreen();
   });
+  bindFullscreenCorner(video);
   currentVideo = video;
+  keepKeysOnVideo(video);
 
   // Subtitle overlay (piece 3): the target-language line, and one translation
   // line below it. The translation's SOURCE is whatever the secondary picker
@@ -2606,6 +2863,8 @@ function renderPlayer() {
 
   const risky = RISKY_VIDEO_EXTS.includes(ext(state.videoName));
   video.addEventListener("error", () => showPlaybackError(stage, risky));
+  video.addEventListener("loadedmetadata", readNativeAudioTracks);
+  video.addEventListener("play", () => applyPendingNativeAudio(video));
 
   // In-band subtitle tracks can show up after metadata, or mid-playback.
   if (video.textTracks) {
@@ -2814,6 +3073,8 @@ function renderPlayer() {
     if (state.resumeTime > RESUME_MIN && state.resumeTime < video.duration - RESUME_END_PAD) {
       video.currentTime = state.resumeTime;
       showPlayerToast(stage, `Resumed at ${fmtTime(state.resumeTime)}`);
+      // Once: an audio track switch loads another source into this element.
+      state.resumeTime = 0;
     }
     syncOverlay(true);
   });
@@ -2919,7 +3180,9 @@ let cueHotkeysInstalled = false;
 const CUE_REPLAY_GRACE = 0.4;
 
 // Chrome's own control strip, along the bottom of the <video>.
-const NATIVE_CONTROLS_PX = 80;
+const NATIVE_CONTROLS_PX = 90;
+// How long Chrome leaves the strip up after a touch while the film plays.
+const TOUCH_CONTROLS_MS = 3000;
 
 /* Fullscreen is the whole page root, not the <video> and not the stage: the
  * Settings and Mined cards panels mount on the root, and an element outside the
@@ -2929,10 +3192,42 @@ function toggleFullscreen() {
   change.catch((e) => console.warn("[Kazura] fullscreen failed:", e));
 }
 
-function buildFullscreenButton(className) {
-  return el("button", {
-    class: className, type: "button", title: "Fullscreen (F)", "aria-label": "Fullscreen",
-    html: ICON_FULLSCREEN, onclick: toggleFullscreen,
+/* The fullscreen button is drawn BY the browser's control strip (a background
+ * on its panel, in player.css), so it fades in and out exactly as the strip
+ * does; the presses are read here, off the <video>. An element of ours laid
+ * over that corner would take the pointer off the <video>, and Chrome fades the
+ * strip the moment that happens. */
+function bindFullscreenCorner(video) {
+  const inCorner = (e) => {
+    // Read each time: the strip has a larger size on a wide video.
+    const style = getComputedStyle(video);
+    const px = (name) => parseFloat(style.getPropertyValue(name)) || 0;
+    const x = video.clientWidth - e.offsetX - px("--fs-right");
+    const y = video.clientHeight - e.offsetY - px("--fs-bottom");
+    const size = px("--fs-size");
+    return x >= 0 && x <= size && y >= 0 && y <= size;
+  };
+  const hover = (on) => {
+    if (video.classList.contains("-fullscreen-hover") === on) return;
+    video.classList.toggle("-fullscreen-hover", on);
+    if (on) video.title = "Fullscreen (F)";
+    else video.removeAttribute("title");
+  };
+  // A mouse cannot reach the corner without bringing the strip up, but a finger
+  // can: its first tap only shows the strip. Read on pointerup because Chrome
+  // sends no click for a touch on a <video> with controls.
+  let lastTouch = -Infinity;
+  let pressed = false;
+  video.addEventListener("pointerdown", (e) => {
+    const shown = e.pointerType !== "touch" || video.paused || e.timeStamp - lastTouch < TOUCH_CONTROLS_MS;
+    pressed = e.button === 0 && shown && inCorner(e);
+    if (e.pointerType === "touch") lastTouch = e.timeStamp;
+  });
+  video.addEventListener("pointermove", (e) => hover(e.pointerType !== "touch" && inCorner(e)));
+  video.addEventListener("pointerleave", () => hover(false));
+  video.addEventListener("pointerup", (e) => {
+    if (pressed && inCorner(e)) toggleFullscreen();
+    pressed = false;
   });
 }
 
@@ -2942,6 +3237,16 @@ function installCueHotkeys() {
   // Capture phase: <video controls> handles arrows itself (±5s) once focused, and
   // we have to win before it does.
   document.addEventListener("keydown", onCueHotkey, true);
+}
+
+// Chromium keeps a native control's key and click events inside the <video>'s
+// shadow tree: once Play has been clicked, no listener of ours, capture phase
+// included, sees another key. The page cannot see that click either, so focus is
+// handed back to the <video> on the control's effect. Not on pointer movement:
+// losing focus closes the native overflow menu before a row can be pressed.
+function keepKeysOnVideo(video) {
+  const reclaim = () => { if (document.activeElement === video) video.focus({ preventScroll: true }); };
+  for (const type of ["play", "pause", "seeked", "volumechange", "ratechange"]) video.addEventListener(type, reclaim);
 }
 
 function isTypingTarget(node) {
@@ -3160,7 +3465,6 @@ const ICON_REPLAY = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none"
 /* The streaming card's `CARET_SVG` (content.js) — lucide `chevron-down`. The
    dropdowns used to close on a "⌄" character, which rendered at whatever
    size and weight the font gave it. */
-const ICON_FULLSCREEN = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg>`;
 const ICON_CARET = `<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>`;
 const ICON_INFO = `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 10v6"/><path d="M12 7h.01"/></svg>`;
 
@@ -3237,9 +3541,6 @@ function buildBarPeek() {
   return el("div", { class: "player__peek-controls" }, [
     btn,
     el("button", { class: "player__peek", title: "Replay this subtitle line", html: ICON_REPLAY, onclick: replaySubtitleLine }),
-    // The bar starts collapsed and the native button is off, so fullscreen has
-    // to be reachable from here too.
-    buildFullscreenButton("player__peek"),
   ]);
 }
 
@@ -3813,7 +4114,7 @@ function toggleDisplayOptions() {
       resetPosition: resetSubPos,
     },
     // Local-player-only: presence of this key is what makes the panel show
-    // the Timing row at all (see video-settings.js timingRow).
+    // the Shift subtitles row at all (see video-settings.js timingRow).
     // The streaming card's config never sets it, since Alt+Arrow sync
     // correction only exists for a dropped-in local subtitle file.
     timing: {
@@ -4209,7 +4510,8 @@ function buildToolbarPrimaryDropdown() {
 function buildToolbarSecondaryDropdown() {
   const targetLanguage = subtitleTargetLanguage();
   const tracks = selectablePrimaryTracks().filter((track) => track.id !== state.primaryId);
-  const generated = state.subTracks.filter((track) => track.kind === "translated" && track.sourceTrackId === state.primaryId);
+  const generated = state.subTracks.filter((track) => track.kind === "shifted"
+    || (track.kind === "translated" && track.sourceTrackId === state.primaryId));
   const pending = state.pendingSecondaryId;
   const active = [...tracks, ...generated].find((track) => track.id === state.secondaryId);
   // Generating a translated track holds this slot exactly as extracting an
@@ -4254,6 +4556,7 @@ function buildToolbarAudioDropdown() {
     ...(tracks.length ? tracks.map((track) => ({
       label: track.label,
       active: track.typeIndex === state.audioTypeIndex,
+      disabled: state.audioSwitching,
       onClick: () => setAudioTrack(track.typeIndex),
     })) : [{ label: state.probeError || "One audio track available", disabled: true }]),
   ]);
@@ -4430,7 +4733,7 @@ function buildProcessingControls() {
 
   const gear = el("button", { class: "player__gear", title: "Settings", html: ICON_COG });
   gear.addEventListener("click", () => toggleDisplayOptions());
-  group.append(gear, buildFullscreenButton("player__gear"));
+  group.append(gear);
 
   // PARSE_SENTENCE is per-user — word colours and underlines come from the
   // signed-in user's vocabulary — so without a user we can only show raw text.
@@ -4522,8 +4825,13 @@ function backToSplash() {
   state.secondaryId = NO_TRACK_ID;
   state.pendingPrimaryId = "";
   state.pendingSecondaryId = "";
+  state.shiftSecondaryOnLoad = "";
   state.audioTracks = [];
   state.audioTypeIndex = 0;
+  state.nativeAudioMap = null;
+  state.nativeAudioPending = null;
+  state.audioSwitching = false;
+  state.originalUnplayable = false;
   state.probe = null;
   state.probeState = "idle";
   state.probeError = "";

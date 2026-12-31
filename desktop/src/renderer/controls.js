@@ -25,6 +25,7 @@ const chrome = document.getElementById('chrome');
 const notice = document.getElementById('notice');
 const noticeText = document.getElementById('notice-text');
 const pinButton = document.getElementById('pin');
+const maximizeButton = document.getElementById('maximize');
 
 /* How long a message lives, by kind: a floor, plus reading time per
  * character, up to a ceiling. `null` means until it is replaced. */
@@ -140,11 +141,15 @@ function applyState(state) {
 
   pinButton.setAttribute('aria-pressed', String(Boolean(state.alwaysOnTop)));
   pinButton.title = state.alwaysOnTop ? 'Keep on top (on)' : 'Keep on top (off)';
+
+  maximizeButton.dataset.maximized = String(Boolean(state.maximized));
+  maximizeButton.title = state.maximized ? 'Restore' : 'Maximize';
 }
 
 /* ---- Wiring ---- */
 
 document.getElementById('minimize').addEventListener('click', () => api.minimize());
+maximizeButton.addEventListener('click', () => api.toggleMaximize());
 document.getElementById('close').addEventListener('click', () => api.close());
 
 pinButton.addEventListener('click', () => {
