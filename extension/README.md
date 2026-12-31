@@ -9,7 +9,7 @@ plays.
 ## Installing a build
 
 The newest build is always the `latest-prerelease` release asset, which
-`.github/workflows/extension-zip.yml` rebuilds on every push that touches this
+`.github/workflows/extension-zip.yml` rebuilds on every push to `main` that touches this
 directory:
 
 <https://github.com/SagaSkoyer/Kazura/releases/download/latest-prerelease/kazura-extension.zip>

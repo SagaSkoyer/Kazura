@@ -56,7 +56,7 @@ removed tab bar could do that the sidebar cannot.
 
 ## How it is built
 
-`.github/workflows/android-app.yml` rebuilds the APK on every push that touches
+`.github/workflows/android-app.yml` rebuilds the APK on every push to `beta` or `main` that touches
 `Android/`, `extension/`, `client/` or `tools/build_icons.py`, and republishes the rolling
 release. Like the extension zip and the desktop installer, **the APK is never
 committed back**.

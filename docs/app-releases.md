@@ -23,7 +23,10 @@ branch, into a GitHub release of that branch's own:
 Those are the tags. The releases are titled `Main:` or `Beta:` followed by
 `Chrome extension`, `Windows` or `Android`; the version is in the notes.
 
-Any other branch builds and publishes nothing.
+A pull request that touches them is built and tested but publishes nothing; its
+builds are workflow artifacts, kept for one day. A push to any other branch runs
+nothing, so open a pull request (or use Actions → Run workflow) to have a branch
+built.
 
 A beta build talks to beta.kazura.io and is named "Beta". CI makes it one with
 `tools/set_channel.py`, just before building. **Never commit that script's

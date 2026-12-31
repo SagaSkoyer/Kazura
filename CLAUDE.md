@@ -129,7 +129,7 @@ kazura.io goes in that script's list.
 ## The extension zip is built by CI, never committed
 
 `.github/workflows/extension-zip.yml` runs `tools/build_zip.py` on every push
-touching `extension/` and publishes the zip, plus loose `manifest.json` and
+to `beta` or `main` touching `extension/` and publishes the zip, plus loose `manifest.json` and
 `config.js`, as the rolling `latest-prerelease` release — the same arrangement as
 the desktop and Android builds. `Extension_zip/` is git-ignored build output: do
 not commit it, and do not rebuild it or ask about rebuilding it after a change
@@ -1083,7 +1083,7 @@ only: the streaming surfaces stay in the browser extension. Details in
 `docs/desktop-companion.md`, "The video player".
 
 `tools/build_icons.py` generates the icons (see the icon section above) and
-`.github/workflows/desktop-app.yml` builds the .exe on every push touching
+`.github/workflows/desktop-app.yml` builds the .exe on every push to `beta` or `main` touching
 `desktop/`, `extension/` or `client/`, publishing it as the rolling `desktop-latest-prerelease` release.
 Like the extension zip, **CI does not commit the binary back**. New Electron
 dependencies go in `desktop/package.json`, which is its own package root —
@@ -1139,7 +1139,7 @@ Five rules hold it together:
   `client/src/lib/android-app.ts`.
 
 `.github/workflows/android-app.yml` runs the adapter test and then builds the
-APK on every push touching `Android/`, `extension/`, `client/` or `tools/build_icons.py`,
+APK on every push to `beta` or `main` touching `Android/`, `extension/`, `client/` or `tools/build_icons.py`,
 publishing it as the rolling `android-latest-prerelease` release. Like the
 extension zip and the desktop installer, **CI does not commit the APK back**.
 Release signing comes from four `ANDROID_*` repository secrets; without them
