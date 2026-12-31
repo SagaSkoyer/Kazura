@@ -65,7 +65,7 @@ android {
            over the last one. +1000 because the run count restarted when the
            clients moved to their own repository; android-app.yml does the same sum. */
         versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()?.plus(1000) ?: 1
-        versionName = "0.1.$versionCode"
+        versionName = "${providers.gradleProperty("kazuraVersion").get()}.$versionCode"
     }
 
     signingConfigs {

@@ -27,6 +27,7 @@ import PreLearnResults from "@/pages/pre-learn-results";
 import PreLearn from "@/pages/pre-learn";
 import Create from "@/pages/create";
 import SettingsPage from "@/pages/settings";
+import DownloadsPage from "@/pages/downloads";
 import Header from "@/components/layout/header";
 import { ColorSchemeProvider } from "@/components/color-scheme-provider";
 import { OnboardingModal } from "@/components/onboarding-modal";
@@ -112,6 +113,7 @@ function AppLayout() {
                 <Route path="/align-subtitles" component={AlignSubtitles} />
                 <Route path="/create" component={Create} />
                 <Route path="/settings" component={SettingsPage} />
+                <Route path="/downloads" component={DownloadsPage} />
                 <Route path="/pre-learn" component={PreLearn} />
                 <Route path="/r" component={AssistedReader} />
                 <Route path="/r/read/:id" component={DocumentReader} />
