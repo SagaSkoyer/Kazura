@@ -818,6 +818,19 @@ a port on purpose.** `extract_audio_reference`, the three engine runners,
 and its `0`/`1`/`2` engine encoding, so a subtitle aligned here and one aligned
 by that `run.bat` get the same timings. **Change one and change the other.**
 
+**autosubsync is the one that has moved on** (`run_autosubsync`), and the
+retimer needs the same two changes to match it again:
+
+* **It is fitted on the spoken cues alone** (`spoken_cues_only`), and the whole
+  file is then moved by the answer. It compares "somebody is speaking" with "a
+  subtitle is showing", so a sound caption (`（ドアの音）`) or a `♪` line is a cue
+  with no speech under it. The finished track keeps every caption.
+* **A low fit is kept.** autosubsync exits 1 when its quality is under 0.75, its
+  guess that the file is the wrong one. The pairing has already settled that, and
+  over one season it threw away 11 answers of 12 that were within half a second
+  of ffsubsync's. So shift and speed are read from its report; the fit goes to
+  the log and the video is not marked. Only a run with no answer is a failure.
+
 The track names and their order are the app's own (`ENGINE_ORDER` and
 `ENGINE_LABELS`), and the video player's align button uses the same ones:
 
@@ -1103,6 +1116,16 @@ Deleting that directory is a clean uninstall and the next run rebuilds it. The
 snapshot is a **byte comparison** against `requirements.txt`, so adding a line
 there is what triggers a re-install — `python-env.js` never names a package.
 
+**The graphics card's libraries are a second, optional install.** Whisper on an
+NVIDIA card needs CUDA 12's cuBLAS and cuDNN, which no driver ships, and they are
+1.3 GB of wheels. So they are in `requirements-gpu.txt`, installed into the same
+venv by `ensureGpu` when a run has **Use graphics card** on and `nvidia-smi`
+answers, with a snapshot of their own (`.requirements-gpu.snapshot`). Cancel stops
+the download. No card, a failed install or a failed decode all mean the same
+thing: a line in the log and a run on the CPU. `add_gpu_libraries` in
+`align_subs.py` puts the DLLs on `PATH`, because CTranslate2 loads them by bare
+name and nothing searches `site-packages\nvidia\*\bin`.
+
 Five things here are deliberate:
 
 * **No torch.** faster-whisper runs on CTranslate2, which carries its own CPU
@@ -1164,6 +1187,8 @@ output to a new `Aligned` folder inside it.
 * **Advanced: Condensed audio**, off, with its padding (0.5s). A speech-only mp3
   per video cut from the default track, the Condenser technique. It re-cuts and
   re-encodes the whole episode, so it roughly doubles a run.
+* **Advanced: Use graphics card**, off, which means the CPU and no attempt at
+  CUDA. On, whisper listens on an NVIDIA card (see the toolchain section above).
 
 Finished videos go straight into the output folder; condensed audio and loose
 subtitles go into an `other\` folder beside them, so the output folder stays

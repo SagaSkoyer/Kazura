@@ -286,6 +286,7 @@ for (const [id, key] of [
   ['other-methods', 'otherMethods'],
   ['save-subs', 'saveSubtitles'],
   ['condensed', 'condensedAudio'],
+  ['use-gpu', 'useGpu'],
 ]) {
   el(id).addEventListener('change', (event) => {
     paintOptions();
@@ -333,6 +334,7 @@ function buildJob() {
     saveSubtitles: el('save-subs').checked,
     condensedAudio: el('condensed').checked,
     condensedPadding: state.padding,
+    useGpu: el('use-gpu').checked,
     whisperModel: WHISPER_MODEL,
   };
 }
@@ -508,6 +510,9 @@ const EVENTS = {
     appendLog(`[${stage}] ${message}`);
     if (stage === 'model') {
       el('run-note').textContent = 'Loading speech recognition. The first run downloads about 480 MB.';
+    } else if (stage === 'gpu') {
+      el('run-title').textContent = 'Setting up your graphics card';
+      el('run-note').textContent = 'Downloading about 1.3 GB, one time only.';
     } else if (stage === 'transcribe') {
       runNote('match');
     }
@@ -593,6 +598,7 @@ window.aligner.onLanguage((code) => setLanguage(code));
   el('other-methods').checked = options.otherMethods;
   el('save-subs').checked = options.saveSubtitles;
   el('condensed').checked = options.condensedAudio;
+  el('use-gpu').checked = options.useGpu;
   paintFolders();
   paintOptions();
   setLanguage(language);
