@@ -941,6 +941,18 @@ page (`pages/settings.tsx`), `document-reader.tsx`, `quick-reader.tsx`, and `pre
 `background.js`. Both website pages also listen for a `<name>Changed` window
 event the Settings page dispatches, so a flip applies without a reload.
 
+### Signed out, two routes draw the app itself behind the onboarding pop-up
+
+The front page has no form. **Get started** (`/start`) and **Sign in**
+(`/sign-in`) open the real layout with no user, and `OnboardingModal` over it
+asks for the language and the account together (`ENTRY_ROUTES` in
+`client/src/App.tsx`). So the sidebar and the dashboard must keep rendering with
+`user` null and send nothing; everything behind the pop-up is `inert`. There is
+no guest account: nothing works until the account exists. The account is created
+first and the language saved second, so if the second fails the same pop-up stays
+open on the language alone. The desktop companion still opens on a bare sign-in
+panel (`login.tsx`).
+
 ### Opening a document is one loading state, and the batch window waits
 
 `document-reader.tsx` runs two reads on mount: an index-less

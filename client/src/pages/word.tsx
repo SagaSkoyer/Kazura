@@ -13,8 +13,7 @@
  * language's word (see the Dictionaries section of CLAUDE.md).
  *
  * Signed in, it renders inside the app's own layout; signed out, inside a
- * minimal public shell (`PublicWordShell`) whose Sign in keeps the URL, so the
- * viewer lands back on this word.
+ * minimal public shell (`PublicWordShell`).
  */
 
 import { useEffect, useState } from "react";
@@ -28,7 +27,6 @@ import { WordEntries, keysFor, lookupFirstHit, type WordMatch } from "@/componen
 import { WordSearchField } from "@/components/word-search-field";
 import type { DictionaryResult } from "@/lib/dictionary-store";
 import { getFrequencyTier } from "@/pages/document-reader";
-import LoginPage from "@/pages/login";
 import bookLogoCream from "@assets/kazura-book-logo-cream.png";
 
 type PublicWord = {
@@ -198,11 +196,10 @@ function PublicWordSearch({ language }: { language: string }) {
 }
 
 /* The page as a signed-out visitor sees it: the sidebar's brand block over the
- * word, a search for other words in the same language, and a Sign in that swaps in the login screen at the SAME URL — so once
- * the session lands, the app's own layout takes over and renders this word. */
+ * word, a search for other words in the same language, and a Sign in that opens
+ * the app's own sign-in pop-up (`/sign-in`). */
 export function PublicWordShell({ params }: { params: { lang: string; word: string } }) {
-  const [signingIn, setSigningIn] = useState(false);
-  if (signingIn) return <LoginPage />;
+  const [, navigate] = useLocation();
   const language = parseWordRoute(params.lang, params.word)?.language;
 
   return (
@@ -214,7 +211,7 @@ export function PublicWordShell({ params }: { params: { lang: string; word: stri
           <img src={bookLogoCream} alt="Kazura" className="sidebar-brand-mark h-8 w-8 object-contain" />
           <span className="font-serif text-lg font-semibold text-[var(--sidebar-brand)]">Kazura</span>
         </a>
-        <Button size="sm" variant="soft" className="justify-self-end md:col-start-3" onClick={() => setSigningIn(true)}>
+        <Button size="sm" variant="soft" className="justify-self-end md:col-start-3" onClick={() => navigate("/sign-in")}>
           Sign in
         </Button>
         {language && (
