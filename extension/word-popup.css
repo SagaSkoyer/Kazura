@@ -631,22 +631,23 @@
 }
 
 /* The close control is the glyph itself — no chip, no hover plate. It sits over
-   the panel's own top edge where a box would read as a second surface. */
-.smce__close {
+   the panel's own top edge where a box would read as a second surface. Scoped
+   under .smce because it is also an .smce__icon-btn, whose own fill is declared
+   further down and wins a tie. The padding is only the press target. */
+.smce .smce__close {
   position: absolute;
-  top: 10px;
+  top: 7px;
   right: 10px;
   z-index: 5;
   width: auto;
   height: auto;
   flex: none;
-  padding: 0;
+  padding: 8px;
   border: 0;
-  border-radius: 0;
   background: transparent;
   color: var(--smce-muted);
 }
-.smce__close:hover:not(:disabled) { background: transparent; color: var(--smce-text); }
+.smce .smce__close:hover:not(:disabled) { background: transparent; color: var(--smce-text); }
 
 .smce__footer {
   display: flex;
