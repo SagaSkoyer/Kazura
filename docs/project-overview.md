@@ -996,7 +996,7 @@ off: e-ink ghosts under anything that loops. If the treatment changes, move both
 `word-popup.js` is to a word click: one panel, opened identically by the
 streaming card (`content.js`) and the local player (`player.js`). It carries
 three sections, in this order — Translation line, Playback (the two pause
-switches) and Subtitle display (sizes, plate opacity, the player's Timing,
+switches) and Subtitle display (sizes, plate opacity, the player's Shift subtitles,
 reset position):
 what appears on screen at all before how big it is. Each host passes
 accessors rather than values, because the same setting is stored differently on
@@ -2299,7 +2299,7 @@ Change one bar's colours and change the other in the same commit.
 **The local player's manual subtitle sync offset shifts lookups, never the cue
 objects.** `opts.subOffsetMs` (`player.js`) corrects a `.srt` that is out of
 sync with the video it was dropped alongside — Alt+Left/Alt+Right nudge it by
-100ms during playback, and the cog's Timing row (local player only,
+100ms during playback, and the cog's Shift subtitles row (local player only,
 in seconds; see `video-settings.js`) edits it directly. Cue `start`/`end` are never
 mutated: they are the identity used to key the translation cache
 (`startMs`/`endMs` in the `TRANSLATE_SUBTITLES` request) and the window ffmpeg

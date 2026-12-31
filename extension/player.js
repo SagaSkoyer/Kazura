@@ -268,7 +268,7 @@ const DEFAULT_OPTS = {
   // Manual subtitle/audio sync correction, in milliseconds. Positive delays
   // the subtitles (they appear later relative to the video); negative
   // advances them. Alt+Left/Alt+Right nudge this by 100ms during playback
-  // (see onCueHotkey), and the cog's Timing row also edits it
+  // (see onCueHotkey), and the cog's Shift subtitles row also edits it
   // directly. Local-only and NOT one of the keys the streaming card shares
   // through `kazura_player_opts` (see the storage.onChanged listener
   // below) — a mistimed .srt is a property of the file the user dropped into
@@ -3813,7 +3813,7 @@ function toggleDisplayOptions() {
       resetPosition: resetSubPos,
     },
     // Local-player-only: presence of this key is what makes the panel show
-    // the Timing row at all (see video-settings.js timingRow).
+    // the Shift subtitles row at all (see video-settings.js timingRow).
     // The streaming card's config never sets it, since Alt+Arrow sync
     // correction only exists for a dropped-in local subtitle file.
     timing: {

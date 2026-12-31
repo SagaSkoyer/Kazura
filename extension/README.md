@@ -180,7 +180,7 @@ Step by step, including pointing it at another backend:
   the same way, in this order: Translation line (show / blur / hide, once for
   lines with new words and once for lines the reader fully knows), Playback
   ("Pause after each line" and "Pause on subtitle hover") and Subtitle display
-  (sizes, plate, position and, local player only, Timing: the manual sync offset
+  (sizes, plate, position and, local player only, Shift subtitles: the manual sync offset
   Alt+Left/Alt+Right also nudge — see player.js). It opens beside the subtitle
   with no dimming, so a change is seen as it is made. Both video
   surfaces open the identical panel; the streaming card's config never supplies
