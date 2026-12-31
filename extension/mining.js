@@ -840,6 +840,9 @@ async function mineCard({ video, file, cue, parsed, wordIndex, language, videoNa
     const standard = await mineAudioWindow(cue, false);
     say(`Recording ${(standard.clipEnd - standard.clipStart).toFixed(1)}s of audio…`);
     try {
+      // A hidden element plays the file's default track. With another one picked
+      // in the player (no remux to play instead), no audio beats the wrong one.
+      if (audioTypeIndex && !remuxUrl) throw clipError;
       audio = await captureCueAudio(remuxUrl || file, cue.start, cue.end, (frac) => {
         say(`Recording audio… ${Math.round(frac * 100)}%`);
       });

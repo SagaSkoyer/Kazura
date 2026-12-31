@@ -488,6 +488,11 @@ retimes the primary track against the video's audio. It needs native tools, so
 the page draws it only when the host provides `window.KazuraDesktop`. See "The
 align button" in `docs/desktop-companion.md`.
 
+Changing audio track is instant where the browser exposes `video.audioTracks`,
+which the desktop app does. Everywhere else ffmpeg rebuilds the file with the
+chosen track, behind a progress pop-up. See "Changing audio track" in
+`docs/desktop-companion.md`.
+
 Planned pieces:
 
 1. **Drag videos/subtitles in** — *done*. Drag-and-drop (files or a folder),
