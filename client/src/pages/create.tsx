@@ -142,7 +142,7 @@ export default function Create() {
             </SelectTrigger>
             <SelectContent className={softSelectContent}>
               <SelectItem value="beginner">Beginner (simplify language)</SelectItem>
-              <SelectItem value="advanced">Intermediate+ (advanced language)</SelectItem>
+              <SelectItem value="advanced">Do not simplify language</SelectItem>
             </SelectContent>
           </Select>
 
