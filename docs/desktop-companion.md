@@ -588,6 +588,36 @@ they only become selectable: they never move the primary slot.
 `test-electron/smoke.js` presses the real button with stub engines behind the
 real `align_subs.py`.
 
+### Changing audio track
+
+On the desktop the player changes audio track **in place**, at once and at any
+file size. `extension-host.js` turns on Chromium's `video.audioTracks`
+(`enableBlinkFeatures: 'AudioVideoTracks'`, off by default) and
+`tryNativeAudioSwitch` in `player.js` uses it. In Chrome and on Android the
+feature is absent and every switch takes the fallback.
+
+The fallback (`remuxToAudioTrack`) has ffmpeg rebuild the whole file with the
+chosen track, in memory: slow, capped at about 1.2 GB, and reported by a pop-up
+with its progress or its error. On the desktop it still serves:
+
+* a track Chromium cannot decode (AC3, E-AC3, DTS, TrueHD, ALAC), re-encoded to AAC;
+* most dual-audio **mp4** files, because Chromium lists only an mp4's default
+  track. Going back to that one is instant;
+* a switch after which playback does not move on.
+
+Three things are not obvious, all measured on Electron 31:
+
+* **Flipping `enabled` alone stalls playback**, picture included, until something
+  seeks. So the switch ends in a seek to the current position.
+* **Flipped while paused, the next play stalls even after a seek**, so the choice
+  is kept in `state.nativeAudioPending` and applied by the `play` event.
+* **The element's track ids do not match ffmpeg's.** Undecodable tracks are left
+  out and the rest renumbered. `nativeAudioTrackMap` matches by what is playable
+  and by language, and answers null (the fallback) rather than guess.
+
+`npm run test:audio` plays real files and listens to which track comes out. Run
+it on every Electron upgrade.
+
 ### Rules the adapter keeps
 
 * **Chrome's semantics, not convenient ones.** Messages and storage values are
@@ -1276,6 +1306,7 @@ npm start                 # that UI, against the live server
 npm test                  # the pure modules: parser, joining, rects, settings
 npm run test:electron     # the three joins that need a real Electron
 npm run test:site         # the bundled UI, and what still reaches the server
+npm run test:audio        # changing audio track in the video player
 npm run test:aligner      # the Bulk Align Subtitles view, no toolchain needed
 npm run dist              # the .exe, Windows only
 

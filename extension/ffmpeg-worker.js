@@ -20,7 +20,7 @@
 //   { id, type: "unmount" }               -> { ok: true }
 //   { id, type: "probe", path }           -> { streams, duration, raw }
 //   { id, type: "run", args, read }       -> { code, files: { name: Uint8Array } }
-// Plus unsolicited { type: "log", line } and { type: "progress", ratio }.
+// Plus unsolicited { type: "log", line } and { type: "progress", id, ratio }.
 "use strict";
 
 const MOUNT_POINT = "/mnt";
@@ -30,6 +30,9 @@ let loading = null;
 // ffmpeg writes everything interesting to stderr; probe parses what it emits
 // during a run, so log lines are captured per-run rather than globally.
 let logSink = null;
+// The request now running, so its progress reaches the job that asked for it.
+// Jobs queue here: a track switch can wait behind the subtitle extraction.
+let runningId = null;
 
 function post(msg, transfer) { self.postMessage(msg, transfer || []); }
 
@@ -57,7 +60,7 @@ async function loadCore() {
       post({ type: "log", line });
     });
     core.setProgress((e) => {
-      if (e && typeof e.progress === "number") post({ type: "progress", ratio: e.progress });
+      if (e && typeof e.progress === "number") post({ type: "progress", id: runningId, ratio: e.progress });
     });
     return core;
   })();
@@ -168,6 +171,7 @@ self.onmessage = async ({ data }) => {
       }
       case "run": {
         await loadCore();
+        runningId = id;
         const { code, log } = runFfmpeg(data.args, data.timeoutMs);
         const files = {};
         const transfer = [];

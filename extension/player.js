@@ -54,12 +54,21 @@ const state = {
   // finally lands. Empty when nothing is being filled.
   pendingPrimaryId: "",
   pendingSecondaryId: "",
-  // Audio tracks. Chrome never shipped HTMLMediaElement.audioTracks, so these
-  // come from an ffmpeg.wasm probe of the file (see probeWithFfmpeg) rather than
-  // from the media element. `audioTypeIndex` is ffmpeg's per-kind ordinal, i.e.
+  // Audio tracks, from an ffmpeg.wasm probe of the file (see probeWithFfmpeg)
+  // rather than from the media element: Chrome keeps HTMLMediaElement.audioTracks
+  // behind a flag, and lists only what it can decode where the flag is on. `audioTypeIndex` is ffmpeg's per-kind ordinal, i.e.
   // the N in `-map 0:a:N`.
   audioTracks: [],
   audioTypeIndex: 0,
+  // The element's own tracks as ffmpeg ordinals, when the browser can switch
+  // them itself (see nativeAudioTrackMap). Null: switching means a remux.
+  nativeAudioMap: null,
+  // Picked while paused, applied by the next `play` (see tryNativeAudioSwitch).
+  nativeAudioPending: null,
+  // A remux for another audio track is running.
+  audioSwitching: false,
+  // The original file would not play, so it cannot be switched back to.
+  originalUnplayable: false,
   // What the probe found, kept so remux planning doesn't have to re-probe.
   probe: null,
   probeState: "idle", // idle | running | done | failed | unsupported
@@ -1613,6 +1622,10 @@ async function loadVideo(file, tracks) {
   state.pendingSecondaryId = "";
   state.audioTracks = [];
   state.audioTypeIndex = 0;
+  state.nativeAudioMap = null;
+  state.nativeAudioPending = null;
+  state.audioSwitching = false;
+  state.originalUnplayable = false;
   state.probe = null;
   state.probeState = "idle";
   state.probeError = "";
@@ -2136,6 +2149,7 @@ async function probeWithFfmpeg(file) {
       codec: a.codec,
     }));
     state.probeState = "done";
+    readNativeAudioTracks();
 
     // Register each embedded subtitle track. All of them are pulled out
     // together in one ffmpeg pass below (ensureAllEmbeddedSubtitles) rather
@@ -2430,47 +2444,182 @@ function collectEmbeddedTextTracks(video) {
   return changed;
 }
 
-// If the browser DOES expose audio tracks (Safari), switching is free and no
-// remux is needed. Returns true when it handled the switch.
-function tryNativeAudioSwitch(typeIndex) {
+// ---------- audio tracks ----------
+//
+// Two ways to change track. Where the browser exposes `video.audioTracks` (the
+// desktop app turns it on in extension-host.js) the element switches in place, at
+// once and at any file size. Everywhere else, and for a track the browser cannot
+// decode or does not list, the file is remuxed with the chosen track.
+
+// Which ffmpeg audio stream each of the element's own tracks is, or null when
+// that cannot be said for certain. The browser leaves out what it cannot decode
+// and numbers the rest from one, and lists only the default track of an mp4, so
+// neither position nor id identifies a track by itself.
+function nativeAudioTrackMap(list, audio) {
+  if (!list?.length) return null;
+  const code = (language) => (!language || language === "und" ? "" : language.toLowerCase());
+  const tracks = Array.from(list, (track) => code(track.language));
+  const playable = audio.filter((stream) => ffmpegBrowserPlaysAudio(stream.codec));
+  if (playable.length === tracks.length
+      && playable.every((stream, i) => code(stream.language) === tracks[i])) {
+    return playable.map((stream) => stream.typeIndex);
+  }
+  // Fewer than expected: a language that only one stream has still names it.
+  const byLanguage = tracks.map((language) => {
+    const matches = audio.filter((stream) => language && code(stream.language) === language);
+    return matches.length === 1 ? matches[0].typeIndex : -1;
+  });
+  return !byLanguage.includes(-1) && new Set(byLanguage).size === byLanguage.length ? byLanguage : null;
+}
+
+// Needs both the probe and the element's metadata, which land in either order.
+// The tracks are the original file's, so not while a remux is loaded.
+function readNativeAudioTracks() {
   const list = currentVideo?.audioTracks;
-  if (!list || list.length <= typeIndex) return false;
-  for (let i = 0; i < list.length; i++) list[i].enabled = i === typeIndex;
-  state.audioTypeIndex = typeIndex;
+  if (state.nativeAudioMap || state.remuxUrl || !state.probe || !list?.length) return;
+  state.nativeAudioMap = nativeAudioTrackMap(list, state.probe.audio);
+  // The file's first track is not always the one that plays.
+  const playing = Array.from(list).findIndex((track) => track.enabled);
+  if (state.nativeAudioMap && playing >= 0) state.audioTypeIndex = state.nativeAudioMap[playing];
+  refreshBar();
+}
+
+// The seek is not optional. Chromium swaps the decoder and then stalls, picture
+// and all, until something seeks.
+function enableNativeAudio(video, typeIndex) {
+  const wanted = state.nativeAudioMap.indexOf(typeIndex);
+  Array.from(video.audioTracks).forEach((track, i) => { track.enabled = i === wanted; });
+  video.currentTime = video.currentTime;
+}
+
+// True once playback has moved on, false if it is stuck. Paused or left is not
+// stuck: there is nothing to wait for.
+async function playbackAdvances(video, timeoutMs = 4000) {
+  const from = video.currentTime;
+  const until = performance.now() + timeoutMs;
+  while (performance.now() < until) {
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    if (video !== currentVideo || video.paused || video.ended || video.currentTime !== from) return true;
+  }
+  return false;
+}
+
+// Let the element switch by itself. False means it could not, and the file has to
+// be remuxed.
+async function tryNativeAudioSwitch(typeIndex) {
+  const video = currentVideo;
+  if (!video || !state.nativeAudioMap?.includes(typeIndex)) return false;
+  if (state.remuxUrl) {
+    if (state.originalUnplayable) return false;
+    // A remux is on screen: go back to the original, which has this track.
+    state.nativeAudioPending = typeIndex;
+    const { remuxUrl } = state;
+    state.remuxUrl = "";
+    loadVideoSource(state.videoUrl, video.currentTime, !video.paused);
+    URL.revokeObjectURL(remuxUrl);
+  } else if (video.paused) {
+    // Switched while paused, the next play stalls whatever is done here, so the
+    // switch waits for it. See the `play` listener in renderPlayer.
+    state.nativeAudioPending = typeIndex;
+  } else {
+    state.nativeAudioPending = null;
+    enableNativeAudio(video, typeIndex);
+    if (!(await playbackAdvances(video))) return false;
+  }
   return true;
 }
 
-// Switch audio track. Chrome can't do this on a blob-backed <video>, so the file
-// is remuxed with just the chosen audio stream and the element is pointed at the
-// result. Streams are copied, not re-encoded, where the codecs allow it.
-//
-// Playback position is preserved across the swap — losing your place in a film
-// because you changed audio track would be worse than the original problem.
-async function setAudioTrack(typeIndex, onStatus) {
-  if (typeIndex === state.audioTypeIndex) return;
-  const file = state.videoFile, probe = state.probe;
-  if (!file || !probe) throw new Error("No probe data for this file yet");
-
-  if (tryNativeAudioSwitch(typeIndex)) { refreshBar(); return; }
-
-  const say = (t) => { if (onStatus) onStatus(t); };
-  const plan = ffmpegPlanRemux(file, probe, typeIndex);
-  if (plan.slow) {
-    say(`${plan.videoCodec || "This video"} can't go into an mp4 unchanged — re-encoding, which is slow.`);
+async function applyPendingNativeAudio(video) {
+  const typeIndex = state.nativeAudioPending;
+  if (typeIndex === null || video !== currentVideo) return;
+  state.nativeAudioPending = null;
+  enableNativeAudio(video, typeIndex);
+  if (!(await playbackAdvances(video)) && state.audioTypeIndex === typeIndex) {
+    await remuxToAudioTrack(typeIndex);
   }
-  const at = currentVideo ? currentVideo.currentTime : 0;
-  const wasPlaying = currentVideo ? !currentVideo.paused : false;
+}
 
-  say("Remuxing…");
-  const blob = await ffmpegRemuxWithAudio(file, probe, typeIndex, (ratio) => {
-    say(`Remuxing… ${Math.round(ratio * 100)}%`);
-  });
+async function setAudioTrack(typeIndex) {
+  if (typeIndex === state.audioTypeIndex || state.audioSwitching) return;
+  const file = state.videoFile;
+  if (!file || !state.probe) throw new Error("No probe data for this file yet");
 
-  if (state.videoFile !== file) return; // user moved on
-  swapVideoSource(blob, at, wasPlaying);
+  const previous = state.audioTypeIndex;
   state.audioTypeIndex = typeIndex;
-  say("Done.");
   refreshBar();
+  if (await tryNativeAudioSwitch(typeIndex)) return;
+  // Left, or picked another track, while that was being found out.
+  if (state.videoFile !== file || state.audioTypeIndex !== typeIndex) return;
+  state.audioTypeIndex = previous;
+  await remuxToAudioTrack(typeIndex);
+}
+
+// The slow way: rebuild the file with just the chosen audio stream and point the
+// element at the result. Streams are copied, not re-encoded, where the codecs
+// allow it. Reads the whole file, so a pop-up reports it from start to finish.
+//
+// Playback carries on with the old track meanwhile and keeps its place.
+async function remuxToAudioTrack(typeIndex) {
+  const { videoFile: file, probe } = state;
+  if (!file || !probe || state.audioSwitching) return;
+  const plan = ffmpegPlanRemux(file, probe, typeIndex);
+  const title = "Switching audio track…";
+  const detail = plan.slow
+    ? `${plan.videoCodec || "This video"} has to be re-encoded, which is slow`
+    : "Rebuilding the video with the new audio";
+
+  state.audioSwitching = true;
+  refreshBar();
+  paintAudioToast({ title, detail, percent: null });
+  try {
+    const blob = await ffmpegRemuxWithAudio(file, probe, typeIndex, (ratio) => {
+      if (state.videoFile === file) paintAudioToast({ title, detail, percent: Math.round(ratio * 100) });
+    });
+    if (state.videoFile !== file) return; // user moved on
+    state.nativeAudioPending = null;
+    swapVideoSource(blob, currentVideo.currentTime, !currentVideo.paused);
+    state.audioTypeIndex = typeIndex;
+    paintAudioToast({ title: "Audio track switched", percent: 100, done: true });
+  } catch (e) {
+    if (state.videoFile !== file) return;
+    console.warn("[Kazura] audio track switch failed", e);
+    paintAudioToast({ title: "Couldn't switch the audio track", detail: e?.message || String(e), error: true, done: true });
+  } finally {
+    if (state.videoFile === file) {
+      state.audioSwitching = false;
+      refreshBar();
+    }
+  }
+}
+
+// { title, detail, percent (null: not known yet), error, done }
+function paintAudioToast({ title, detail = "", percent = null, error = false, done = false }) {
+  const stage = document.querySelector(".player__stage");
+  if (!stage) return;
+  let toast = stage.querySelector(".audio-toast");
+  if (!toast) {
+    toast = el("div", { class: "audio-toast", role: "status" }, [
+      el("div", { class: "audio-toast__title" }, [
+        el("span", { class: "audio-toast__spinner", html: ICON_LOADER }),
+        el("span", { class: "audio-toast__msg" }),
+        el("span", { class: "audio-toast__percent" }),
+      ]),
+      el("div", { class: "audio-toast__detail" }),
+      el("div", { class: "audio-toast__bar" }, [el("span", {})]),
+    ]);
+    stage.appendChild(toast);
+  }
+  clearTimeout(toast.lingerTimer);
+  toast.querySelector(".audio-toast__spinner").hidden = done;
+  toast.querySelector(".audio-toast__msg").textContent = title;
+  toast.querySelector(".audio-toast__percent").textContent = percent === null || done ? "" : `${percent}%`;
+  const detailEl = toast.querySelector(".audio-toast__detail");
+  detailEl.textContent = detail;
+  detailEl.hidden = !detail;
+  const bar = toast.querySelector(".audio-toast__bar");
+  bar.hidden = error;
+  bar.firstElementChild.style.width = `${percent || 0}%`;
+  if (done) toast.lingerTimer = setTimeout(() => toast.remove(), error ? 12000 : 2400);
 }
 
 // Point the <video> at a remuxed blob, keeping the playback position.
@@ -2478,10 +2627,19 @@ function swapVideoSource(blob, seekTo, resumePlaying) {
   if (!currentVideo) return;
   if (state.remuxUrl) URL.revokeObjectURL(state.remuxUrl);
   state.remuxUrl = URL.createObjectURL(blob);
+  // A previously-shown "can't play this" card no longer applies.
+  const err = currentVideo.closest(".player__stage")?.querySelector(".player__error");
+  if (err) err.remove();
+  loadVideoSource(state.remuxUrl, seekTo, resumePlaying);
+}
 
+function loadVideoSource(url, seekTo, resumePlaying) {
   const video = currentVideo;
+  // Loading a source puts the speed back to normal.
+  const { playbackRate } = video;
   const onReady = () => {
     video.removeEventListener("loadedmetadata", onReady);
+    video.playbackRate = playbackRate;
     if (seekTo > 0 && isFinite(video.duration) && seekTo < video.duration) {
       video.currentTime = seekTo;
     }
@@ -2489,10 +2647,7 @@ function swapVideoSource(blob, seekTo, resumePlaying) {
     if (overlayRefresh) overlayRefresh(true);
   };
   video.addEventListener("loadedmetadata", onReady);
-  // A previously-shown "can't play this" card no longer applies.
-  const err = video.closest(".player__stage")?.querySelector(".player__error");
-  if (err) err.remove();
-  video.src = state.remuxUrl;
+  video.src = url;
   video.load();
 }
 
@@ -2516,6 +2671,7 @@ async function convertUnplayable(onStatus) {
     say(`Converting… ${Math.round(r * 100)}%`);
   });
   if (state.videoFile !== file) return;
+  state.originalUnplayable = true;
   swapVideoSource(blob, state.resumeTime || 0, false);
   refreshBar();
 }
@@ -2607,6 +2763,8 @@ function renderPlayer() {
 
   const risky = RISKY_VIDEO_EXTS.includes(ext(state.videoName));
   video.addEventListener("error", () => showPlaybackError(stage, risky));
+  video.addEventListener("loadedmetadata", readNativeAudioTracks);
+  video.addEventListener("play", () => applyPendingNativeAudio(video));
 
   // In-band subtitle tracks can show up after metadata, or mid-playback.
   if (video.textTracks) {
@@ -2815,6 +2973,8 @@ function renderPlayer() {
     if (state.resumeTime > RESUME_MIN && state.resumeTime < video.duration - RESUME_END_PAD) {
       video.currentTime = state.resumeTime;
       showPlayerToast(stage, `Resumed at ${fmtTime(state.resumeTime)}`);
+      // Once: an audio track switch loads another source into this element.
+      state.resumeTime = 0;
     }
     syncOverlay(true);
   });
@@ -4265,6 +4425,7 @@ function buildToolbarAudioDropdown() {
     ...(tracks.length ? tracks.map((track) => ({
       label: track.label,
       active: track.typeIndex === state.audioTypeIndex,
+      disabled: state.audioSwitching,
       onClick: () => setAudioTrack(track.typeIndex),
     })) : [{ label: state.probeError || "One audio track available", disabled: true }]),
   ]);
@@ -4535,6 +4696,10 @@ function backToSplash() {
   state.pendingSecondaryId = "";
   state.audioTracks = [];
   state.audioTypeIndex = 0;
+  state.nativeAudioMap = null;
+  state.nativeAudioPending = null;
+  state.audioSwitching = false;
+  state.originalUnplayable = false;
   state.probe = null;
   state.probeState = "idle";
   state.probeError = "";

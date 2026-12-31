@@ -12,6 +12,7 @@
     "test": "node --test",
     "test:electron": "electron --no-sandbox test-electron/smoke.js",
     "test:aligner": "electron --no-sandbox test-electron/aligner.js",
+    "test:audio": "electron --no-sandbox test-electron/audio-tracks.js",
     "test:site": "electron --no-sandbox test-electron/site-bundle.js",
     "predist": "node scripts/check-site-bundle.js",
     "predist:dir": "node scripts/check-site-bundle.js",
