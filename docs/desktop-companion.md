@@ -1162,6 +1162,11 @@ with no subtitles in it, goes back to the form with the reason beside the button
 yellow), then the rest. How far the default track moved (median shift, range,
 agreement) goes to the **log** as a `[shift]` line per video, never into the row.
 
+Every log line starts with the local time. `[time]` lines give how long each
+retiming method took on each video, then, at the end of the run, each method's
+average and total, slowest first. They time the engine alone, not the audio
+extraction the methods share, and a failed attempt is left out of the averages.
+
 **Each video gets one of three icons, and its match percentage only on hover or
 focus.** A percentage in the row misleads: only exact runs of dialogue count, so a
 correct file scores 24–57% and looks like a failure.
