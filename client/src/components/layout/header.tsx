@@ -530,7 +530,13 @@ export default function Header() {
           )}
         </div>
 
-        {/* Footer: the companion's capture buttons, then language selector,
+        {/* Inside the Desktop Companion: Parse Text and Word Lookup, folded
+            behind a chevron set into the footer's divider — so it draws that
+            line and the footer below does not. Drawn here, run by the app: each
+            press is a message to it. */}
+        {desktop && <DesktopCaptureButtons itemClassName={navItem()} />}
+
+        {/* Footer: language selector,
             Downloads and Settings at the bottom (Info + account merged in)
 
             `flex flex-col gap-0.5`, matching the rail above it, rather than the
@@ -538,12 +544,7 @@ export default function Header() {
             flush pair of hover pills in the sidebar, and left the Settings
             `<Link>` as an inline box wrapping a flex button instead of the
             blockified flex item every other row's link is. */}
-        <div className="flex flex-col gap-0.5 border-t border-sidebar-border pt-3">
-          {/* Inside the Desktop Companion: Parse Text and Word Lookup, first in
-              this group. Drawn here, run by the app — each press is a message
-              to it. */}
-          {desktop && <DesktopCaptureButtons itemClassName={navItem()} />}
-
+        <div className={cn("flex flex-col gap-0.5", !desktop && "border-t border-sidebar-border pt-3")}>
           {/* Language selector */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>

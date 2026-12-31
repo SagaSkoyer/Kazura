@@ -194,6 +194,9 @@ tooltip. The two buttons are drawn as ordinary sidebar rows (the header's own
 `navItem` class, passed in) so they look like Stats, Vocabulary and Pre-Learn;
 on the 64px rail they are icons alone, which is also why Word Lookup's is a magnifier rather than a
 second camera.
+They are folded behind a chevron set into the divider at the sidebar's foot and
+open below that line, which rises to make room, collapsed by default; the choice is kept per device (`kazura_desktop_capture_open` in
+`localStorage`). The hotkeys work whether or not the rows are showing.
 Word Lookup also always leaves the recognised text on the clipboard (`copy` in
 `MODES`); Parse Text does so only when **Also copy to the clipboard** is on.
 

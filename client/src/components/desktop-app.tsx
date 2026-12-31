@@ -1,6 +1,6 @@
 import { softSelectContent, softSelectTrigger } from "@/components/ui/select";
-import { useEffect, useState } from "react";
-import { Camera, Search } from "lucide-react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Camera, ChevronDown, ChevronUp, Search } from "lucide-react";
 
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -28,6 +28,18 @@ export function useDesktopState(): DesktopState | null {
 
 /* ---- The sidebar's capture buttons ---- */
 
+/* Whether the two rows are showing, remembered on this device. Absent means
+ * collapsed, the default. */
+const CAPTURE_OPEN_KEY = "kazura_desktop_capture_open";
+
+function readCaptureOpen(): boolean {
+  try {
+    return localStorage.getItem(CAPTURE_OPEN_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Parse Text and Word Lookup, at the foot of the sidebar. Same pipeline, two
  * destinations: Parse Text reads in the Quick Reader, Word Lookup goes to
@@ -36,11 +48,41 @@ export function useDesktopState(): DesktopState | null {
  * They are drawn as ordinary sidebar rows — the header passes its own row
  * class in, so they cannot drift from Stats, Vocabulary or Pre-Learn. The
  * hotkey rides on the tooltip.
+ *
+ * Folded behind a chevron, collapsed until opened, and it stays as it was left.
+ * The chevron is set into the footer's divider, which this draws in place of the
+ * header's own border. The rows open below the line, which rises to make room, so
+ * the language picker and what follows it stay put. The hotkeys are the app's
+ * and work either way.
  */
 export function DesktopCaptureButtons({ itemClassName }: { itemClassName: string }) {
   const state = useDesktopState();
   const [busy, setBusy] = useState(false);
   useEffect(() => subscribeDesktopStatus(({ kind }) => setBusy(kind === "busy")), []);
+
+  const [open, setOpen] = useState(readCaptureOpen);
+  const chevronRef = useRef<HTMLButtonElement>(null);
+  // Set by the first press: keeps the fade from replaying on every page load.
+  const pressed = useRef(false);
+  const toggle = () => {
+    pressed.current = true;
+    const next = !open;
+    setOpen(next);
+    try {
+      localStorage.setItem(CAPTURE_OPEN_KEY, next ? "1" : "0");
+    } catch {
+      /* Storage refused: it still toggles, it just is not remembered. */
+    }
+  };
+  /* In a window too short for the whole sidebar, opening would push Settings
+   * off the bottom. Scroll to the end so the line rises there too. */
+  useLayoutEffect(() => {
+    if (!open || !pressed.current) return;
+    const sidebar = chevronRef.current?.closest("aside");
+    if (sidebar) sidebar.scrollTop = sidebar.scrollHeight;
+  }, [open]);
+  const Chevron = open ? ChevronDown : ChevronUp;
+  const toggleLabel = `${open ? "Hide" : "Show"} Parse Text and Word Lookup`;
 
   const buttons = [
     { mode: "read" as const, label: "Parse Text", Icon: Camera, hotkey: state?.settings.captureHotkey },
@@ -49,19 +91,43 @@ export function DesktopCaptureButtons({ itemClassName }: { itemClassName: string
 
   return (
     <div className="flex flex-col gap-0.5">
-      {buttons.map(({ mode, label, Icon, hotkey }) => (
-        <button
-          key={mode}
-          type="button"
-          disabled={busy}
-          onClick={() => startDesktopCapture(mode)}
-          title={hotkey ? `${label} (${hotkey})` : label}
-          className={cn(itemClassName, "disabled:cursor-default disabled:opacity-55")}
+      <button
+        ref={chevronRef}
+        type="button"
+        onClick={toggle}
+        title={toggleLabel}
+        aria-label={toggleLabel}
+        aria-expanded={open}
+        aria-controls="sidebar-capture"
+        className="flex h-7 w-full items-center gap-2 text-sidebar-foreground transition-colors hover:text-[var(--sidebar-hover-foreground)]"
+      >
+        <span className="flex-1 border-t border-sidebar-border" />
+        <Chevron className="h-[18px] w-[18px] shrink-0" />
+        <span className="flex-1 border-t border-sidebar-border" />
+      </button>
+      {open && (
+        <div
+          id="sidebar-capture"
+          className={cn(
+            "flex flex-col gap-0.5",
+            pressed.current && "duration-150 animate-in fade-in slide-in-from-bottom-2",
+          )}
         >
-          <Icon className="h-[18px] w-[18px] shrink-0" />
-          <span className="hidden md:inline">{label}</span>
-        </button>
-      ))}
+          {buttons.map(({ mode, label, Icon, hotkey }) => (
+            <button
+              key={mode}
+              type="button"
+              disabled={busy}
+              onClick={() => startDesktopCapture(mode)}
+              title={hotkey ? `${label} (${hotkey})` : label}
+              className={cn(itemClassName, "disabled:cursor-default disabled:opacity-55")}
+            >
+              <Icon className="h-[18px] w-[18px] shrink-0" />
+              <span className="hidden md:inline">{label}</span>
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
