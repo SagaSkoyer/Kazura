@@ -1,6 +1,6 @@
 {
   "name": "kazura-desktop",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "private": true,
   "description": "Kazura Desktop Companion — grab text off the screen with Google Lens and read it in the Quick Reader.",
   "license": "UNLICENSED",
