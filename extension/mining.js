@@ -1898,9 +1898,8 @@ async function openMiningCardEditor({ card, userId, wordState, ankiDeck, onAnkiD
   const mount = document.fullscreenElement || document.body;
   loader?.close();
   const overlay = miningEditorNode("div", "smce-overlay");
-  const formatGroup = (target, label, leadingHtml = "") => `
+  const formatGroup = (target, label) => `
           <div class="smce__format-group" role="group" aria-label="${label} formatting">
-            ${leadingHtml}
             <button class="smce__format-btn" type="button" data-format="bold" data-target="${target}" title="Bold (Ctrl+B)"><b>B</b></button>
             <button class="smce__format-btn" type="button" data-format="italic" data-target="${target}" title="Italic (Ctrl+I)"><i>I</i></button>
             <button class="smce__format-btn" type="button" data-format="underline" data-target="${target}" title="Underline (Ctrl+U)"><u>U</u></button>
@@ -1919,7 +1918,7 @@ async function openMiningCardEditor({ card, userId, wordState, ankiDeck, onAnkiD
       <button class="smce__icon-btn smce__close" type="button" data-action="close" aria-label="Close editor" title="Close">${miningEditorIcon("close")}</button>
       <div class="smce__body">
         <section class="smce__section">
-          <div class="smce__section-head"><h3>Sentence audio</h3><button class="smce__icon-btn" type="button" data-action="play-sentence" aria-label="Play sentence audio" title="Play sentence audio">${miningEditorIcon("play")}</button></div>
+          <div class="smce__section-head"><h3>Sentence audio</h3><button class="smce__icon-btn smce__icon-btn--sm" type="button" data-action="play-sentence" aria-label="Play sentence audio" title="Play sentence audio">${miningEditorIcon("play")}</button></div>
           <div class="smce__waveform" data-waveform>
             <canvas aria-hidden="true"></canvas>
             <div class="smce__wave-mask smce__wave-mask--start" data-wave-mask="start"></div>
@@ -1952,7 +1951,7 @@ async function openMiningCardEditor({ card, userId, wordState, ankiDeck, onAnkiD
           </div>
         </div>
         <section class="smce__section smce__word-trim hidden" data-word-trim>
-          <div class="smce__section-head"><h3>Word audio · Trim sentence audio</h3><button class="smce__icon-btn" type="button" data-action="play-word-trim" aria-label="Play trimmed word audio" title="Play trimmed word audio">${miningEditorIcon("play")}</button></div>
+          <div class="smce__section-head"><h3>Word audio · Trim sentence audio</h3><button class="smce__icon-btn smce__icon-btn--sm" type="button" data-action="play-word-trim" aria-label="Play trimmed word audio" title="Play trimmed word audio">${miningEditorIcon("play")}</button></div>
           <div class="smce__waveform" data-word-waveform>
             <canvas aria-hidden="true"></canvas>
             <div class="smce__wave-mask smce__wave-mask--start" data-word-wave-mask="start"></div>
@@ -1970,7 +1969,7 @@ async function openMiningCardEditor({ card, userId, wordState, ankiDeck, onAnkiD
             <div class="smce__rich" data-field="sentence" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Sentence" data-placeholder="Sentence"></div>
           </div>
           <div class="smce__field">
-            <div class="smce__field-head"><span>Sentence translation</span>${formatGroup("sentenceTranslation", "Sentence translation", translationSwapHtml)}</div>
+            <div class="smce__field-head"><span class="smce__swap-label">Sentence translation${translationSwapHtml}</span>${formatGroup("sentenceTranslation", "Sentence translation")}</div>
             <div class="smce__rich" data-field="sentenceTranslation" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Sentence translation" data-placeholder="Sentence translation"></div>
           </div>
         </div>
@@ -2051,23 +2050,24 @@ async function openMiningCardEditor({ card, userId, wordState, ankiDeck, onAnkiD
   }
   document.addEventListener("selectionchange", paintFormatButtons);
   overlay.addEventListener("focusout", () => setTimeout(paintFormatButtons));
-  // The swap button lives in the same `.smce__format-group` as the format
-  // buttons but is not one — it has no `data-format`, so it must not be swept
-  // up by the `.smce__format-btn` loop below and handed to `execCommand`.
+  // The swap arrow sits beside the field's label. Which translation is showing
+  // is said by its tooltip alone.
   const swapTranslationButton = overlay.querySelector('[data-action="swap-translation"]');
   if (swapTranslationButton) {
+    const paintSwapTitle = () => {
+      swapTranslationButton.title = card.sentenceTranslationSource === "track"
+        ? "Showing the subtitle's own translation — click to use the AI translation instead"
+        : "Showing the AI translation — click to use the subtitle's own translation instead";
+    };
+    paintSwapTitle();
     swapTranslationButton.addEventListener("mousedown", (event) => event.preventDefault());
     swapTranslationButton.addEventListener("click", () => {
       card.sentenceTranslationSource = card.sentenceTranslationSource === "track" ? "llm" : "track";
       const next = card.sentenceTranslationSource === "track"
         ? card.sentenceTranslationTrack : card.sentenceTranslationLlm;
       setRichField(field("sentenceTranslation"), next || "");
-      swapTranslationButton.classList.toggle("-track", card.sentenceTranslationSource === "track");
-      swapTranslationButton.title = card.sentenceTranslationSource === "track"
-        ? "Showing the subtitle's own translation — click to use the AI translation instead"
-        : "Showing the AI translation — click to use the subtitle's own translation instead";
+      paintSwapTitle();
     });
-    swapTranslationButton.classList.toggle("-track", card.sentenceTranslationSource === "track");
   }
   formatButtons.forEach((button) => {
     // Keeps the field's current selection/focus in place — a click would
