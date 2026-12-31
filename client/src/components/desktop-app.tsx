@@ -50,8 +50,9 @@ function readCaptureOpen(): boolean {
  * hotkey rides on the tooltip.
  *
  * Folded behind a chevron, collapsed until opened, and it stays as it was left.
- * The rows open above the chevron, so it does not move under the pointer. The
- * hotkeys are the app's and work either way.
+ * The chevron is set into the footer's divider, which this draws in place of the
+ * header's own border. The rows open above the line, so it does not move under
+ * the pointer. The hotkeys are the app's and work either way.
  */
 export function DesktopCaptureButtons({ itemClassName }: { itemClassName: string }) {
   const state = useDesktopState();
@@ -96,7 +97,7 @@ export function DesktopCaptureButtons({ itemClassName }: { itemClassName: string
         <div
           id="sidebar-capture"
           className={cn(
-            "flex flex-col gap-0.5",
+            "flex flex-col gap-0.5 pt-3",
             pressedAt.current !== null && "duration-150 animate-in fade-in slide-in-from-bottom-2",
           )}
         >
@@ -123,9 +124,11 @@ export function DesktopCaptureButtons({ itemClassName }: { itemClassName: string
         aria-label={toggleLabel}
         aria-expanded={open}
         aria-controls="sidebar-capture"
-        className={cn(itemClassName, "py-1.5 md:justify-center")}
+        className="flex h-7 w-full items-center gap-2 text-sidebar-foreground transition-colors hover:text-[var(--sidebar-hover-foreground)]"
       >
+        <span className="flex-1 border-t border-sidebar-border" />
         <Chevron className="h-[18px] w-[18px] shrink-0" />
+        <span className="flex-1 border-t border-sidebar-border" />
       </button>
     </div>
   );
