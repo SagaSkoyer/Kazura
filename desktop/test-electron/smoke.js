@@ -562,6 +562,54 @@ app.whenReady().then(async () => {
     assert.deepEqual(settings.get().windowBounds, after);
   });
 
+  /* CI's display has no window manager, which is what maximizes on Linux, so the
+     window's own answers are stood in for. The wiring around them is real. */
+  await check('the maximize button toggles, and a drag pulls the window loose', async () => {
+    const host = floatingWindow.get();
+    const controls = host.contentView.children[1];
+    const { screen } = require('electron');
+    const real = screen.getCursorScreenPoint;
+    const normal = host.getBounds();
+    const full = { x: 0, y: 0, width: 1600, height: 900 };
+    let maximized = false;
+    const become = (value) => { maximized = value; host.emit(value ? 'maximize' : 'unmaximize'); };
+    host.isMaximized = () => maximized;
+    host.maximize = () => become(true);
+    host.unmaximize = () => become(false);
+    host.getNormalBounds = () => normal;
+    host.getBounds = () => (maximized ? full : Object.getPrototypeOf(host).getBounds.call(host));
+    const press = () => controls.webContents.executeJavaScript("document.getElementById('maximize').click()");
+    const titled = (want) => waitFor(
+      async () => (await controls.webContents.executeJavaScript("document.getElementById('maximize').title")) === want,
+      { label: `the button to say ${want}` },
+    );
+    let cursor = { x: 800, y: 10 };
+    screen.getCursorScreenPoint = () => cursor;
+    try {
+      await press();
+      await titled('Restore');
+      await press();
+      await titled('Maximize');
+
+      await press();
+      await titled('Restore');
+      floatingWindow.startDrag();
+      cursor = { x: 802, y: 10 };
+      await new Promise((resolve) => setTimeout(resolve, 80));
+      assert.equal(maximized, true, 'a click on the bar restored the window');
+      cursor = { x: 820, y: 60 };
+      await titled('Maximize');
+      const want = { ...normal, x: Math.round(800 - normal.width / 2) + 20, y: 50 };
+      await waitFor(() => host.getBounds().x === want.x, { label: 'the window to come loose under the cursor' });
+      assert.deepEqual(host.getBounds(), want);
+    } finally {
+      floatingWindow.endDrag();
+      screen.getCursorScreenPoint = real;
+      for (const key of ['isMaximized', 'maximize', 'unmaximize', 'getNormalBounds', 'getBounds']) delete host[key];
+      host.setBounds(normal);
+    }
+  });
+
   await check('the companion identifies itself in the user agent', async () => {
     const view = floatingWindow.get().contentView.children[0];
     const ua = await view.webContents.executeJavaScript('navigator.userAgent');

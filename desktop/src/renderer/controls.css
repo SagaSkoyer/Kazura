@@ -1,4 +1,4 @@
-/* The title bar: pin, minimise, close — and the notice.
+/* The title bar: pin, minimise, maximise, close — and the notice.
  *
  * An opaque bar across the top of the window, in two colours: the sidebar's over
  * the site's sidebar and the page's over the rest, so each column runs to the top
@@ -76,6 +76,9 @@ body[data-dragging='true'] { cursor: grabbing; }
 .icon[aria-pressed='true'] { opacity: 1; }
 .icon[aria-pressed='false'] { opacity: 0.38; }
 .icon[aria-pressed='false']:hover { opacity: 0.8; }
+
+#maximize[data-maximized='false'] .icon__restore,
+#maximize[data-maximized='true'] .icon__maximize { display: none; }
 
 /* ---- The notice ----
  *
