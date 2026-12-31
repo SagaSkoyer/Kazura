@@ -715,7 +715,7 @@ Read is Library, Quick Reader and Create Material; comics and webtoons are
 sections of the Library, not rows. Tools is Pre-Learn and Dictionary, with Bulk Align
 Subtitles last on the desktop. Both apps also get a Watch section (Watch Video)
 above Read. A new row goes in the section for what the user does there, not for
-which host draws it.
+which host draws it. The footer holds the language picker, Downloads and Settings.
 
 **The Library is one page with a section per kind of content, and the kinds live in
 different places.** `/r` (`pages/assisted-reader.tsx`) lists Books, Comics,
@@ -940,6 +940,18 @@ all of: the column, `upsert_user_preferences`, the POST validation, the Settings
 page (`pages/settings.tsx`), `document-reader.tsx`, `quick-reader.tsx`, and `prefsFromRow` in
 `background.js`. Both website pages also listen for a `<name>Changed` window
 event the Settings page dispatches, so a flip applies without a reload.
+
+### Signed out, two routes draw the app itself behind the onboarding pop-up
+
+The front page has no form. **Get started** (`/start`) and **Sign in**
+(`/sign-in`) open the real layout with no user, and `OnboardingModal` over it
+asks for the language and the account together (`ENTRY_ROUTES` in
+`client/src/App.tsx`). So the sidebar and the dashboard must keep rendering with
+`user` null and send nothing; everything behind the pop-up is `inert`. There is
+no guest account: nothing works until the account exists. The account is created
+first and the language saved second, so if the second fails the same pop-up stays
+open on the language alone. The desktop companion still opens on a bare sign-in
+panel (`login.tsx`).
 
 ### Opening a document is one loading state, and the batch window waits
 

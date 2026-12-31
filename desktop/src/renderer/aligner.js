@@ -98,8 +98,9 @@ function show(view) {
 
 function appendLog(line) {
   const log = el('log');
+  const time = new Date().toLocaleTimeString('en-GB');
   /* The tail is what anyone reads. */
-  log.textContent = (log.textContent + line + '\n').split('\n').slice(-600).join('\n');
+  log.textContent = (log.textContent + `${time} ${line}\n`).split('\n').slice(-600).join('\n');
   log.scrollTop = log.scrollHeight;
   el('log-wrap').hidden = false;
 }

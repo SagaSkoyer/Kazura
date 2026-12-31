@@ -49,6 +49,7 @@ import statistics
 import subprocess
 import sys
 import tempfile
+import time
 import unicodedata
 from pathlib import Path
 
@@ -886,6 +887,31 @@ ENGINE_RUNNERS = {
 }
 
 
+def timed_engine(name: str, video: Path, ref: Path, incorrect: Path, out: Path,
+                 tools: dict, timings: dict):
+    """Run one engine, log how long it took, and add it to `timings`.
+
+    A failed run is logged but left out of `timings`: an engine that gives up
+    after a second would otherwise come out as the fastest.
+    """
+    start = time.perf_counter()
+    result = ENGINE_RUNNERS[name](ref, incorrect, out, tools)
+    took = time.perf_counter() - start
+    if result:
+        timings.setdefault(name, []).append(took)
+    log(f"[time] {video.name} {ENGINE_LABELS[name]}, {name.lower()}: {took:.1f}s"
+        + ("" if result else " (failed)"))
+    return result
+
+
+def log_timings(timings: dict) -> None:
+    """One line per engine over the whole run, slowest average first."""
+    mean = statistics.mean
+    for name, took in sorted(timings.items(), key=lambda kv: -mean(kv[1])):
+        log(f"[time] {ENGINE_LABELS[name]}, {name.lower()}: {mean(took):.1f}s per video, "
+            f"{sum(took):.1f}s in total over {len(took)} video(s)")
+
+
 def embed_video(video: Path, info: dict, out_dir: Path, track_specs: list, sub_lang: str):
     """Mux one SRT track per spec into a copy of the video. No re-encode.
 
@@ -1228,6 +1254,7 @@ def do_run(job: dict) -> int:
         # ---- SECOND GOAL: retime, embed, export ----
         emit("stage", stage="retime", message="Retiming and embedding…")
         ok = 0
+        timings = {}
         todo = [v for v in videos if v in assigned]
         for n, video in enumerate(todo, 1):
             sub, score, _rows = assigned[video]
@@ -1253,7 +1280,8 @@ def do_run(job: dict) -> int:
                     emit("stage", stage="retime",
                          message=f"{video.name} — {ENGINE_LABELS[name]}…")
                     out_srt = work / f"{video.stem}.{name.lower()}.srt"
-                    result = ENGINE_RUNNERS[name](ref, orig_srt, out_srt, tools)
+                    result = timed_engine(name, video, ref, orig_srt, out_srt,
+                                          tools, timings)
                     if result:
                         engine_srts[name] = result
                         if save_subtitles:
@@ -1320,6 +1348,7 @@ def do_run(job: dict) -> int:
                 shutil.rmtree(work, ignore_errors=True)
                 emit("progress", phase="retime", done=n, total=len(todo))
 
+        log_timings(timings)
         emit("done", ok=ok, total=len(videos), unmatched=len(videos) - len(todo),
              outputDir=str(out_dir))
         return 0 if ok else 1

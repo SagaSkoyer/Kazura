@@ -980,7 +980,9 @@ kazura.io's own address** (`desktop/src/main/site-bundle.js`,
   `_check_origin` 403s every write while reads keep working. `npm run test:site`
   is the test.
 - **Releasing is a deliberate press** (Run workflow, tick the box), never a push,
-  and never something to do unasked: it puts a pop-up in front of every user.
+  and never something to do unasked. **Installed apps offer only a higher major
+  version** (`desktop/package.json`, `kazuraVersion` in `Android/gradle.properties`),
+  so raising a major is the user's decision too: it puts a pop-up in front of every user.
 - **The update messages carry nothing but their type.** What is downloaded, and
   from where, is the app's decision and never the page's.
 

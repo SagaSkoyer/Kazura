@@ -1,4 +1,4 @@
-import { Settings, BookOpen, BookA, BarChart3, Bookmark, Zap, GraduationCap, Play, Languages, Pickaxe, Menu, MonitorPlay, Captions } from "lucide-react";
+import { Settings, BookOpen, BookA, BarChart3, Bookmark, Zap, GraduationCap, Play, Languages, Pickaxe, Menu, MonitorPlay, Captions, Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Link, useLocation } from "wouter";
 import {
@@ -530,8 +530,8 @@ export default function Header() {
           )}
         </div>
 
-        {/* Footer: the companion's capture buttons, then language selector +
-            Settings at the bottom (Info + account merged in)
+        {/* Footer: the companion's capture buttons, then language selector,
+            Downloads and Settings at the bottom (Info + account merged in)
 
             `flex flex-col gap-0.5`, matching the rail above it, rather than the
             plain block this used to be. The block gave the last two rows the only
@@ -569,6 +569,13 @@ export default function Header() {
               {otherLanguages.map(renderLanguageItem)}
             </DropdownMenuContent>
           </DropdownMenu>
+
+          <Link href="/downloads">
+            <button className={navItem(location.startsWith("/downloads"))} title="Downloads">
+              <Download className="h-[18px] w-[18px] shrink-0" />
+              <span className="hidden md:inline">Downloads</span>
+            </button>
+          </Link>
 
           <Link href="/settings">
             <button className={navItem(location.startsWith("/settings"))} title="Settings">

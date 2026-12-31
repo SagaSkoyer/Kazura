@@ -7,7 +7,8 @@ connection to sign in and to load a library, a vocabulary or a gloss: this is a
 local UI, not an offline mode.
 
 **A website deploy therefore no longer reaches the apps.** A new version of the
-app does, and the app says so itself ("New version available").
+app does. The app says so itself ("New version available") when the **major**
+version went up; a minor release is only on the site's Downloads page.
 
 ## Beta and main
 
@@ -54,7 +55,7 @@ released to users.
 1. **Deploy the website first.** The server has to answer whatever the new UI
    calls before the UI is on anybody's machine.
 2. Actions → **Desktop companion** → *Run workflow* → on the default branch, tick
-   **Offer this build to everyone who has the app**.
+   **Release this build to users**.
 3. The same for **Android app**.
 
 Each uploads to `s3://sentencio-public-asset/app-releases/<desktop|android>/`,
@@ -62,13 +63,46 @@ the feed last, then checks the public URL answers:
 
 | | Feed | Beside it |
 |---|---|---|
-| Desktop | `latest.yml` (electron-updater's, sha512) | `Kazura-Desktop-0.1.N-Setup.exe`, its `.blockmap`, `…-Portable.exe` |
-| Android | `latest.json` (ours, sha256; shape in `Updates.kt`) | `Kazura-Android-0.1.N.apk` |
+| Desktop | `latest.yml` (electron-updater's, sha512) | `Kazura-Desktop-<version>-Setup.exe`, its `.blockmap`, `…-Portable.exe` |
+| Android | `latest.json` (ours, sha256; shape in `Updates.kt`) | `Kazura-Android-<version>.apk` |
 
-The version is `0.1.<workflow run number + 1000>`, stamped by CI, so it only ever goes
-up. The numbers in `desktop/package.json` and a local Gradle build are
-placeholders. To withdraw a bad release, release a fixed one: an app never
-installs a lower version.
+The version is `<major>.<minor>.<workflow run number + 1000>`. CI stamps the last
+number; the first two are set by hand, for each app separately:
+
+| | Major and minor |
+|---|---|
+| Desktop | `version` in `desktop/package.json` (its last number is ignored) |
+| Android | `kazuraVersion` in `Android/gradle.properties` |
+
+**Raising the major is what makes installed apps show the pop-up.** Any other
+release only replaces the file on the Downloads page. The app does the comparing,
+so somebody still on 1.x is offered 2.3 even if 2.3 was a minor release. Never lower
+either number: an app does not install a version lower than its own.
+
+To withdraw a bad release, release a fixed one. People who already
+installed the bad one are only told if the fix raises the major.
+
+## The Downloads page
+
+The site's `/downloads` page (`client/src/pages/downloads.tsx`, the sidebar's
+Downloads row) links to one fixed name per app in
+`s3://sentencio-public-asset/app-releases/`. Replace a file by
+uploading over it, never by deleting it first: S3 serves the old one until the new
+upload has finished, so nobody meets a missing or half-written file. The GitHub releases cannot
+serve it: the repository is private, so they answer 404 to everybody else. The
+extension reads "Coming soon": it will be on the Chrome Web Store, which updates it
+too, and is not handed out as a zip.
+
+| File | Replaced by |
+|---|---|
+| `Kazura-Desktop-Setup.exe` | a desktop release to users |
+| `Kazura-Android.apk` | an Android release to users |
+
+Until the AWS secrets exist, upload the two by hand, under exactly those names,
+from the `main` GitHub releases (`desktop-latest-prerelease`,
+`android-latest-prerelease`). An APK from before the Android signing key exists
+has to be uninstalled before a signed one will install. beta.kazura.io links to
+the same two files.
 
 ## To do before the first release
 
@@ -78,11 +112,13 @@ done, *Release to users* refuses to run and no pop-up can appear.
 - [ ] **AWS keys.** Add `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` as GitHub
       repository secrets, able to upload to `app-releases/` in
       `sentencio-public-asset`, and make that folder publicly readable.
+- [ ] **The Downloads page's two files**, uploaded by hand until the first
+      release (see above). Its buttons answer "Access Denied" until then.
 - [ ] **Android signing key.** Create it, add the four `ANDROID_*` secrets
       (`Android/README.md`, "Signing"), and back the key up: lose it and installed
       apps can never be updated. Everyone on Android then reinstalls once.
 
-Details of each are below. Delete this section when both are ticked.
+Details of each are below. Delete this section when all are ticked.
 
 ## Setup, once
 
@@ -106,7 +142,8 @@ long as somebody puts an update off. **Treat `/api` as public:** add fields and
 routes, and do not remove or repurpose one the last few app releases call. The
 apps mark their requests with `KazuraDesktop/<version>` and
 `KazuraAndroid/<version>` in the user agent, which is how to see from the logs
-who is left.
+who is left. Minor releases are never offered, so expect **every** version since
+the last major to be in use: a change that breaks one of them needs a new major.
 
 ## How the UI is served
 

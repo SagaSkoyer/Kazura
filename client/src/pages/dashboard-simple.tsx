@@ -43,7 +43,7 @@ export default function Dashboard() {
   return (
     <div className="space-y-8">
       {/* Welcome */}
-      <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight">Welcome back, {firstName}.</h1>
+      <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight">{user ? `Welcome back, ${firstName}.` : "Welcome to Kazura."}</h1>
 
       {/* Continue reading: the book and its Resume, straight on the page */}
       {lastDocument && (

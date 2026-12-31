@@ -5,6 +5,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { InfoHover } from '@/components/info-hover';
 import { isDesktopCompanion } from '@/lib/desktop-companion';
+import { authenticate, type AuthAction } from '@/lib/auth';
 import { DISCORD_URL } from '@/lib/links';
 import { BookOpen, Sparkles, Video, ArrowRight, Loader2, X } from 'lucide-react';
 import { SiDiscord } from 'react-icons/si';
@@ -20,8 +21,6 @@ import shotAnkiMining from '@assets/screenshot-anki-mining.png';
 // The gradient itself lives in index.css (`--hero-gradient`) so the
 // monochrome scheme can flatten it.
 const HERO_GRADIENT = 'var(--hero-gradient)';
-
-type AuthAction = 'signin' | 'signup';
 
 /** A screenshot a feature card can open in the lightbox. */
 type Shot = { src: string; alt: string };
@@ -99,35 +98,18 @@ export default function LoginPage() {
     if (localBusy) return;
     setLocalError(null);
 
-    const signingUp = action === 'signup';
     setLocalBusy(action);
     try {
-      const response = await fetch(signingUp ? '/api/auth/register' : '/api/auth/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        // Email is optional and no longer asked for; the route still gets the field.
-        body: JSON.stringify(signingUp ? { ...localForm, email: '' } : localForm),
-      });
-
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok || !data?.user) {
-        setLocalError(data?.message || (signingUp ? 'Could not create the account.' : 'Sign-in failed.'));
-        return;
-      }
-
-      login(data.user);
+      login(await authenticate(action, localForm));
       setLocation('/');
     } catch (error) {
-      console.error('Local auth error:', error);
-      setLocalError('Could not reach the server. Check your connection and try again.');
+      setLocalError(error instanceof Error ? error.message : 'Sign-in failed.');
     } finally {
       setLocalBusy(null);
     }
   };
 
-  const scrollTo = (id: string) =>
-    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
-
+  // The desktop app's only; on the web the onboarding pop-up asks for these.
   const signInPanel = (
     <div className="rounded-2xl bg-white/[0.07] p-4 text-left shadow-2xl">
       <form
@@ -248,12 +230,18 @@ export default function LoginPage() {
                 <SiDiscord className="h-4 w-4" />
                 <span className="hidden sm:inline">Discord</span>
               </a>
-              <button
-                onClick={() => scrollTo('signin')}
+              <Link
+                href="/sign-in"
                 className="flex h-9 items-center justify-center rounded-xl bg-white/[0.07] px-4 text-sm font-semibold text-white transition hover:bg-white/[0.14]"
               >
-                Get Started
-              </button>
+                Sign in
+              </Link>
+              <Link
+                href="/start"
+                className="flex h-9 items-center justify-center rounded-xl bg-white px-4 text-sm font-semibold text-black transition hover:bg-white/90"
+              >
+                Get started
+              </Link>
             </div>
           </div>
         </nav>
@@ -374,8 +362,8 @@ export default function LoginPage() {
         </div>
       </section>
 
-      {/* ===== Closing CTA (sign-in lives here + top-right only) ===== */}
-      <section id="signin" className="px-4 pb-20 sm:px-6 lg:px-8">
+      {/* ===== Closing CTA ===== */}
+      <section className="px-4 pb-20 sm:px-6 lg:px-8">
         <div
           className="mx-auto max-w-4xl rounded-[22px] px-4 py-14 sm:px-7 text-center text-white"
           style={{ background: HERO_GRADIENT }}
@@ -386,13 +374,19 @@ export default function LoginPage() {
           </p>
 
           <div className="mx-auto flex w-[320px] max-w-full flex-col items-stretch gap-2.5">
-            {signInPanel}
+            <Link
+              href="/start"
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-white px-4 py-3 text-sm font-semibold text-black transition hover:bg-white/90"
+            >
+              Get started
+              <ArrowRight className="h-4 w-4" />
+            </Link>
 
             <a
               href={DISCORD_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="mt-1 inline-flex items-center justify-center gap-2 rounded-xl bg-white/[0.07] px-4 py-3 text-sm font-semibold text-white transition hover:bg-white/[0.14]"
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-white/[0.07] px-4 py-3 text-sm font-semibold text-white transition hover:bg-white/[0.14]"
             >
               <SiDiscord className="h-5 w-5" />
               Join our Discord

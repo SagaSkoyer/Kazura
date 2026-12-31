@@ -27,6 +27,7 @@ import PreLearnResults from "@/pages/pre-learn-results";
 import PreLearn from "@/pages/pre-learn";
 import Create from "@/pages/create";
 import SettingsPage from "@/pages/settings";
+import DownloadsPage from "@/pages/downloads";
 import Header from "@/components/layout/header";
 import { ColorSchemeProvider } from "@/components/color-scheme-provider";
 import { OnboardingModal } from "@/components/onboarding-modal";
@@ -34,24 +35,18 @@ import { AppUpdatePrompt } from "@/components/app-update-prompt";
 
 // Moved to main.tsx for highest-level capture
 
-function AuthenticatedLayout() {
-  const { user, updateUser } = useAuth();
+/* The signed-out front page's two ways in. Both open the app itself, with the
+ * onboarding pop-up over it asking for the account. */
+const ENTRY_ROUTES = ["/start", "/sign-in"];
+
+function AppLayout() {
+  const { user } = useAuth();
   const [location] = useLocation();
   const isAssistedReader = location.startsWith('/r');
   const [focusedReading, setFocusedReading] = useState(false);
-  const [showOnboarding, setShowOnboarding] = useState(false);
 
-  // Show onboarding modal for new users (no language set yet)
-  useEffect(() => {
-    if (user && !user.lastLanguage) {
-      setShowOnboarding(true);
-    }
-  }, [user]);
-
-  const handleOnboardingComplete = (language: string) => {
-    updateUser({ lastLanguage: language } as any);
-    setShowOnboarding(false);
-  };
+  // Signed out (an entry route), or an account with no language set yet.
+  const showOnboarding = !user?.lastLanguage;
 
   // Listen for focused reading changes
   useEffect(() => {
@@ -77,25 +72,31 @@ function AuthenticatedLayout() {
 
   return (
     <>
-      {showOnboarding && user && (
-        <OnboardingModal
-          userId={user.id}
-          onComplete={handleOnboardingComplete}
-        />
+      {showOnboarding && (
+        <OnboardingModal initialAction={location === "/sign-in" ? "signin" : "signup"} />
       )}
       {/* `app-has-sidebar` is how the shell tells the reader dock where the body
           column starts (`--body-inset` in index.css). The dock is fixed to the
           viewport, so without it the dock centres on the window and sits half a
           sidebar left of the text — plain in the desktop companion's narrow
           window. It tracks the sidebar, so it is absent on the routes below
-          that hide it. */}
-      <div className={`flex min-h-screen ${tempHideHeader ? "" : "app-has-sidebar"}`}>
+          that hide it.
+
+          `inert` while the pop-up is up: signed out, a link tabbed to behind it
+          would lead back to the front page. React 18 has no prop for it, hence
+          the lowercase string attribute. */}
+      <div {...(showOnboarding ? { inert: "" } : {})} className={`flex min-h-screen ${tempHideHeader ? "" : "app-has-sidebar"}`}>
         {!tempHideHeader && <Header />}
         <div className="flex-1 min-w-0">
           <main className={tempHideHeader ? "" : "p-4 sm:p-6 md:p-8"}>
             <div className={tempHideHeader ? "" : "max-w-6xl mx-auto"}>
               <Switch>
                 <Route path="/" component={Dashboard} />
+                {ENTRY_ROUTES.map((path) => (
+                  <Route key={path} path={path}>
+                    {() => (user ? <Redirect to="/" replace /> : <Dashboard />)}
+                  </Route>
+                ))}
                 <Route path="/my-vocabulary" component={Vocabulary} />
                 <Route path="/stats" component={Stats} />
                 <Route path="/saved-sentences" component={SavedSentences} />
@@ -112,6 +113,7 @@ function AuthenticatedLayout() {
                 <Route path="/align-subtitles" component={AlignSubtitles} />
                 <Route path="/create" component={Create} />
                 <Route path="/settings" component={SettingsPage} />
+                <Route path="/downloads" component={DownloadsPage} />
                 <Route path="/pre-learn" component={PreLearn} />
                 <Route path="/r" component={AssistedReader} />
                 <Route path="/r/read/:id" component={DocumentReader} />
@@ -128,6 +130,7 @@ function AuthenticatedLayout() {
 
 function Layout() {
   const { isAuthenticated, isLoading } = useAuth();
+  const [location] = useLocation();
 
   if (isLoading) {
     return (
@@ -137,11 +140,11 @@ function Layout() {
     );
   }
 
-  if (!isAuthenticated) {
+  if (!isAuthenticated && !ENTRY_ROUTES.includes(location)) {
     return <LoginPage />;
   }
 
-  return <AuthenticatedLayout />;
+  return <AppLayout />;
 }
 
 /* A word page is a link people share, so — unlike every other route but
@@ -158,7 +161,7 @@ function WordRoute({ params }: { params: { lang: string; word: string } }) {
     );
   }
 
-  return isAuthenticated ? <AuthenticatedLayout /> : <PublicWordShell params={params} />;
+  return isAuthenticated ? <AppLayout /> : <PublicWordShell params={params} />;
 }
 
 function App() {

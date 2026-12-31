@@ -64,7 +64,7 @@ on:
   workflow_dispatch:
     inputs:
       release:
-        description: "Offer this build to everyone who has the app (the update pop-up)"
+        description: "Release this build to users (the pop-up shows only if the major version went up)"
         type: boolean
         default: false
 
@@ -186,7 +186,7 @@ jobs:
           # +1000: the count restarted when the clients moved to this repository,
           # and an app never installs a version lower than its own.
           code=$((1000 + GITHUB_RUN_NUMBER)) # the same sum as versionCode in app/build.gradle.kts
-          version=0.1.$code
+          version=$(sed -n 's/^kazuraVersion=//p' Android/gradle.properties).$code
           echo "code=$code" >> "$GITHUB_OUTPUT"
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "android version $version (versionCode $code)" >> "$GITHUB_STEP_SUMMARY"
@@ -253,9 +253,8 @@ jobs:
           echo "published $tag" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Release to users
-        # Only with the box ticked: every build would otherwise be a pop-up and a
-        # large download for every user. Actions -> this workflow -> Run workflow ->
-        # tick the box.
+        # Only with the box ticked: every build would otherwise reach users.
+        # Actions -> this workflow -> Run workflow -> tick the box.
         if: github.event_name == 'workflow_dispatch' && inputs.release
         shell: bash
         env:
@@ -284,15 +283,21 @@ jobs:
           aws s3 cp Android/dist/Kazura-Android.apk "$dest/$file" --no-progress \
             --cache-control "public, max-age=31536000, immutable" \
             --content-type "application/vnd.android.package-archive"
+          # The site's Downloads page: one name that every release replaces.
+          downloads=app-releases/Kazura-Android.apk
+          aws s3 cp Android/dist/Kazura-Android.apk "s3://sentencio-public-asset/$downloads" --no-progress \
+            --cache-control "no-cache" \
+            --content-type "application/vnd.android.package-archive"
           # Read by Updates.kt.
           jq -n --argjson code "${{ steps.meta.outputs.code }}" --arg name "$VERSION" --arg file "$file" \
             --arg sha256 "$(sha256sum Android/dist/Kazura-Android.apk | cut -d' ' -f1)" \
             --argjson size "$(stat -c %s Android/dist/Kazura-Android.apk)" \
             '{versionCode: $code, versionName: $name, file: $file, sha256: $sha256, size: $size}' > latest.json
-          # Last, because this is the moment installed apps start offering it.
+          # Last, because this is the moment apps on a lower major start offering it.
           aws s3 cp latest.json "$dest/latest.json" --no-progress \
             --cache-control "no-cache" --content-type "application/json"
           public=https://sentencio-public-asset.s3.us-east-2.amazonaws.com/app-releases/android
           curl -fsS "$public/latest.json" | jq -e --argjson code "${{ steps.meta.outputs.code }}" '.versionCode == $code'
           curl -fsSI "$public/$file" >/dev/null
+          curl -fsSI "https://sentencio-public-asset.s3.us-east-2.amazonaws.com/$downloads" >/dev/null
           echo "released android $VERSION to users" >> "$GITHUB_STEP_SUMMARY"
