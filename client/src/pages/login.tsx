@@ -12,7 +12,7 @@ import { SiDiscord } from 'react-icons/si';
 import { useEffect, useState, type ReactNode } from 'react';
 import shotReader from '@assets/screenshot-reader.png';
 import shotVideo from '@assets/screenshot-video.webp';
-import shotAnkiMining from '@assets/screenshot-anki-mining.png';
+import shotAnkiMining from '@assets/screenshot-anki-mining.webp';
 // "See it in action" demo pop-up is disabled for now — see the note in
 // docs/project-overview.md under "Known issues before launch".
 // import demoReader from '@assets/demo-reader.svg';
