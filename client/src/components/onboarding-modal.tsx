@@ -70,7 +70,7 @@ export function OnboardingModal({ initialAction = "signup" }: { initialAction?: 
 
   return (
     <div role="dialog" aria-modal="true" aria-labelledby="onboarding-title" className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
-      <Card className={`w-full ${signingIn ? "max-w-md" : "max-w-2xl"} max-h-[90vh] overflow-y-auto rounded-2xl border-transparent bg-background shadow-ui-elevated`}>
+      <Card className={`w-full ${signingIn ? "max-w-md" : "max-w-2xl"} max-h-[90vh] overflow-y-auto rounded-2xl border-transparent bg-background shadow-none`}>
         <CardHeader className="pb-4">
           <div className="flex items-center gap-2">
             <Sparkles className="h-5 w-5 text-primary" />

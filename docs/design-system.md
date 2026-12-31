@@ -171,6 +171,7 @@ Tailwind sizes on the website.
    floats over a page image, keeps its own.
 3. Shadows only on elevated surfaces (`--ui-shadow-elevated`, `shadow-ui-elevated`
    in Tailwind). Its built-in ring is the only edge a window, menu or notice has.
+   The onboarding pop-up (`onboarding-modal.tsx`) has neither: the dim alone sets it apart.
 4. One primary button per view.
 5. Hover is a tonal step (`surface-hover`, `button-*-hover`), never a new colour.
 6. A new token, neutral or type step lands in `extension/ui-tokens.css` and in
