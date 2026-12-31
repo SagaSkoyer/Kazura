@@ -6,7 +6,7 @@ const { EventEmitter } = require('node:events');
 
 const { createUpdates } = require('../src/main/updates');
 
-function harness({ available = true, version = '0.1.9', portable = false } = {}) {
+function harness({ available = true, version = '1.0.9', current = '0.1.8', portable = false } = {}) {
   const updater = new EventEmitter();
   const calls = [];
   const sent = [];
@@ -15,7 +15,7 @@ function harness({ available = true, version = '0.1.9', portable = false } = {})
   updater.downloadUpdate = async () => { calls.push('download'); };
   updater.quitAndInstall = (...args) => calls.push(['quit', ...args]);
   const updates = createUpdates({
-    updater, portable, send: (state) => sent.push(state), openDownload: (v) => opened.push(v),
+    updater, current, portable, send: (state) => sent.push(state), openDownload: (v) => opened.push(v),
   });
   return { updater, updates, calls, sent, opened };
 }
@@ -24,7 +24,7 @@ test('a check never downloads by itself', async () => {
   const { updater, updates, calls } = harness();
   assert.equal(updater.autoDownload, false);
   await updates.check();
-  assert.deepEqual(updates.state(), { status: 'available', version: '0.1.9', action: 'install' });
+  assert.deepEqual(updates.state(), { status: 'available', version: '1.0.9', action: 'install' });
   assert.deepEqual(calls, []);
 });
 
@@ -36,6 +36,21 @@ test('the current version offers nothing', async () => {
   assert.equal(updates.state().status, 'none');
 });
 
+test('only a higher major version is offered', async () => {
+  for (const [current, version, status] of [
+    ['1.0.1001', '1.0.1002', 'none'],
+    ['1.0.1001', '1.4.1050', 'none'],
+    ['1.4.1050', '2.0.1060', 'available'],
+    /* Skipped 2.0, and 2.3 was only a minor release: still a major away. */
+    ['1.4.1050', '2.3.1090', 'available'],
+    ['9.0.1100', '10.0.1101', 'available'],
+  ]) {
+    const { updates } = harness({ current, version });
+    await updates.check();
+    assert.equal(updates.state().status, status, `${current} -> ${version}`);
+  }
+});
+
 test('press, progress, ready, press again', async () => {
   const { updater, updates, calls, sent } = harness();
   await updates.check();
@@ -45,7 +60,7 @@ test('press, progress, ready, press again', async () => {
   assert.equal(updates.state().progress, 0.41);
   assert.equal(sent.filter((state) => state.progress === 0.41).length, 1);
   updater.emit('update-downloaded');
-  assert.deepEqual(updates.state(), { status: 'ready', version: '0.1.9', action: 'restart' });
+  assert.deepEqual(updates.state(), { status: 'ready', version: '1.0.9', action: 'restart' });
   /* A periodic check must not take a finished download away. */
   await updates.check();
   assert.equal(updates.state().status, 'ready');
@@ -76,5 +91,5 @@ test('the portable build opens its download instead', async () => {
   await updates.check();
   assert.equal(updates.state().action, 'download');
   await updates.install();
-  assert.deepEqual([calls, opened], [[], ['0.1.9']]);
+  assert.deepEqual([calls, opened], [[], ['1.0.9']]);
 });
