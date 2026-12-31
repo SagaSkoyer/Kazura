@@ -263,15 +263,38 @@ let jaLoading = null;
  * global is wrapped for the duration of this worker, for URLs under the
  * dictionary prefix only — everything else goes straight through untouched.
  *
+ * kuromoji's URL join collapses every run of slashes, so what arrives here is
+ * `https:/host/...`. On an https page that resolves RELATIVE to the site (it
+ * does not on http://localhost), so both spellings of the prefix must match and
+ * the real URL is rebuilt before anything is fetched.
+ *
  * The wrap is safe to keep permanently because this worker runs exactly two
  * things: the code in this file, and kuromoji. Neither fetches anything else.
  */
 let jaDicPath = null;
 const workerFetch = self.fetch.bind(self);
+
+/* One dictionary file, or a rejection kuromoji can hear.
+ *
+ * Its loader reports a failed fetch, but gunzips in a promise nobody catches:
+ * a body that is not gzip leaves `build()` waiting forever. So the check is
+ * made here, where throwing reaches its error callback.
+ */
+async function dictionaryFile(url) {
+  const response = await analyzerAssetFetch(url);
+  if (!response.ok) throw new Error(`${url}: ${response.status}`);
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  if (bytes[0] !== 0x1f || bytes[1] !== 0x8b) throw new Error(`${url}: not gzip data`);
+  return new Response(bytes);
+}
+
 self.fetch = function kazuraAnalyzerFetch(input, init) {
   const url = typeof input === "string" ? input : input?.url;
-  if (jaDicPath && typeof url === "string" && url.startsWith(jaDicPath)) {
-    return analyzerAssetFetch(url);
+  if (jaDicPath && typeof url === "string") {
+    const collapsed = jaDicPath.replace(/\/+/g, "/");
+    for (const prefix of [jaDicPath, collapsed]) {
+      if (url.startsWith(prefix)) return dictionaryFile(jaDicPath + url.slice(prefix.length));
+    }
   }
   return workerFetch(input, init);
 };
