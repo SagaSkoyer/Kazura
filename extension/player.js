@@ -4527,7 +4527,7 @@ function buildToolbarSecondaryDropdown() {
     : trackPickerLabel(active, pending);
   return toolbarDropdown("Secondary", label, [
     {
-      label: state.translatingSubtitles ? "Translating…" : `Generate ${targetLanguage} subtitles`,
+      label: state.translatingSubtitles ? "Translating…" : `Generate ${targetLanguage} subtitles by translating primary subtitle track`,
       action: true,
       disabled: state.translatingSubtitles || !primaryTrack(),
       onClick: generateSecondarySubtitles,
