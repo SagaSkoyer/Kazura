@@ -1,4 +1,4 @@
-export const DISCORD_URL = 'https://discord.gg/85zc78aHwy';
+export const DISCORD_URL = 'https://discord.gg/v5HKeea3R7';
 
 /* The newest release of each app, under a name that never changes. CI replaces
  * these files (docs/app-releases.md, "The Downloads page"). S3 rather than the
