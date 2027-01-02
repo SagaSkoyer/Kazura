@@ -12,8 +12,7 @@ export async function authenticate(action: AuthAction, credentials: Credentials)
     response = await fetch(signingUp ? "/api/auth/register" : "/api/auth/login", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      // Email is optional and no longer asked for; the route still gets the field.
-      body: JSON.stringify(signingUp ? { ...credentials, email: "" } : credentials),
+      body: JSON.stringify(credentials),
     });
   } catch (error) {
     console.error("Auth error:", error);

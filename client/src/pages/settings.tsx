@@ -301,7 +301,7 @@ function SiteSettings() {
         <div className="flex items-center justify-between px-2">
           <span className="flex items-center gap-2 text-xs text-muted-foreground truncate">
             <User className="h-3.5 w-3.5 shrink-0" />
-            <span className="truncate">{user?.email}</span>
+            <span className="truncate">{user?.email || user?.username}</span>
           </span>
           <button
             type="button"

@@ -3,7 +3,8 @@
 export interface User {
   id: number;
   username: string | null;
-  email: string;
+  /** Null for an account made without one: signing up never asks. */
+  email: string | null;
   name: string;
   /** The language being learned. */
   lastLanguage: string | null;
