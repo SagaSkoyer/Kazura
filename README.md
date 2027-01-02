@@ -33,3 +33,7 @@ Review the card's information, then send it to Anki for SRS:
 <img src="attached_assets/screenshot-anki-mining.webp" alt="The mining panel over an animated video, with trimmable sentence audio, word, translation and video frame" width="70%">
 
 
+
+## License
+
+[GPL-3.0](LICENSE). Third-party licenses are listed in [licenses.txt](licenses.txt).

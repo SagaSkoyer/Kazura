@@ -1,0 +1,193 @@
+KAZURA - LICENSES
+=================
+
+KAZURA'S OWN CODE
+-----------------
+
+Copyright (c) Kazura.
+
+GNU General Public License v3.0 (GPL-3.0-only). The full text is in LICENSE.
+
+This covers only what Kazura's authors have the right to license. Third-party
+material stays under its own license, and material copied or ported from
+software that does not permit it is not relicensed here.
+
+This file names each third-party license. Apart from Kazura's own (see
+LICENSE), it does not reproduce the full texts.
+
+
+BUNDLED IN THE REPOSITORY AND THE BROWSER EXTENSION
+(also carried inside the desktop and Android apps)
+---------------------------------------------------
+
+@ffmpeg/core (FFmpeg as WebAssembly)      GPL-2.0-or-later
+    extension/vendor/ffmpeg/
+    Built with --enable-gpl, including x264 and x265 (GPL), libvpx, LAME,
+    Theora, Vorbis, Opus, zlib, libwebp and others.
+    Source: https://github.com/ffmpegwasm/ffmpeg.wasm
+Kiwi / kiwi-nlp 0.21.0                    LGPL (v3 per its README)
+    extension/vendor/kiwi/                (c) Minchul Lee
+    Source: https://github.com/bab2min/Kiwi
+kuromoji.js (@sglkc/kuromoji)             Apache-2.0
+    extension/vendor/kuromoji/LICENSE.txt
+SQLite WASM (@sqlite.org/sqlite-wasm)     Apache-2.0 (SQLite: public domain)
+    extension/vendor/sqlite/
+YouTube.js (youtubei.js)                  MIT, (c) LuanRT
+    extension/vendor/youtubei.bundle.js, which also bundles:
+    jintr                                 MIT
+    meriyah                               ISC
+    @bufbuild/protobuf                    Apache-2.0 AND BSD-3-Clause
+BgUtils (bgutils-js)                      MIT, (c) LuanRT
+    extension/vendor/bgutils.bundle.js
+webm-duration-fix 1.0.4                   ISC
+    extension/vendor/webm-duration-fix.js, which also bundles:
+    buffer, ebml-block, events,
+    int64-buffer, base64-js               MIT
+    ieee754                               BSD-3-Clause
+
+Fonts (extension/fonts/)
+    Noto Sans, Noto Sans JP / KR / SC     SIL Open Font License 1.1
+    Inter                                 SIL Open Font License 1.1
+    Literata                              SIL Open Font License 1.1
+
+
+CODE PORTED FROM OTHER PROJECTS
+-------------------------------
+
+Fushi manga OCR and reader                GPL-3.0
+    client/src/lib/comic-lens.ts and the Comics reader
+    https://github.com/hajisensai/Fushi
+    Copyright (c) the Fushi Authors. Kazura's version is modified and is not
+    an official Fushi build. Fushi is free and open-source software, and its
+    official builds are free of charge. It adds terms under GPL section 7:
+    https://github.com/hajisensai/Fushi/blob/main/ADDITIONAL_TERMS.md
+
+
+DATA DOWNLOADED AT RUN TIME
+---------------------------
+
+mecab-ipadic 2.7.0-20070801               NAIST / ICOT terms
+    Copyright 2000-2003 Nara Institute of Science and Technology.
+    Japanese analyzer dictionary.
+Kiwi model files 0.21.0                   Distributed with Kiwi (LGPL)
+    Korean analyzer model.
+
+
+WEBSITE (also built into the desktop and Android apps)
+------------------------------------------------------
+
+@hookform/resolvers 5.2.0                 MIT
+@radix-ui/react-checkbox 1.3.2            MIT
+@radix-ui/react-dialog 1.1.14             MIT
+@radix-ui/react-dropdown-menu 2.1.15      MIT
+@radix-ui/react-label 2.1.7               MIT
+@radix-ui/react-popover 1.1.14            MIT
+@radix-ui/react-progress 1.1.7            MIT
+@radix-ui/react-radio-group 1.3.8         MIT
+@radix-ui/react-select 2.2.5              MIT
+@radix-ui/react-slot 1.2.3                MIT
+@radix-ui/react-switch 1.2.5              MIT
+@radix-ui/react-toast 1.2.14              MIT
+@radix-ui/react-tooltip 1.2.7             MIT
+@sqlite.org/sqlite-wasm 3.53.0-build1     Apache-2.0
+@tailwindcss/typography 0.5.16            MIT
+@tanstack/react-query 5.83.0              MIT
+class-variance-authority 0.7.1            Apache-2.0
+clsx 2.1.1                                MIT
+lucide-react 0.525.0                      ISC
+react 18.3.1                              MIT
+react-dom 18.3.1                          MIT
+react-hook-form 7.61.1                    MIT
+react-icons 5.5.0                         MIT
+recharts 3.8.1                            MIT
+tailwind-merge 3.3.1                      MIT
+tsx 4.20.5                                MIT
+wouter 3.7.1                              Unlicense
+zod 3.25.76                               MIT
+
+Indirect dependencies are MIT, except:
+    @isaacs/cliui                         ISC
+    anymatch                              ISC
+    d3-array                              ISC
+    d3-color                              ISC
+    d3-ease                               BSD-3-Clause
+    d3-format                             ISC
+    d3-interpolate                        ISC
+    d3-path                               ISC
+    d3-scale                              ISC
+    d3-shape                              ISC
+    d3-time                               ISC
+    d3-time-format                        ISC
+    d3-timer                              ISC
+    didyoumean                            Apache-2.0
+    fastq                                 ISC
+    foreground-child                      ISC
+    glob                                  ISC
+    glob-parent                           ISC
+    internmap                             ISC
+    isexe                                 ISC
+    jackspeak                             BlueOak-1.0.0
+    lru-cache                             ISC
+    minimatch                             ISC
+    minipass                              ISC
+    package-json-from-dist                BlueOak-1.0.0
+    path-scurry                           BlueOak-1.0.0
+    picocolors                            ISC
+    signal-exit                           ISC
+    source-map-js                         BSD-3-Clause
+    ts-interface-checker                  Apache-2.0
+    tslib                                 0BSD
+    victory-vendor                        MIT AND ISC
+    which                                 ISC
+    yaml                                  ISC
+
+Build tools (not shipped):
+    @types/node 24.1.0                    MIT
+    @types/react 18.3.23                  MIT
+    @types/react-dom 18.3.7               MIT
+    @vitejs/plugin-react 4.7.0            MIT
+    autoprefixer 10.4.21                  MIT
+    tailwindcss 3.4.17                    MIT
+    tailwindcss-animate 1.0.7             MIT
+    typescript 5.9.2                      Apache-2.0
+    vite 5.4.20                           MIT
+
+
+DESKTOP COMPANION
+-----------------
+
+Electron                                  MIT
+    Includes Chromium and Node.js; their notices ship beside the app in
+    LICENSES.chromium.html.
+electron-updater                          MIT
+electron-builder (build tool)             MIT
+
+Installed or downloaded on the user's computer by Bulk Align Subtitles:
+alass 2.0.0                               GPL-3.0
+    Its release archive also carries FFmpeg and FFprobe (FFmpeg's license).
+faster-whisper                            MIT
+ctranslate2                               MIT
+ffsubsync                                 MIT
+autosubsync                               MIT
+rapidfuzz                                 MIT
+natsort                                   MIT
+ffmpeg-python                             Apache-2.0
+huggingface-hub                           Apache-2.0
+requests                                  Apache-2.0
+tokenizers                                Apache-2.0
+onnxruntime                               MIT
+av (PyAV; wheels include FFmpeg)          BSD-3-Clause
+numpy                                     BSD-3-Clause and others
+NVIDIA cuBLAS and cuDNN (optional)        NVIDIA proprietary license
+
+
+ANDROID APP
+-----------
+
+AndroidX (core-ktx, appcompat,            Apache-2.0
+    activity-ktx, webkit)
+Material Components for Android           Apache-2.0
+Kotlin standard library                   Apache-2.0
+Gradle wrapper (build tool)               Apache-2.0
+Google ML Kit text recognition            ML Kit Terms of Service
+    (play-services-mlkit-text-recognition*)
