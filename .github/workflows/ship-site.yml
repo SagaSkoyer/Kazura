@@ -22,6 +22,8 @@ on:
       - "tailwind.config.ts"
       - "postcss.config.js"
       - "tsconfig.json"
+      - "LICENSE"
+      - "licenses.txt"
       - ".github/workflows/ship-site.yml"
 
 # A newer push replaces an older one still building.

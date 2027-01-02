@@ -43,6 +43,8 @@
     "extraResources": [
       { "from": "../extension", "to": "extension", "filter": ["**/*", "!README.md"] },
       { "from": "../dist/app", "to": "site" },
+      { "from": "../LICENSE", "to": "LICENSE" },
+      { "from": "../licenses.txt", "to": "licenses.txt" },
       { "from": "python", "to": "python", "filter": ["**/*", "!__pycache__/**", "!test_*.py"] }
     ],
     "publish": {

@@ -1,5 +1,6 @@
 import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
+import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
 
@@ -39,8 +40,21 @@ function appShell(): Plugin {
   };
 }
 
+/* The license texts are published with the site and with the copy of it inside
+ * both apps. They live at the repository root, outside Vite's own root. */
+function licenses(): Plugin {
+  return {
+    name: "kazura-licenses",
+    generateBundle() {
+      for (const fileName of ["LICENSE", "licenses.txt"]) {
+        this.emitFile({ type: "asset", fileName, source: fs.readFileSync(path.resolve(__dirname, fileName)) });
+      }
+    },
+  };
+}
+
 export default defineConfig(({ mode }) => ({
-  plugins: [react(), ...(mode === "app" ? [appShell()] : [])],
+  plugins: [react(), licenses(), ...(mode === "app" ? [appShell()] : [])],
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "client", "src"),

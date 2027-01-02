@@ -90,6 +90,7 @@ than a missing one because it gets trusted.
 - OCR Reader pane layout, gesture or bridge change → both hosts (`desktop/src/main/ocr-reader.js`, `OcrReaderHost.kt`), the shared selector (`desktop/src/shared/ocr-select.js`), `client/src/lib/ocr-reader.ts`, and the same three docs
 - browse-pane navigation or app-link change → both twins (`desktop/src/shared/web-links.js` + its test, `WebLinks.kt`) and the same three docs
 - bundled UI, app update or app release change → `docs/app-releases.md`, and both twins (`desktop/src/shared/site-paths.js` + its test, `SiteAssets.kt`; `desktop/src/main/updates.js`, `Updates.kt`)
+- new, removed or upgraded third-party code, font or data → `licenses.txt`, which every build ships beside `LICENSE` (`tools/build_zip.py`, `desktop/package.json`, `Android/app/build.gradle.kts`, `vite.config.ts`)
 - build or deploy change → the relevant README and this file
 - new cross-cutting convention or non-obvious constraint → the traps section of `docs/project-overview.md`
 - Anki card layout, field or language change → bump the note type version, see the Anki section below
