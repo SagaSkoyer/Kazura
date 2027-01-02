@@ -29,12 +29,12 @@ export default function AboutMePage() {
         <img
           src={signatureWhite}
           alt="Saga's signature"
-          className="h-auto w-32 [.color-scheme-contrast_&]:hidden"
+          className="h-auto w-[90px] [.color-scheme-contrast_&]:hidden"
         />
         <img
           src={signatureBlack}
           alt="Saga's signature"
-          className="hidden h-auto w-32 [.color-scheme-contrast_&]:block"
+          className="hidden h-auto w-[90px] [.color-scheme-contrast_&]:block"
         />
       </div>
     </StaticPage>
