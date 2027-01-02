@@ -1,3 +1,5 @@
+import signatureBlack from '@assets/signature-black.png';
+import signatureWhite from '@assets/signature-white.png';
 import { StaticPage } from '@/components/static-page';
 import { DISCORD_URL } from '@/lib/links';
 
@@ -23,9 +25,17 @@ export default function AboutMePage() {
         </p>
         <p>
           Good luck &amp; have fun,
-          <br />
-          -S
         </p>
+        <img
+          src={signatureWhite}
+          alt="Saga's signature"
+          className="h-auto w-32 [.color-scheme-contrast_&]:hidden"
+        />
+        <img
+          src={signatureBlack}
+          alt="Saga's signature"
+          className="hidden h-auto w-32 [.color-scheme-contrast_&]:block"
+        />
       </div>
     </StaticPage>
   );
