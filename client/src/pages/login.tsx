@@ -60,6 +60,9 @@ export default function LoginPage() {
   const [localForm, setLocalForm] = useState({ username: '', password: '' });
   const [localError, setLocalError] = useState<string | null>(null);
   const [localBusy, setLocalBusy] = useState<AuthAction | null>(null);
+  // Create account was pressed with a field still blank: the labels then ask
+  // for a new username and password, until Sign in is pressed.
+  const [creating, setCreating] = useState(false);
 
   // "See it in action" demo pop-up is disabled for now — see the note in
   // docs/project-overview.md under "Known issues before launch".
@@ -128,7 +131,7 @@ export default function LoginPage() {
       >
         <LocalField
           id="local-username"
-          label="Username"
+          label={creating ? 'Create Username' : 'Username'}
           value={localForm.username}
           onChange={setField('username')}
           autoComplete="username"
@@ -136,7 +139,7 @@ export default function LoginPage() {
 
         <LocalField
           id="local-password"
-          label="Password"
+          label={creating ? 'Create Password' : 'Password'}
           type="password"
           value={localForm.password}
           onChange={setField('password')}
@@ -155,6 +158,7 @@ export default function LoginPage() {
             disabled={localBusy !== null}
             onClick={(e) => {
               if (e.currentTarget.form?.reportValidity()) submitCredentials('signup');
+              else setCreating(true);
             }}
             className="rounded-xl bg-white/[0.07] px-2 text-white hover:bg-white/[0.14]"
           >
@@ -164,6 +168,7 @@ export default function LoginPage() {
           <Button
             type="submit"
             disabled={localBusy !== null}
+            onClick={() => setCreating(false)}
             className="rounded-xl bg-white/[0.07] px-2 text-white hover:bg-white/[0.14]"
           >
             {localBusy === 'signin' && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
