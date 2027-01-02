@@ -75,6 +75,46 @@ Kiwi model files 0.21.0                   Distributed with Kiwi (LGPL)
     Korean analyzer model.
 
 
+DICTIONARIES
+------------
+
+Hosted by Kazura and downloaded at run time. They are not part of the source
+code, and the GPL license above does not apply to them. Names are as shown in
+the app.
+
+Openly licensed
+[JP-EN]Jitendex.org                       CC BY-SA 4.0
+    (c) Stephen Kraus 2023-2026. https://jitendex.org
+    Includes JMdict data from the Electronic Dictionary Research and
+    Development Group and material from other projects.
+[JP-EN]JMnedict Names                     CC BY-SA 4.0
+    Includes material from the JMdict (EDICT, etc.) dictionary files in
+    accordance with the licence provisions of the Electronic Dictionary
+    Research and Development Group. http://www.edrdg.org/
+    Converted with https://github.com/yomidevs/yomitan-import
+Italian Wiktionary (English glosses)      CC BY-SA 4.0
+Portuguese Wiktionary (English glosses)   CC BY-SA 4.0
+    Wiktionary contributors, via https://kaikki.org and
+    https://github.com/yomidevs/wiktionary-to-yomitan
+[KO-EN]KRDICT                             CC BY-SA 2.0 KR
+    National Institute of Korean Language. https://krdict.korean.go.kr
+
+License not confirmed
+Seth's French Dictionary
+[DE-EN]SGD (Seth's German Dictionary)
+Seth's Spanish Dictionary
+[KO-EN]NIKL (Vocabulary List for Learners)
+
+No open license on record; rights remain with the authors and publishers
+[JP-EN]Shinwae
+[JP-EN]Grammar DOJG
+    A Dictionary of Japanese Grammar, Seiichi Makino and Michio Tsutsui,
+    The Japan Times.
+[ZH-EN]Tuttle
+    Tuttle Learner's Chinese-English Dictionary, Periplus Editions.
+[ZH-EN]Oxford
+
+
 WEBSITE (also built into the desktop and Android apps)
 ------------------------------------------------------
 
