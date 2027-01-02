@@ -67,7 +67,8 @@ trap "The Android app's player lives on kazura.io's origin" below.
 Routes: `/` dashboard, `/r` library, `/r/read/:id` reader, `/quick-reader`,
 `/comics/read/:id` comic reader and `/ocr-reader` (the two apps only; `/comics`
 redirects to `/r`),
-`/my-vocabulary`, `/stats`, `/saved-sentences`, `/pre-learn/:id`.
+`/my-vocabulary`, `/stats`, `/saved-sentences`, `/pre-learn/:id`. `/dict/:lang/:word`,
+`/downloads`, `/privacy` and `/about-me` also open signed out.
 
 The Quick Reader is labelled **Quick Translate** in the UI. The route, the
 `/api/quick-reader/*` endpoints, the code and these docs keep the old name.

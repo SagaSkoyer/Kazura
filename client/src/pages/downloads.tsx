@@ -1,5 +1,6 @@
 import { Download, MonitorDown, Puzzle, Smartphone, type LucideIcon } from "lucide-react";
 import { useEffect, useState } from "react";
+import { PublicShell } from "@/components/public-shell";
 import { Button } from "@/components/ui/button";
 import { subscribeAppUpdates } from "@/lib/app-updates";
 import { checkDesktopUpdate, isDesktopCompanion } from "@/lib/desktop-companion";
@@ -113,5 +114,68 @@ export default function DownloadsPage() {
       </ul>
       {isDesktopCompanion() && <CheckForUpdates />}
     </div>
+  );
+}
+
+/* The README's feature list, word for word: change the two together. */
+const FEATURES: { title: string; points: [name: string, description: string][] }[] = [
+  {
+    title: "Watch",
+    points: [
+      ["Video Support", "watch Netflix, YouTube, Bilibili or your own local files."],
+      ["Bulk Subtitle Alignment", "match a folder of subtitle files to each file and align their timing to the video."],
+      ["Clickable Subtitles", "click any word in a subtitle for a pop-up definition in context."],
+      ["Dual Subtitles", "see your native and target languages side by side."],
+      ["Subtitle Generation", "generate subtitles from the audio when a video has none."],
+      ["Anki Mining", "make a card in one click, with audio, dictionary entry and screenshot."],
+    ],
+  },
+  {
+    title: "Read",
+    points: [
+      ["Assisted Reader", "read sentence by sentence with breakdowns, or a full page at a time."],
+      ["Native Audio", "hear words pronounced by native speakers, and listen to whole sentences."],
+      ["Sentence Translations", "show a bilingual translation of each sentence, or leave it off."],
+      ["Progress Sync", "keep your current page and progress across devices."],
+    ],
+  },
+  {
+    title: "And More",
+    points: [
+      ["Comics and Webtoons", "read with word-lookup support."],
+      ["Video Games", "look up and parse text in games by capturing it from the screen."],
+      ["Pre-Learn", "study the upcoming unknown words in a book or show before you start it."],
+      ["Vocabulary Import", "load your known vocabulary from other tools like Anki."],
+    ],
+  },
+];
+
+/* /downloads for a visitor with no session: the same page in the public shell,
+ * followed by what the clients do, since they have not seen Kazura yet. */
+export function PublicDownloadsPage() {
+  return (
+    <PublicShell>
+      <DownloadsPage />
+      <article className="mx-auto mt-10 max-w-xl space-y-6">
+        <div className="space-y-2">
+          <h2 className="text-2xl font-semibold leading-none tracking-tight">Features</h2>
+          <p className="text-sm text-muted-foreground">
+            Kazura is a free reading and video tool for language learners.
+          </p>
+        </div>
+        {FEATURES.map(({ title, points }) => (
+          <section key={title} className="space-y-2">
+            <h3 className="text-base font-semibold">{title}</h3>
+            <ul className="list-disc space-y-1.5 pl-5 text-sm marker:text-muted-foreground">
+              {points.map(([name, description]) => (
+                <li key={name}>
+                  <strong className="font-semibold">{name}</strong>: {description}
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+      </article>
+    </PublicShell>
   );
 }

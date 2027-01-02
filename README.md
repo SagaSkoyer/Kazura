@@ -17,7 +17,7 @@ The clients of [kazura.io](https://kazura.io), a free reading and video tool for
 - **Progress Sync**: keep your current page and progress across devices.
 
 ### And More
-- **Comics and Webtoons**: read with word-lookup support
+- **Comics and Webtoons**: read with word-lookup support.
 - **Video Games**: look up and parse text in games by capturing it from the screen.
 - **Pre-Learn**: study the upcoming unknown words in a book or show before you start it.
 - **Vocabulary Import**: load your known vocabulary from other tools like Anki.

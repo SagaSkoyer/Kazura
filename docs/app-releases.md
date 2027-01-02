@@ -100,6 +100,11 @@ serve it: the repository is private, so they answer 404 to everybody else. The
 extension reads "Coming soon": it will be on the Chrome Web Store, which updates it
 too, and is not handed out as a zip.
 
+The page opens without sign-in. A signed-out visitor gets the same list in the
+public shell (`components/public-shell.tsx`, shared with `/dict/…`), followed by
+the feature list from `README.md`. That list is a copy (`FEATURES` in
+`downloads.tsx`), so change the two together.
+
 Inside the Windows app the page ends with a **Check for updates** link
 (`checkNow` in `desktop/src/main/updates.js`). It offers any newer version, not
 only a higher major, because somebody who presses it is asking. The offer is the

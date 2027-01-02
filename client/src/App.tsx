@@ -1,4 +1,4 @@
-import React from "react";
+import React, { type ReactElement } from "react";
 import { Switch, Route, Redirect, useLocation, Router } from "wouter";
 import { useState, useEffect } from "react";
 import { queryClient } from "./lib/queryClient";
@@ -28,7 +28,7 @@ import PreLearnResults from "@/pages/pre-learn-results";
 import PreLearn from "@/pages/pre-learn";
 import Create from "@/pages/create";
 import SettingsPage from "@/pages/settings";
-import DownloadsPage from "@/pages/downloads";
+import DownloadsPage, { PublicDownloadsPage } from "@/pages/downloads";
 import Header from "@/components/layout/header";
 import { ColorSchemeProvider } from "@/components/color-scheme-provider";
 import { AppUpdatePrompt } from "@/components/app-update-prompt";
@@ -143,10 +143,10 @@ function Layout() {
   return <AppLayout />;
 }
 
-/* A word page is a link people share, so — unlike every other route but
- * /privacy and /about-me — it does not demand a session. Signed in, it is an ordinary page
- * inside the app's layout; signed out, the public shell. See pages/word.tsx. */
-function WordRoute({ params }: { params: { lang: string; word: string } }) {
+/* The pages that open either way: an ordinary page inside the app's layout when
+ * signed in, `signedOut` (the public shell) when not. They are /dict/…, a link
+ * people share, and /downloads. */
+function PublicRoute({ signedOut }: { signedOut: ReactElement }) {
   const { isAuthenticated, isLoading } = useAuth();
 
   if (isLoading) {
@@ -157,7 +157,7 @@ function WordRoute({ params }: { params: { lang: string; word: string } }) {
     );
   }
 
-  return isAuthenticated ? <AppLayout /> : <PublicWordShell params={params} />;
+  return isAuthenticated ? <AppLayout /> : signedOut;
 }
 
 function App() {
@@ -177,7 +177,12 @@ function App() {
               <Switch>
                 <Route path="/privacy" component={PrivacyPage} />
                 <Route path="/about-me" component={AboutMePage} />
-                <Route path="/dict/:lang/:word" component={WordRoute} />
+                <Route path="/dict/:lang/:word">
+                  {(params) => <PublicRoute signedOut={<PublicWordShell params={params} />} />}
+                </Route>
+                <Route path="/downloads">
+                  {() => <PublicRoute signedOut={<PublicDownloadsPage />} />}
+                </Route>
                 {/* Outside the Layout on purpose: this route IS the app's
                     reader pane — a third of the window, with the host's browse
                     pane above it — so it draws its own chrome row and no

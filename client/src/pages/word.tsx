@@ -19,7 +19,7 @@
 import { useEffect, useState } from "react";
 import { useLocation } from "wouter";
 import { Loader2 } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { PublicShell } from "@/components/public-shell";
 import { useAuth } from "@/contexts/AuthContext";
 import { LANGUAGES } from "@/lib/languages";
 import { parseWordRoute, wordUrl } from "@/lib/word-url";
@@ -27,7 +27,6 @@ import { WordEntries, keysFor, lookupFirstHit, type WordMatch } from "@/componen
 import { WordSearchField } from "@/components/word-search-field";
 import type { DictionaryResult } from "@/lib/dictionary-store";
 import { getFrequencyTier } from "@/pages/document-reader";
-import bookLogoCream from "@assets/kazura-book-logo-cream.png";
 
 type PublicWord = {
   language: string;
@@ -195,34 +194,16 @@ function PublicWordSearch({ language }: { language: string }) {
   );
 }
 
-/* The page as a signed-out visitor sees it: the sidebar's brand block over the
- * word, a search for other words in the same language, and a Sign in that opens
- * the app's own sign-in page (`/sign-in`). */
+/* The page as a signed-out visitor sees it: the public shell, with a search for
+ * other words in the same language in its header. */
 export function PublicWordShell({ params }: { params: { lang: string; word: string } }) {
-  const [, navigate] = useLocation();
   const language = parseWordRoute(params.lang, params.word)?.language;
 
   return (
-    <div className="min-h-screen">
-      {/* Equal side columns keep the search centred on the window; on a phone
-          it takes a row of its own under the brand and Sign in. */}
-      <header className="grid grid-cols-2 items-center gap-3 bg-sidebar px-4 py-3 text-sidebar-foreground md:grid-cols-[1fr_minmax(0,28rem)_1fr]">
-        <a href="/" className="flex items-center gap-3 justify-self-start">
-          <img src={bookLogoCream} alt="Kazura" className="sidebar-brand-mark h-8 w-8 object-contain" />
-          <span className="font-serif text-lg font-semibold text-[var(--sidebar-brand)]">Kazura</span>
-        </a>
-        <Button size="sm" variant="soft" className="justify-self-end md:col-start-3" onClick={() => navigate("/sign-in")}>
-          Sign in
-        </Button>
-        {language && (
-          <div className="col-span-2 md:col-span-1 md:col-start-2 md:row-start-1">
-            <PublicWordSearch language={language} />
-          </div>
-        )}
-      </header>
-      <main className="p-4 sm:p-6 md:p-8 space-y-4">
+    <PublicShell center={language && <PublicWordSearch language={language} />}>
+      <div className="space-y-4">
         <WordPage params={params} />
-      </main>
-    </div>
+      </div>
+    </PublicShell>
   );
 }
