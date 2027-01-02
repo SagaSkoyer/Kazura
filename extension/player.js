@@ -3276,10 +3276,7 @@ function onCueHotkey(e) {
   // keys (see bindWaveHandle in mining.js). Checked by presence rather than by
   // event target: it is a modal, so while it is up the arrows belong to it
   // whether or not a handle happens to hold focus, and seeking the video
-  // behind it would be nonsense either way. This listener runs in the capture
-  // phase (see installCueHotkeys), so without this check it would win against
-  // the handle's own keydown listener and stopPropagation() here would keep
-  // the event from ever reaching it.
+  // behind it would be nonsense either way.
   if (document.querySelector(".smce-overlay")) return;
 
   // Alt+Left/Alt+Right adjust the manual subtitle sync offset instead of

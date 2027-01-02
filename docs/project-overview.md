@@ -1142,6 +1142,11 @@ The mining card editor is exempt while it is open (tested by the presence of
 `.smce-overlay`, not by event target — it is a modal), because its waveform trim
 handles nudge by 0.05s with the same two keys.
 
+While it is open the editor also takes every key on `window` in the capture
+phase (`isolateMiningEditorInput` in `mining.js`), so Space typed into a field
+never reaches the player. **A `keydown` listener added to an element inside the
+editor therefore never fires**: register it with `input.onKeydown(el, handler)`.
+
 ### The line that is drawn and the line that is selected are two questions
 
 Both video surfaces answer them separately, and collapsing them into one is
