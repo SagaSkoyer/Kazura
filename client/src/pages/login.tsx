@@ -267,9 +267,9 @@ export default function LoginPage() {
                 label="Why we build Kazura"
                 className="-mr-1.5 text-white/60 hover:text-white"
               >
-                This site's goal is not to make money. I made this because I believe it's
-                socially valuable to help people understand new cultures, connect with others, and
-                have fun along the way (
+                This site's goal is not to make money. I made this tool to help learners because I
+                believe it's socially valuable to help people understand new cultures, connect with
+                others, and have fun along the way (
                 <Link
                   href="/about-me"
                   className="underline underline-offset-4 transition hover:opacity-80"
