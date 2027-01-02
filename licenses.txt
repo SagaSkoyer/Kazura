@@ -12,6 +12,8 @@ This covers only what Kazura's authors have the right to license. Third-party
 material stays under its own license, and material copied or ported from
 software that does not permit it is not relicensed here.
 
+Source code: https://github.com/SagaSkoyer/Kazura
+
 This file names each third-party license. Apart from Kazura's own (see
 LICENSE), it does not reproduce the full texts.
 

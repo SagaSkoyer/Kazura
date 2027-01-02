@@ -45,6 +45,12 @@ val syncSite by tasks.registering(Sync::class) {
     into(generatedAssets.map { it.dir("site") })
 }
 
+/* The license texts travel inside the APK, from the repository root. */
+val syncLicenses by tasks.registering(Sync::class) {
+    from(rootProject.file("../LICENSE"), rootProject.file("../licenses.txt"))
+    into(generatedAssets.map { it.dir("legal") })
+}
+
 /* Release signing comes from the environment (CI decodes it from repository
  * secrets; see .github/workflows/android-app.yml). Without it a release build
  * is signed with the debug key, which installs fine but cannot be upgraded in
@@ -113,6 +119,7 @@ tasks.named("preBuild") {
     dependsOn(syncExtension)
     dependsOn(syncOcrSelect)
     dependsOn(syncSite)
+    dependsOn(syncLicenses)
 }
 
 dependencies {

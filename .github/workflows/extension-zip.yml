@@ -26,12 +26,16 @@ on:
       - "extension/**"
       - "tools/build_zip.py"
       - "tools/set_channel.py"
+      - "LICENSE"
+      - "licenses.txt"
       - ".github/workflows/extension-zip.yml"
   pull_request:
     paths:
       - "extension/**"
       - "tools/build_zip.py"
       - "tools/set_channel.py"
+      - "LICENSE"
+      - "licenses.txt"
       - ".github/workflows/extension-zip.yml"
   workflow_dispatch:
 

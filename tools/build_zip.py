@@ -59,8 +59,12 @@ TOP = [
 # above this one is allowed to be empty or absent.
 DIRS = ["icons", "vendor", "fonts", "lemma"]
 
+# Taken from the repository root, so there is no second copy in extension/.
+LEGAL = ["LICENSE", "licenses.txt"]
+
 # Entries Chrome will fail on if they are missing or misnamed.
 SANITY = [
+    *LEGAL,
     "manifest.json", "ui-tokens.css", "popup.html", "popup.css", "player.html", "player.css",
     # The mined-cards window the popup opens; without these the queue has
     # nowhere to be drained from.
@@ -155,6 +159,11 @@ def build():
                     rel = os.path.relpath(full, EXT).replace(os.sep, "/")
                     z.write(full, rel)
                     count += 1
+
+    with zipfile.ZipFile(OUT, "a", zipfile.ZIP_DEFLATED) as z:
+        for name in LEGAL:
+            z.write(os.path.join(REPO, name), name)
+            count += 1
 
     for name in ("manifest.json", "config.js"):
         shutil.copyfile(os.path.join(EXT, name), os.path.join(OUT_DIR, name))

@@ -38,6 +38,8 @@ on:
       - "tailwind.config.ts"
       - "tools/build_icons.py"
       - "tools/set_channel.py"
+      - "LICENSE"
+      - "licenses.txt"
       - ".github/workflows/desktop-app.yml"
   pull_request:
     paths:
@@ -51,6 +53,8 @@ on:
       - "tailwind.config.ts"
       - "tools/build_icons.py"
       - "tools/set_channel.py"
+      - "LICENSE"
+      - "licenses.txt"
       - ".github/workflows/desktop-app.yml"
   workflow_dispatch:
     inputs:
