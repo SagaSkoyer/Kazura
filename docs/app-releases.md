@@ -97,7 +97,7 @@ Downloads row) links to one fixed name per app in
 uploading over it, never by deleting it first: S3 serves the old one until the new
 upload has finished, so nobody meets a missing or half-written file. The GitHub releases cannot
 serve it: the repository is private, so they answer 404 to everybody else. The
-extension reads "Coming soon": it will be on the Chrome Web Store, which updates it
+extension reads "Coming in February": it will be on the Chrome Web Store, which updates it
 too, and is not handed out as a zip.
 
 The page opens without sign-in. A signed-out visitor gets the same list in the

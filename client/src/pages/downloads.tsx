@@ -9,7 +9,7 @@ import { ANDROID_DOWNLOAD_URL, WINDOWS_DOWNLOAD_URL } from "@/lib/links";
 type Client = {
   name: string;
   Icon: LucideIcon;
-  /** Absent while there is nothing to download yet: the button reads "Coming soon". */
+  /** Absent while there is nothing to download yet: the button reads "Coming in February". */
   url?: string;
   description: string;
   install: string;
@@ -17,9 +17,9 @@ type Client = {
 
 const CLIENTS: Client[] = [
   {
-    name: "Chrome extension",
+    name: "Chrome extension companion",
     Icon: Puzzle,
-    description: "Read and mine subtitles on YouTube, Netflix and Bilibili, or in your own video files.",
+    description: "Watch videos on YouTube, Netflix, and Bilibili.",
     install: "It will be on the Chrome Web Store.",
   },
   {
@@ -106,7 +106,7 @@ export default function DownloadsPage() {
               </Button>
             ) : (
               <Button variant="soft" className="shrink-0" disabled>
-                Coming soon
+                Coming in February
               </Button>
             )}
           </li>
