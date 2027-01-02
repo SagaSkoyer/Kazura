@@ -1228,13 +1228,12 @@ $("local-signin-form").addEventListener("submit", async (event) => {
 
 $("local-signup-form").addEventListener("submit", async (event) => {
   event.preventDefault();
-  const email = $("signup-email").value.trim();
   const username = $("signup-username").value.trim();
   const password = $("signup-password").value;
   const confirmPassword = $("signup-confirm-password").value;
 
-  if (!email || !username || !password) {
-    setStatus("Fill in your email, username and password.", true);
+  if (!username || !password) {
+    setStatus("Fill in your username and password.", true);
     return;
   }
   if (password !== confirmPassword) {
@@ -1248,7 +1247,7 @@ $("local-signup-form").addEventListener("submit", async (event) => {
   try {
     const r = await send({
       type: "AUTH_REGISTER_LOCAL",
-      payload: { username, email, password, language: signupLanguage },
+      payload: { username, password, language: signupLanguage },
     });
     if (r?.ok) {
       $("local-signup-form").reset();
