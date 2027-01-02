@@ -845,15 +845,15 @@ install rather than failing vaguely. A machine with no engine at all answers
 ## Bulk Align Subtitles
 
 The last row of the sidebar's Tools section, desktop only. A folder of videos and a folder of subtitles go
-in; each video comes out in the output folder with its own subtitle identified,
-retimed by up to three engines and muxed in as a selectable track.
+in; each video gets its own subtitle identified, retimed by up to three engines
+and muxed in as a selectable track, in the video itself or in a copy.
 
     videos\ + subs\  ->  listen to the whole of each video (faster-whisper)
                      ->  character-match the transcript against every subtitle
                      ->  retime the winner against the video's audio
                          (alass / ffsubsync / autosubsync)
                      ->  mux every retimed track + the original  (ffmpeg)
-                     ->  output\
+                     ->  the video itself, or Aligned Videos\
 
 **It is a port of `subs_retimer_fixed\code\retime.py`, and the retiming half is
 a port on purpose.** `extract_audio_reference`, the three engine runners,
@@ -862,7 +862,10 @@ a port on purpose.** `extract_audio_reference`, the three engine runners,
 and its `0`/`1`/`2` engine encoding, so a subtitle aligned here and one aligned
 by that `run.bat` get the same timings. **Change one and change the other.**
 
-**autosubsync is the one that has moved on** (`run_autosubsync`), and the
+**`embed_video` has moved on in what it writes to**, not in the timings: see "What
+the view shows".
+
+**autosubsync has moved on too** (`run_autosubsync`), and the
 retimer needs the same two changes to match it again:
 
 * **It is fitted on the spoken cues alone** (`spoken_cues_only`), and the whole
@@ -1070,7 +1073,7 @@ remove it.
 The sidebar row is an ordinary route, `/align-subtitles`, and the aligner fills
 that page's main pane in the same window. But the site does not draw it.
 Everything else the companion adds to the UI, the site draws; the aligner is
-three folder paths, a process that runs for tens of minutes and gigabytes of
+folder paths, a process that runs for tens of minutes and gigabytes of
 file I/O, and the embedded page is **remote content**. Drawing it there would
 mean widening the bridge into one that accepts arbitrary filesystem paths and
 starts processes with them.
@@ -1108,14 +1111,12 @@ stop a run.
 | `python/align_subs.py` | the work |
 
 `pickFolder` opens the OS picker, and it is the only thing in that API that
-reaches a path. The main process holds the three folders (`aligner` in
+reaches a path. The main process holds the two folders (`aligner` in
 `settings.json`, so they and the Advanced options outlive the app), tells the
 renderer what they are, and puts them into the job itself: **the renderer never
-sends a path**. The one path nobody picked is the default output, an `Aligned`
-folder inside the videos' own. Choosing a different video folder puts the other
-two back to their defaults, because they belonged to the last season. The worker refuses an output folder that is also an input folder, which would have
-ffmpeg reading and writing one path and would re-align an already-aligned copy
-on the next run.
+sends a path**. What a run writes goes inside the videos' folder. Choosing a
+different video folder puts the subtitles back to their default, because they
+belonged to the last season.
 
 **stdout is the protocol.** `align_subs.py` writes one JSON object per line and
 nothing else — its own diagnostics and every library's go to stderr, which the
@@ -1208,8 +1209,7 @@ it does not, so nothing else has to be installed by hand.
 
 One of three things at a time: the form, the run, and what came of it.
 
-**The form** needs one folder. Subtitles default to the videos' own folder and
-output to a new `Aligned` folder inside it.
+**The form** needs one folder. Subtitles default to the videos' own folder.
 
 * **Language**, what the videos are spoken in: the language whisper listens for,
   the audio track is found by, and the embedded subtitles are tagged with. It
@@ -1223,20 +1223,37 @@ output to a new `Aligned` folder inside it.
   shown is what is used. When no track is labelled with the language and there is
   a choice to make, the row warns and Align waits for one. A lone unlabelled
   track is simply used.
-* **Advanced: Timing method**, the track the player opens on and the one
-  condensed audio is cut from. ffsubsync, `Method 1`, is the default. **Include
-  the other methods** embeds the rest as extra tracks to compare while watching.
-  Sent as the retimer's own `0`/`1`/`2`; exactly two of three cannot be asked for.
-* **Advanced: Also save .srt files**, off. The tracks are embedded either way.
 * **Advanced: Condensed audio**, off, with its padding (0.5s). A speech-only mp3
-  per video cut from the default track, the Condenser technique. It re-cuts and
-  re-encodes the whole episode, so it roughly doubles a run.
+  per video, in an `Audio` folder, cut from the default track (the Condenser
+  technique). It re-cuts and re-encodes the whole episode, so it roughly doubles
+  a run.
+* **Advanced: Timing method**. **All methods**, the default, adds all three and
+  the video opens on method 1; choosing one makes and adds only that one. The
+  original timing is added either way. Sent as the retimer's own `0`/`1`/`2`. The
+  old *Include the other methods* switch is folded into it: settings saved with
+  that on read as All methods (`asAligner`).
+* **Advanced: Also save .srt files**, off, into an `Aligned Subtitles` folder. The
+  tracks are embedded either way.
 * **Advanced: Use graphics card**, off, which means the CPU and no attempt at
   CUDA. On, whisper listens on an NVIDIA card (see the toolchain section above).
+* **Advanced: Create a copy into 'Aligned Videos' subfolder**, off: the tracks are
+  added to the videos themselves.
 
-Finished videos go straight into the output folder; condensed audio and loose
-subtitles go into an `other\` folder beside them, so the output folder stays
-something a media player can be pointed at.
+All three folders are made inside the videos' folder.
+
+**A run rewrites the user's own videos by default, so `embed_video` never writes
+to one.** Each is built in `.kazura-aligning` inside the videos' folder (the same
+drive, so the last step is a rename), probed by `holds_everything`, and only then
+moved over the original. A failure, a cancel or a file open in a player leaves the
+original as it was. `aligner.js` deletes the folder when the run ends, however it
+ends. The check is not redundant with ffmpeg's exit code: an MPEG-TS accepts an
+SRT, exits 0 and holds a data stream no player can read.
+
+**A new run replaces the tracks of the last one**, found by name (`OUR_TRACKS`):
+the three methods and `Untimed-Original`. All of them go, whichever methods this
+run makes; any other subtitle track stays. **MP4 drops a track's `title`**, so
+there the name is written to `handler_name` as well, and read from it. An MP4 made
+before that carries no name ffprobe can see, so its tracks are not recognised.
 
 **A run** replaces the form. The worker's `working` events (`phase`, `video`, `n`,
 `total`) say which video it is on, and it has two steps: every video is listened

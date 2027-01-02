@@ -100,3 +100,10 @@ test('show/hide moves off a combination a capture hotkey now owns', () => {
   });
   assert.equal(crowded.toggleWindowHotkey, '');
 });
+
+test('the old "other methods" switch becomes the all-methods choice', () => {
+  const method = (aligner) => normalizeSettings({ aligner }).aligner.method;
+  assert.equal(method({ method: 'FFSUBSYNC', otherMethods: true }), 'ALL');
+  assert.equal(method({ method: 'ALASS', otherMethods: false }), 'ALASS');
+  assert.equal(method({ method: 'ALASS' }), 'ALASS');
+});

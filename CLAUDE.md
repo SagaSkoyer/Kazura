@@ -1506,6 +1506,10 @@ Full runbook: `docs/desktop-companion.md`, "Bulk Align Subtitles". The sidebar's
 subtitles, works out which subtitle belongs to which video by listening to the
 video, retimes it against that video's audio and muxes it back in.
 
+**By default it rewrites the user's own videos**, so `embed_video` builds each one
+in a staging folder, checks it and only then moves it over the original. Never
+point ffmpeg at the original, and never drop the check.
+
 **`desktop/python/align_subs.py`'s retiming half is a port of
 `subs_retimer_fixed\code\retime.py` and must stay one.** Same ffmpeg and engine
 arguments, same `0`/`1`/`2` engine encoding, same condensed-audio technique, so
@@ -1608,8 +1612,7 @@ its own again, and do not add a page message that carries a path.** The three
 there are say where the pane starts (`open-aligner`), that the page has gone
 (`close-aligner`), and that a menu of the site's needs to be on top
 (`aligner-overlay`). `pickFolder` (the OS picker) is the only thing that takes
-a path from the user; the main process holds the folders and adds the default
-`Aligned` one, and the renderer never sends a path at all. Leaving the page hides the view and a run carries on; only Cancel and
+a path from the user; the main process holds the folders, and the renderer never sends a path at all. Leaving the page hides the view and a run carries on; only Cancel and
 closing the app stop it.
 
 Being local is not licence to look local. It is built from the site's own pieces
