@@ -84,9 +84,9 @@ jobs:
     # harness is what is stuck. Without it GitHub's default is six hours.
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: "20"
           cache: npm
@@ -104,7 +104,7 @@ jobs:
       # Mirrors extension-zip.yml. Without it `python` may not exist on the
       # runner at all (only `python3`), and pip against the system interpreter
       # is refused outright on Ubuntu 24.04 (PEP 668).
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.11"
 
@@ -170,9 +170,9 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: "20"
           cache: npm
@@ -235,7 +235,7 @@ jobs:
         # left a build that nobody could download even though it compiled
         # cleanly. The artifact is a convenience; the release is the product.
         continue-on-error: true
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: kazura-desktop-${{ steps.meta.outputs.version }}-${{ github.sha }}
           path: desktop/dist/*.exe
