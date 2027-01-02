@@ -33,6 +33,9 @@ const state = {
   videoFile: null,
   videoUrl: null,
   videoName: "",
+  // Everything picked or dropped together, so the bar can switch between the
+  // videos of a folder: `videos` sorted by name, `subs` unpaired.
+  library: { videos: [], subs: [] },
   // Every subtitle source the user can choose between, whatever its origin:
   //   { id, label, kind: "file" | "embedded" | "generated" | "aligned" |
   //     "translated" | "shifted" | "kazura",
@@ -1366,16 +1369,43 @@ async function ingestFiles(files) {
     return;
   }
 
-  // Piece 1 loads one video. Prefer the first video by name; pair the subs
-  // whose stem matches it, falling back to all subs if nothing matches.
-  videos.sort((a, b) => a.name.localeCompare(b.name));
-  const video = videos[0];
-  const vStem = stem(video.name);
-  let paired = subs.filter((s) => stem(s.name) === vStem);
-  if (!paired.length) paired = subs;
-  paired.sort((a, b) => a.name.localeCompare(b.name));
+  // `numeric`, so "Episode 10" follows "Episode 9".
+  const byName = (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })
+    || (a.webkitRelativePath || "").localeCompare(b.webkitRelativePath || "", undefined, { numeric: true });
+  state.library = { videos: videos.sort(byName), subs: subs.sort(byName) };
+  await openLibraryVideo(state.library.videos[0]);
+}
 
-  loadVideo(video, await tracksFromSubFiles(paired));
+// The subtitles whose stem matches the video's. With no match, every subtitle
+// that does not belong to another video of the same folder.
+function subsForVideo(video) {
+  const { videos, subs } = state.library;
+  const vStem = stem(video.name);
+  const paired = subs.filter((s) => stem(s.name) === vStem);
+  if (paired.length) return paired;
+  const stems = new Set(videos.map((v) => stem(v.name)));
+  return subs.filter((s) => !stems.has(stem(s.name)));
+}
+
+// Reading the subtitles is async, so only the latest request may open its video.
+let openVideoSeq = 0;
+
+async function openLibraryVideo(video) {
+  const seq = ++openVideoSeq;
+  state.subtitleError = "";
+  const tracks = await tracksFromSubFiles(subsForVideo(video));
+  if (seq !== openVideoSeq) return;
+  // Bank the outgoing video's position and watch time: nothing else does once
+  // its element is replaced.
+  watchTime?.sample();
+  if (currentVideo && state.videoKey) {
+    await writeProgress(state.videoKey, state.videoName, currentVideo.currentTime, currentVideo.duration);
+    if (seq !== openVideoSeq) return;
+  }
+  // The ffmpeg worker runs one job at a time, so an extraction still running
+  // for the outgoing video would hold up this one's.
+  ffmpegRelease();
+  await loadVideo(video, tracks);
 }
 
 // Read and parse subtitle files into tracks. Shared by the splash intake (which
@@ -1641,6 +1671,7 @@ async function loadVideo(file, tracks) {
   if (state.remuxUrl) { URL.revokeObjectURL(state.remuxUrl); state.remuxUrl = ""; }
   state.videoKey = videoKeyFor(file);
   const saved = await readProgress(state.videoKey);
+  if (state.videoFile !== file) return; // another video was picked meanwhile
   state.resumeTime = saved && saved.time > RESUME_MIN ? saved.time : 0;
   // Piece 4: pick the parse language now that we know the primary track.
   resetParseState();
@@ -1821,6 +1852,7 @@ async function generateSecondarySubtitles() {
     startMs: Math.round((Number(cue.start) || 0) * 1000),
     endMs: Math.round((Number(cue.end) || 0) * 1000),
   }));
+  const file = state.videoFile;
   state.translatingSubtitles = true;
   state.subtitleTranslationStatus = `Translating ${cues.length} cues to ${targetLanguage}...`;
   refreshProgressUi();
@@ -1840,6 +1872,7 @@ async function generateSecondarySubtitles() {
         anchorIndex: activePrimaryIdx >= 0 ? activePrimaryIdx : parseAnchorIdx,
       },
     });
+    if (state.videoFile !== file) return; // another video was picked meanwhile
     if (!r?.ok) throw new Error(r?.error || "Subtitle translation failed");
 
     const byId = new Map((r.translations || []).map((t) => [String(t.id), String(t.text || "")]));
@@ -1878,12 +1911,15 @@ async function generateSecondarySubtitles() {
       : baseStatus;
     refreshProgressUi();
   } catch (e) {
+    if (state.videoFile !== file) return;
     state.subtitleTranslationStatus = e?.message || String(e);
     state.subtitleError = state.subtitleTranslationStatus;
     refreshProgressUi();
   } finally {
-    state.translatingSubtitles = false;
-    refreshProgressUi();
+    if (state.videoFile === file) {
+      state.translatingSubtitles = false;
+      refreshProgressUi();
+    }
   }
 }
 
@@ -2989,7 +3025,10 @@ function renderPlayer() {
 
   // Progress saving (piece 2), throttled so we're not hammering storage.
   let lastSaveMs = 0;
-  const saveNow = () => { if (state.videoKey) writeProgress(state.videoKey, state.videoName, video.currentTime, video.duration); };
+  // Captured, not read from `state`: a replaced <video> still fires `pause`, by
+  // which time `state` names the next video.
+  const { videoKey, videoName } = state;
+  const saveNow = () => { if (currentVideo === video) writeProgress(videoKey, videoName, video.currentTime, video.duration); };
   const saveThrottled = () => { const now = Date.now(); if (now - lastSaveMs > 4000) { lastSaveMs = now; saveNow(); } };
 
   // Both stop points — the replay window and "Pause after each subtitle line" —
@@ -3146,11 +3185,6 @@ function enablePlayerFileDrop(root, stage) {
     // A dropped video means "play this instead" — the same thing it means on the
     // splash — so hand the whole drop to the normal intake and let it pair subs.
     if (list.some((f) => VIDEO_EXTS.includes(ext(f.name)))) {
-      // loadVideo replaces the <video>, and the outgoing film's position is only
-      // written on pause/ended, so bank it before it's gone.
-      if (state.videoKey && currentVideo) {
-        writeProgress(state.videoKey, state.videoName, currentVideo.currentTime, currentVideo.duration);
-      }
       ingestFiles(list);
       return;
     }
@@ -4427,6 +4461,8 @@ function toolbarDropdown(label, value, items, { disabled = false } = {}) {
     document.querySelectorAll(".player__dd-menu").forEach((m) => m.classList.add("hidden"));
     if (!willOpen) { hide(); return; }
     menu.classList.remove("hidden");
+    const current = menu.querySelector("[aria-current]");
+    if (current) menu.scrollTop = current.offsetTop - menu.clientHeight / 2;
     detach();
     closeOutside = (outsideEvent) => {
       if (control.contains(outsideEvent.target)) return;
@@ -4569,6 +4605,23 @@ function buildToolbarAudioDropdown() {
   ]);
 }
 
+/* The file name, which is also the way to the folder's other videos. */
+function buildVideoTitle() {
+  const { videos } = state.library;
+  const name = baseName(state.videoName);
+  if (videos.length < 2) return el("div", { class: "player__title", title: state.videoName }, name);
+  const control = toolbarDropdown("Choose video", name, videos.map((video) => ({
+    label: baseName(video.name),
+    title: video.webkitRelativePath || video.name,
+    active: video === state.videoFile,
+    onClick: () => { if (video !== state.videoFile) return openLibraryVideo(video); },
+  })));
+  control.classList.add("player__dd--video");
+  control.querySelector(".player__dd-label").remove();
+  control.querySelector(".player__dd-value").title = state.videoName;
+  return control;
+}
+
 function buildBar() {
   const subtitleError = state.subtitleError ? el("button", {
     class: "player__subtitle-error", type: "button",
@@ -4596,7 +4649,7 @@ function buildBar() {
       el("button", { class: "player__peek", title: "Replay this subtitle line", html: ICON_REPLAY, onclick: replaySubtitleLine }),
     ]),
     el("button", { class: "player__back", onclick: backToSplash }, "← Files"),
-    el("div", { class: "player__title", title: state.videoName }, baseName(state.videoName)),
+    buildVideoTitle(),
     buildProcessingControls(),
     subtitleError,
   ]);
@@ -4619,12 +4672,17 @@ function refreshBar() {
   // very menu the user opened to watch it. Note which one is up and put it
   // back. Buttons are identified by their `title`, which toolbarDropdown sets
   // to the dropdown's label.
-  const openLabel = barEl.querySelector(".player__dd-menu:not(.hidden)")
-    ?.previousElementSibling?.getAttribute("title") || null;
+  const openMenu = barEl.querySelector(".player__dd-menu:not(.hidden)");
+  const openLabel = openMenu?.previousElementSibling?.getAttribute("title") || null;
+  const scrollTop = openMenu?.scrollTop || 0;
   const next = buildBar();
   barEl.replaceWith(next);
   barEl = next;
-  if (openLabel) next.querySelector(`.player__dd-btn[title="${openLabel}"]`)?.click();
+  if (!openLabel) return;
+  const btn = next.querySelector(`.player__dd-btn[title="${openLabel}"]`);
+  if (!btn) return;
+  btn.click();
+  btn.nextElementSibling.scrollTop = scrollTop;
 }
 
 let alignBtnEl = null;
@@ -4804,6 +4862,7 @@ function showPlaybackError(stage, risky) {
 }
 
 function backToSplash() {
+  openVideoSeq++; // a video still being opened must not replace the Files page
   cancelAlign();
   // Tearing the <video> out does not fire `pause`, so bank the seconds it was
   // playing for before `currentVideo` stops being the thing that was playing.
