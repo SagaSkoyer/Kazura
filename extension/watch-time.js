@@ -46,11 +46,16 @@
   // A tab that dies without a pagehide loses at most this much.
   const REPORT_THRESHOLD_S = 30;
 
-  // Same date basis the website's reader uses when it posts reading time
-  // (`new Date().toISOString()`), so a day means the same thing in both
-  // columns of `daily_stats` rather than splitting on two different midnights.
-  function utcDate() {
-    return new Date().toISOString().slice(0, 10);
+  // The viewer's own calendar day, never toISOString()'s UTC one: the Stats
+  // page draws local days, so a UTC date files an American evening under a
+  // tomorrow the graphs do not reach yet. The website's reader posts reading
+  // time on the same basis (`isoDate` in client/src/lib/stats-buckets.ts), so
+  // both columns of a `daily_stats` row split on the same midnight.
+  function localDate() {
+    const d = new Date();
+    const month = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return `${d.getFullYear()}-${month}-${day}`;
   }
 
   class WatchTimeTracker {
@@ -100,7 +105,7 @@
     }
 
     _add(ms) {
-      const key = `${utcDate()}|${this._getLanguage() || "Japanese"}`;
+      const key = `${localDate()}|${this._getLanguage() || "Japanese"}`;
       this._buckets.set(key, (this._buckets.get(key) || 0) + ms);
       let total = 0;
       this._buckets.forEach((v) => { total += v; });

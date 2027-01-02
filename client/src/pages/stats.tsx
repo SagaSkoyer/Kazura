@@ -9,7 +9,7 @@ import {
   ComposedChart, Bar, Cell, Line, XAxis, YAxis, CartesianGrid,
   Tooltip as RechartsTooltip, ResponsiveContainer,
 } from "recharts";
-import { bucketHistory, RANGE_OPTIONS, type Bucket, type HistoryRow, type StatKey, type StatRange } from "@/lib/stats-buckets";
+import { bucketHistory, isoDate, RANGE_OPTIONS, type Bucket, type HistoryRow, type StatKey, type StatRange } from "@/lib/stats-buckets";
 
 // The three progress graphs share one shape: a cumulative line on the left
 // axis and the per-period amount as bars on the right axis, over a
@@ -128,10 +128,13 @@ export default function Stats() {
   const language = (user as any)?.lastLanguage || "Japanese";
   const [range, setRange] = useState<StatRange>("30");
 
+  // The server cannot know what day it is here, so "today" is told to it.
+  const today = isoDate(new Date());
+
   const { data: statsData, isLoading } = useQuery({
-    queryKey: [`/api/stats/daily/${user?.id}`, language],
+    queryKey: [`/api/stats/daily/${user?.id}`, language, today],
     queryFn: async () => {
-      const res = await fetch(`/api/stats/daily/${user?.id}?language=${encodeURIComponent(language)}`);
+      const res = await fetch(`/api/stats/daily/${user?.id}?language=${encodeURIComponent(language)}&today=${today}`);
       if (!res.ok) throw new Error("Failed to fetch stats");
       return res.json();
     },

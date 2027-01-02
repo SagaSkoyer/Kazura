@@ -45,7 +45,9 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 const KEYS: StatKey[] = ["sentences", "hours", "videoHours"];
 const ZERO: Record<StatKey, number> = { sentences: 0, hours: 0, videoHours: 0 };
 
-function isoDate(d: Date): string {
+/** The user's LOCAL calendar day, YYYY-MM-DD. Everything in `daily_stats` is
+ *  filed under it, so use this and never `toISOString()`, which is the UTC day. */
+export function isoDate(d: Date): string {
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, "0");
   const day = String(d.getDate()).padStart(2, "0");
