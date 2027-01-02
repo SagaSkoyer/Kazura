@@ -529,7 +529,9 @@ Planned pieces:
 - The local player's Files page (Watch Video) is laid out like the site's
   Library and is the only place the player's study language is picked. A dropped
   subtitle file is named by its language in the Primary and Secondary pickers.
-  Files are dragged in or picked as a folder; the Continue watching row
+  Files are dragged in or picked as a folder. The first video by name opens, and
+  with more than one the file name in the player's toolbar is a dropdown of the
+  rest, each opening with its own subtitles and saved position. The Continue watching row
   is the only thing that opens the single-file picker. A Mined cards row
   appears while the local queue holds a card, and is the desktop and Android
   apps' only way to that queue.
