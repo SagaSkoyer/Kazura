@@ -4537,7 +4537,7 @@ function buildToolbarSecondaryDropdown() {
     {
       label: state.translatingSubtitles ? "Translating…"
         : missing ? `Translate ${missing} missing line${missing === 1 ? "" : "s"}`
-        : `Generate ${targetLanguage} subtitles by translating primary subtitle track`,
+        : `Translate selected primary subtitle track to ${targetLanguage}`,
       action: true,
       disabled: state.translatingSubtitles || !primaryTrack(),
       onClick: generateSecondarySubtitles,

@@ -1006,7 +1006,7 @@ class KazuraOverlay {
     const key = `${sourceLanguage}::${targetLanguage}::${this._primaryTranslationKey(cues)}`;
     if (key === this._secondaryCacheCheckKey) return;
     this._secondaryCacheCheckKey = key;
-    // Drop straight back to the neutral "Generate X subtitles…" wording for the new
+    // Drop straight back to the neutral "Translate selected primary…" wording for the new
     // pairing rather than keep showing the previous pairing's cached state
     // until this check resolves. Not re-rendered immediately — this runs after
     // the render pass that call it has already finished building the DOM;
@@ -2356,7 +2356,7 @@ class KazuraOverlay {
     if (this.translatingSubtitles) translateLabel = "Translating...";
     else if (this.secondaryTranslationCached) translateLabel = `${targetLanguage} - Translated`;
     else if (this.subtitleTranslationMissing) translateLabel = `Translate ${this.subtitleTranslationMissing} missing line${this.subtitleTranslationMissing === 1 ? "" : "s"}`;
-    else translateLabel = `Generate ${targetLanguage} subtitles by translating primary subtitle track`;
+    else translateLabel = `Translate selected primary subtitle track to ${targetLanguage}`;
     const translateItem = el("button", {
       class: "s-dd-item s-dd-item--action" + (this.secondaryMode === "llm" ? " -active" : "") + (canTranslate ? "" : " s-dd-item--disabled"),
       type: "button",
