@@ -25,6 +25,7 @@ import {
   ingestUserWordsRow,
   resolveWordStatus,
 } from "@/lib/word-states";
+import { isoDate } from "@/lib/stats-buckets";
 import { languageHasReading } from "@/lib/languages";
 import { wordUrl } from "@/lib/word-url";
 import { applyReaderTextScale } from "@/lib/reader-text-scale";
@@ -2096,7 +2097,7 @@ function DocumentReader() {
     }
 
     try {
-      const today = new Date().toISOString().split('T')[0]; // YYYY-MM-DD
+      const today = isoDate(new Date()); // the local day, as the Stats page draws it
 
       console.log(`📤 Submitting stats: ${sentences} sentences, ${chars} chars, ${totalSeconds}s`);
 
