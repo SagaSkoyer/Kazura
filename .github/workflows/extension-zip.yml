@@ -53,9 +53,9 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.11"
 
@@ -87,7 +87,7 @@ jobs:
         # full artifact quota came to skip a publish and leave a build nobody
         # could download.
         continue-on-error: true
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: kazura-extension-${{ steps.meta.outputs.version }}-${{ github.sha }}
           path: |
