@@ -22,7 +22,9 @@ export default function AboutMePage() {
           .
         </p>
         <p>
-          Good luck &amp; have fun!
+          Good luck &amp; have fun,
+          <br />
+          -S
         </p>
       </div>
     </StaticPage>
