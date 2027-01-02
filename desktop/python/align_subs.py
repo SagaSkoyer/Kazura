@@ -10,7 +10,8 @@ This is the worker behind the desktop app's **Bulk Align Subtitles** window
 script does, with the same ffmpeg and engine arguments, so a subtitle retimed
 here and one retimed by `run.bat` get the same timings. Change one and change
 the other. `run_autosubsync` is the one that has moved on: it fits on the spoken
-cues alone and keeps a fit autosubsync doubts. The track NAMES and their order are this app's own (`ENGINE_ORDER`,
+cues alone and keeps a fit autosubsync doubts. `embed_video` has too: it can add
+the tracks to the video itself, and replaces those of an earlier run. The track NAMES and their order are this app's own (`ENGINE_ORDER`,
 `ENGINE_LABELS`): "Aligned (method 1)" and so on, shared with the video player.
 
 Two things are NOT ports, and they are why this file exists:
@@ -110,6 +111,14 @@ ENGINE_LABELS = {
     "ALASS": "Aligned (method 2)",
     "AUTOSUBSYNC": "Aligned (method 3)",
 }
+ORIGINAL_LABEL = "Untimed-Original"
+#: Every name a run gives a track. A new run replaces the tracks that have one.
+OUR_TRACKS = {*ENGINE_LABELS.values(), ORIGINAL_LABEL}
+
+#: Made inside the videos' folder, each only when its option is on.
+COPIES_DIR = "Aligned Videos"
+SUBTITLES_DIR = "Aligned Subtitles"
+AUDIO_DIR = "Audio"
 
 _LANG_NORM = {
     "jpn": "ja", "eng": "en", "zho": "zh", "chi": "zh", "cmn": "zh", "kor": "ko",
@@ -997,20 +1006,54 @@ def log_timings(timings: dict) -> None:
             f"{sum(took):.1f}s in total over {len(took)} video(s)")
 
 
-def embed_video(video: Path, info: dict, out_dir: Path, track_specs: list, sub_lang: str):
-    """Mux one SRT track per spec into a copy of the video. No re-encode.
+def is_our_track(stream: dict) -> bool:
+    """A subtitle track an earlier run put in the file, known by its name.
 
-    Verbatim from the retimer, including the two details that are easy to lose:
-    the existing subtitle tracks have their `default` disposition cleared so the
-    track we mark wins, and an MP4 container gets `mov_text` because it cannot
-    carry SRT.
+    MP4 keeps no `title` for a track, so there the name is the handler's
+    (`embed_video` writes both).
     """
-    out_dir.mkdir(parents=True, exist_ok=True)
-    out_video = out_dir / video.name
-    n_subs = count_subtitle_streams(info)
-    lang3 = _LANG_TO_3.get(norm_lang(sub_lang), norm_lang(sub_lang))
-    is_mp4 = video.suffix.lower() in (".mp4", ".m4v", ".mov")
+    if stream.get("codec_type") != "subtitle":
+        return False
+    tags = stream.get("tags", {})
+    return bool(OUR_TRACKS & {tags.get("title"), tags.get("handler_name")})
 
+
+def holds_everything(made: Path, info: dict, n_subs: int) -> bool:
+    """Is `made` safe to put in the original's place?
+
+    ffmpeg can exit 0 on less than it was asked for: an MPEG-TS takes an SRT as
+    an unreadable data stream. So the picture, the sound, every subtitle track
+    and the length are checked before anything is replaced.
+    """
+    try:
+        out = probe(made)
+    except Exception as error:  # noqa: BLE001 — unreadable is the answer
+        log(f"the finished file could not be read: {error}", "error")
+        return False
+
+    def count(of: dict, kind: str) -> int:
+        return len([s for s in of.get("streams", []) if s.get("codec_type") == kind])
+
+    return (
+        all(count(out, kind) == count(info, kind) for kind in ("video", "audio"))
+        and count_subtitle_streams(out) == n_subs
+        and duration_of(out) >= 0.98 * duration_of(info) - 1
+    )
+
+
+def embed_video(video: Path, info: dict, out_video: Path, staging: Path,
+                track_specs: list, sub_lang: str):
+    """Mux one SRT track per spec into `out_video`. No re-encode.
+
+    `out_video` may be `video` itself. The file is built in `staging`, on the
+    same drive, checked, and only then moved into place, so a run that fails or
+    is cancelled leaves the user's video exactly as it was.
+
+    From the retimer, including the two details that are easy to lose: the
+    existing subtitle tracks have their `default` disposition cleared so the
+    track we mark wins, and an MP4 container gets `mov_text` because it cannot
+    carry SRT. Dropping the tracks an earlier run added is this app's own.
+    """
     added = [
         (Path(spec["srt"]), spec["label"], bool(spec.get("default")))
         for spec in track_specs
@@ -1020,8 +1063,15 @@ def embed_video(video: Path, info: dict, out_dir: Path, track_specs: list, sub_l
         log("nothing to embed.", "warn")
         return None
 
+    stale = [s["index"] for s in info.get("streams", []) if is_our_track(s)]
+    n_subs = count_subtitle_streams(info) - len(stale)
+    lang3 = _LANG_TO_3.get(norm_lang(sub_lang), norm_lang(sub_lang))
+    is_mp4 = video.suffix.lower() in (".mp4", ".m4v", ".mov")
+
     inputs = ["-i", str(video)]
     maps = ["-map", "0"]
+    for index in stale:
+        maps += ["-map", f"-0:{index}"]
     for i, (path, _, _) in enumerate(added, start=1):
         inputs += ["-i", str(path)]
         maps += ["-map", f"{i}:0"]
@@ -1034,21 +1084,37 @@ def embed_video(video: Path, info: dict, out_dir: Path, track_specs: list, sub_l
     for j, (_, title, is_def) in enumerate(added):
         sidx = n_subs + j
         if is_mp4:
-            meta += [f"-c:s:{sidx}", "mov_text"]
+            meta += [f"-c:s:{sidx}", "mov_text",
+                     f"-metadata:s:s:{sidx}", f"handler_name={title}"]
         meta += [
             f"-metadata:s:s:{sidx}", f"title={title}",
             f"-metadata:s:s:{sidx}", f"language={lang3}",
             f"-disposition:s:{sidx}", "default" if is_def else "0",
         ]
 
-    proc = run_quiet([
-        FFMPEG, "-y", "-hide_banner", "-loglevel", "error",
-        *inputs, *maps, "-c", "copy", *clear, *meta, str(out_video),
-    ])
-    if proc.returncode != 0:
-        log(f"ffmpeg failed to embed the subtitles: {(proc.stderr or '')[-800:]}", "error")
-        return None
-    return out_video
+    staging.mkdir(parents=True, exist_ok=True)
+    made = staging / video.name
+    try:
+        proc = run_quiet([
+            FFMPEG, "-y", "-hide_banner", "-loglevel", "error",
+            *inputs, *maps, "-c", "copy", *clear, *meta, str(made),
+        ])
+        if proc.returncode != 0:
+            log(f"ffmpeg failed to embed the subtitles: {(proc.stderr or '')[-800:]}", "error")
+            return None
+        if not holds_everything(made, info, n_subs + len(added)):
+            log(f"{video.name}: the finished file was incomplete, so it was discarded.", "error")
+            return None
+        out_video.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            os.replace(made, out_video)
+        except PermissionError as error:
+            raise RuntimeError(
+                f"{out_video.name} could not be replaced. Is it open in another program?"
+            ) from error
+        return out_video
+    finally:
+        made.unlink(missing_ok=True)
 
 
 # ---- Condensed audio (off by default; the Condenser technique) -------------
@@ -1255,7 +1321,10 @@ def do_run(job: dict) -> int:
     tools = apply_tools(job)
 
     video_dir = Path(job["videoDir"])
-    out_dir = Path(job["outputDir"])
+    # Each video gets its tracks added to it, or a copy of it does.
+    out_dir = video_dir / COPIES_DIR if job.get("copyVideos") else video_dir
+    # Where a video is built before it replaces anything. The host clears it.
+    staging = Path(job["stagingDir"])
     sub_dir = Path(job["subsDir"]) if job.get("subsDir") else video_dir
     sub_lang = job.get("subLang") or "ja"
     # {video name -> 1-based audio track}, exactly what the window showed. A
@@ -1265,18 +1334,6 @@ def do_run(job: dict) -> int:
     save_subtitles = bool(job.get("saveSubtitles"))
     condensed = bool(job.get("condensedAudio"))
     padding_ms = int(round(float(job.get("condensedPadding", 0.5)) * 1000))
-
-    # An output folder that is also an input folder would have ffmpeg reading
-    # and writing one path, and the second pass of a re-run would align the
-    # already-aligned copy. Refuse rather than mangle.
-    for name, folder in (("video", video_dir), ("subtitle", sub_dir)):
-        try:
-            same = folder.resolve() == out_dir.resolve()
-        except OSError:
-            same = False
-        if same:
-            emit("fatal", message=f"The output folder is the same as the {name} folder. Pick another.")
-            return 1
 
     videos = sorted_media(video_dir, MEDIA_EXTS)
     subs = sorted_media(sub_dir, SUB_EXTS)
@@ -1293,8 +1350,6 @@ def do_run(job: dict) -> int:
     default_engine = next((k for k in ENGINE_ORDER if engines_cfg[k] == 2), None)
     if default_engine is None and enabled:
         default_engine = enabled[0]
-
-    out_other = out_dir / "other"
 
     work_root = Path(tempfile.mkdtemp(prefix="kazura-align-", dir=job.get("workDir") or None))
     try:
@@ -1371,8 +1426,9 @@ def do_run(job: dict) -> int:
                     if result:
                         engine_srts[name] = result
                         if save_subtitles:
-                            out_other.mkdir(parents=True, exist_ok=True)
-                            shutil.copy2(result, out_other / f"{sub.stem}.{name.lower()}.srt")
+                            saved = video_dir / SUBTITLES_DIR
+                            saved.mkdir(parents=True, exist_ok=True)
+                            shutil.copy2(result, saved / f"{sub.stem}.{name.lower()}.srt")
 
                 if enabled and not engine_srts:
                     emit("video-done", video=video.name, sub=sub.name,
@@ -1387,23 +1443,26 @@ def do_run(job: dict) -> int:
                 if specs and not any(s["default"] for s in specs):
                     specs[0]["default"] = True
                 main_spec = next((s for s in specs if s["default"]), None)
-                specs.append({"srt": orig_srt, "label": "Untimed-Original",
+                specs.append({"srt": orig_srt, "label": ORIGINAL_LABEL,
                               "default": not specs})
 
-                out_video = embed_video(video, entry["info"], out_dir, specs, sub_lang)
-                if not out_video:
-                    emit("video-done", video=video.name, sub=sub.name,
-                         status="failed", reason="the subtitles could not be muxed in")
-                    continue
-
+                # Before the muxing: that can rewrite this very file, and the
+                # audio track's index with it.
                 condensed_path = None
                 if condensed and main_spec:
                     emit("stage", stage="retime",
                          message=f"{video.name} — condensing the audio…")
                     condensed_path = make_condensed_audio(
                         video, Path(main_spec["srt"]), entry["audio_index"], work,
-                        out_other / f"{video.stem}.condensed.mp3", padding_ms,
+                        video_dir / AUDIO_DIR / f"{video.stem}.condensed.mp3", padding_ms,
                     )
+
+                out_video = embed_video(video, entry["info"], out_dir / video.name,
+                                        staging, specs, sub_lang)
+                if not out_video:
+                    emit("video-done", video=video.name, sub=sub.name,
+                         status="failed", reason="the subtitles could not be muxed in")
+                    continue
 
                 stats = {}
                 for name, srt in engine_srts.items():
@@ -1420,7 +1479,7 @@ def do_run(job: dict) -> int:
                     output=str(out_video),
                     condensed=str(condensed_path) if condensed_path else None,
                     tracks=[s["label"] for s in specs],
-                    defaultTrack=ENGINE_LABELS.get(default_engine) if main_spec else "Untimed-Original",
+                    defaultTrack=ENGINE_LABELS.get(default_engine) if main_spec else ORIGINAL_LABEL,
                     stats=stats,
                     status="ok" if (not enabled or len(engine_srts) == len(enabled)) else "partial",
                 )

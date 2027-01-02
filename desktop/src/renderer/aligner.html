@@ -42,8 +42,8 @@
           Bulk Align Subtitles
         </h1>
         <p class="lede" id="lede">
-          Finds the subtitle file for each video, fixes its timing, and saves a
-          copy of the video with it inside.
+          Finds the correct subtitle file for each video, and aligns its timing
+          to the video's audio.
         </p>
       </header>
 
@@ -75,13 +75,6 @@
           </div>
           <div class="row">
             <div class="row__label">
-              <span>Save to</span>
-              <span class="hint hint--path"><span class="path" id="path-out"></span></span>
-            </div>
-            <button class="btn" id="pick-out" type="button" aria-label="Change where videos are saved">Change</button>
-          </div>
-          <div class="row">
-            <div class="row__label">
               <span id="language-label">Language</span>
               <span class="hint">What the videos are spoken in</span>
             </div>
@@ -103,31 +96,12 @@
           <summary>Advanced</summary>
           <div class="rows">
             <div class="row">
-              <div class="row__label">
-                <span id="method-label">Timing method</span>
-                <span class="hint">The subtitle track the video opens with</span>
-              </div>
-              <button class="btn select" id="method" type="button"></button>
-            </div>
-            <div class="menu" id="method-menu" hidden></div>
-            <div class="row">
-              <label class="row__label" for="other-methods">
-                <span>Include the other methods</span>
-                <span class="hint">
-                  They become extra tracks to switch between. Your original timing
-                  is always included.
-                </span>
-              </label>
-              <input class="switch-input" type="checkbox" id="other-methods" />
-            </div>
-            <div class="row">
-              <label class="row__label" for="save-subs"><span>Also save .srt files</span></label>
-              <input class="switch-input" type="checkbox" id="save-subs" />
-            </div>
-            <div class="row">
               <label class="row__label" for="condensed">
                 <span>Condensed audio</span>
-                <span class="hint">A speech-only .mp3 for each video. Slow.</span>
+                <span class="hint">
+                  Save a speech-only .mp3 for each video. Will increase length of
+                  process
+                </span>
               </label>
               <input class="switch-input" type="checkbox" id="condensed" />
             </div>
@@ -137,6 +111,18 @@
             </div>
             <div class="menu" id="padding-menu" hidden></div>
             <div class="row">
+              <div class="row__label">
+                <span id="method-label">Timing method</span>
+                <span class="hint">Which subtitle tracks are added. Your original timing is always included.</span>
+              </div>
+              <button class="btn select" id="method" type="button"></button>
+            </div>
+            <div class="menu" id="method-menu" hidden></div>
+            <div class="row">
+              <label class="row__label" for="save-subs"><span>Also save .srt files</span></label>
+              <input class="switch-input" type="checkbox" id="save-subs" />
+            </div>
+            <div class="row">
               <label class="row__label" for="use-gpu">
                 <span>Use graphics card</span>
                 <span class="hint">
@@ -145,6 +131,16 @@
                 </span>
               </label>
               <input class="switch-input" type="checkbox" id="use-gpu" />
+            </div>
+            <div class="row">
+              <label class="row__label" for="copy-videos">
+                <span>Create a copy into 'Aligned Videos' subfolder</span>
+                <span class="hint">
+                  By default, selected videos will have their subtitles added
+                  directly
+                </span>
+              </label>
+              <input class="switch-input" type="checkbox" id="copy-videos" />
             </div>
           </div>
         </details>

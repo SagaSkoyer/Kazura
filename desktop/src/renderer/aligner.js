@@ -24,8 +24,10 @@ function wearScheme(scheme) {
 wearScheme(new URLSearchParams(window.location.search).get('scheme'));
 window.aligner.onScheme(wearScheme);
 
-/* `ENGINE_ORDER` in align_subs.py, which also numbers the track names. */
+/* After the first, `ENGINE_ORDER` in align_subs.py, which also numbers the track
+ * names. */
 const METHODS = [
+  { value: 'ALL', label: 'All methods', hint: 'The video opens with method 1, and you can switch' },
   { value: 'FFSUBSYNC', label: 'Method 1', hint: 'ffsubsync, audio-based sync' },
   { value: 'ALASS', label: 'Method 2', hint: 'alass, voice-activity alignment' },
   { value: 'AUTOSUBSYNC', label: 'Method 3', hint: 'autosubsync, speech-detection sync' },
@@ -36,9 +38,9 @@ const METHODS = [
 const WHISPER_MODEL = 'small';
 
 const state = {
-  folders: { videoDir: null, subsDir: null, outputDir: null },
+  folders: { videoDir: null, subsDir: null },
   language: 'ja',
-  method: 'FFSUBSYNC',
+  method: 'ALL',
   padding: 0.5,
   /* What the probe answered, and the track picked by hand ('' goes by language). */
   probe: null,
@@ -232,10 +234,9 @@ function setLanguage(code) {
 }
 
 function paintFolders() {
-  const { videoDir, subsDir, outputDir } = state.folders;
+  const { videoDir, subsDir } = state.folders;
   setPath(el('path-video'), videoDir, 'No folder chosen');
-  setPath(el('path-subs'), subsDir, 'Same folder as the videos');
-  setPath(el('path-out'), outputDir, 'A new Aligned folder inside it');
+  setPath(el('path-subs'), subsDir, 'In the same folder as the videos');
   el('pick-video').textContent = videoDir ? 'Change' : 'Choose folder';
   el('pick-video').setAttribute('aria-label', videoDir ? 'Change the videos folder' : 'Choose the videos folder');
 }
@@ -283,10 +284,10 @@ function paintOptions() {
 }
 
 for (const [id, key] of [
-  ['other-methods', 'otherMethods'],
   ['save-subs', 'saveSubtitles'],
   ['condensed', 'condensedAudio'],
   ['use-gpu', 'useGpu'],
+  ['copy-videos', 'copyVideos'],
 ]) {
   el(id).addEventListener('change', (event) => {
     paintOptions();
@@ -304,7 +305,6 @@ async function choose(which) {
 }
 el('pick-video').addEventListener('click', () => void choose('videoDir'));
 el('pick-subs').addEventListener('click', () => void choose('subsDir'));
-el('pick-out').addEventListener('click', () => void choose('outputDir'));
 
 /** Every video's audio tracks, so the row says what will really be used. */
 async function readVideos() {
@@ -323,18 +323,21 @@ async function readVideos() {
 }
 
 function buildJob() {
-  const others = el('other-methods').checked ? 1 : 0;
+  const all = state.method === 'ALL';
+  const opensWith = all ? 'FFSUBSYNC' : state.method;
   return {
     subLang: state.language,
     audioTracks: state.plan ? state.plan.tracks : {},
     /* 0 off, 1 on, 2 on and the default track: the retimer's own encoding. */
     engines: Object.fromEntries(
-      METHODS.map(({ value }) => [value, value === state.method ? 2 : others]),
+      METHODS.filter(({ value }) => value !== 'ALL')
+        .map(({ value }) => [value, value === opensWith ? 2 : Number(all)]),
     ),
     saveSubtitles: el('save-subs').checked,
     condensedAudio: el('condensed').checked,
     condensedPadding: state.padding,
     useGpu: el('use-gpu').checked,
+    copyVideos: el('copy-videos').checked,
     whisperModel: WHISPER_MODEL,
   };
 }
@@ -595,10 +598,10 @@ window.aligner.onLanguage((code) => setLanguage(code));
   state.folders = folders;
   state.method = options.method;
   state.padding = options.condensedPadding;
-  el('other-methods').checked = options.otherMethods;
   el('save-subs').checked = options.saveSubtitles;
   el('condensed').checked = options.condensedAudio;
   el('use-gpu').checked = options.useGpu;
+  el('copy-videos').checked = options.copyVideos;
   paintFolders();
   paintOptions();
   setLanguage(language);

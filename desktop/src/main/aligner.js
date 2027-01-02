@@ -2,9 +2,9 @@
 
 /* Bulk Align Subtitles — the view, and the Python run behind it.
  *
- * A folder of videos and a folder of subtitles go in; each video comes out
- * with its own subtitle identified, retimed by up to three engines and muxed
- * back in. The work itself is `desktop/python/align_subs.py`; this file is the
+ * A folder of videos and a folder of subtitles go in; each video has
+ * its own subtitle identified, retimed by up to three engines and muxed into it,
+ * or into a copy. The work itself is `desktop/python/align_subs.py`; this file is the
  * view around it and the only thing that talks to it.
  *
  * WHY THIS IS A VIEW OF OURS AND NOT A PAGE ON THE SITE.
@@ -12,7 +12,7 @@
  * It looks like one: the sidebar row is a route (`/align-subtitles`), and this
  * is drawn in that route's main pane, in the same window. But every other
  * thing the companion adds to the UI the site draws itself, and this is the
- * case that does not fit. The aligner is three folder paths, a long-running
+ * case that does not fit. The aligner is folder paths, a long-running
  * local process and a few gigabytes of file I/O, and the site is REMOTE
  * CONTENT. Drawing it there would mean widening the page bridge into one that
  * accepts arbitrary filesystem paths and starts processes with them. So the
@@ -119,9 +119,14 @@ function open(left, language) {
 const FOLDERS = {
   videoDir: 'Choose the folder with your videos',
   subsDir: 'Choose the folder with your subtitles',
-  outputDir: 'Choose where the finished videos should go',
 };
-const OPTIONS = ['method', 'otherMethods', 'saveSubtitles', 'condensedAudio', 'condensedPadding', 'useGpu'];
+const OPTIONS = ['method', 'saveSubtitles', 'condensedAudio', 'condensedPadding', 'useGpu', 'copyVideos'];
+
+/* `COPIES_DIR` in align_subs.py. */
+const COPIES_DIR = 'Aligned Videos';
+/* Where a run builds each video before it replaces anything: inside the videos'
+ * folder, so that the last step is a rename on one drive. */
+const STAGING_DIR = '.kazura-aligning';
 
 /* Where the last run wrote, for "Open folder". */
 let lastOutput = null;
@@ -132,36 +137,29 @@ function remember(patch) {
 
 /** The folders as a run would use them. `null` subtitles are with the videos. */
 function folders() {
-  const { videoDir, subsDir, outputDir } = settings.get().aligner;
-  return {
-    videoDir,
-    subsDir,
-    outputDir: outputDir || (videoDir && path.join(videoDir, 'Aligned')),
-  };
+  const { videoDir, subsDir } = settings.get().aligner;
+  return { videoDir, subsDir };
 }
 
 /* A remembered folder can be gone by the next launch: a drive unplugged, a season
- * deleted. Without the videos the other two mean nothing. */
+ * deleted. Without the videos the subtitles mean nothing. */
 function forgetMissing() {
-  const { videoDir, subsDir, outputDir } = settings.get().aligner;
+  const { videoDir, subsDir } = settings.get().aligner;
   if (videoDir && !fs.existsSync(videoDir)) {
-    remember({ videoDir: null, subsDir: null, outputDir: null });
+    remember({ videoDir: null, subsDir: null });
     return;
   }
   if (subsDir && !fs.existsSync(subsDir)) remember({ subsDir: null });
-  if (outputDir && !fs.existsSync(outputDir)) remember({ outputDir: null });
 }
 
 function choose(which, folder) {
   const { videoDir } = settings.get().aligner;
   if (which === 'videoDir') {
-    /* Another season's subtitles and output belong to that season. */
+    /* Another season's subtitles belong to that season. */
     const moved = videoDir && videoDir !== folder;
-    remember({ videoDir: folder, ...(moved ? { subsDir: null, outputDir: null } : {}) });
-  } else if (which === 'subsDir') {
-    remember({ subsDir: folder === videoDir ? null : folder });
+    remember({ videoDir: folder, ...(moved ? { subsDir: null } : {}) });
   } else {
-    remember({ outputDir: folder });
+    remember({ subsDir: folder === videoDir ? null : folder });
   }
 }
 
@@ -379,7 +377,7 @@ function warm() {
 
 function register() {
   /* A folder, chosen by the user in the OS picker. The renderer names which one
-     it wants and is answered with all three as they now stand, or null when the
+     it wants and is answered with both as they now stand, or null when the
      picker was cancelled. */
   ipcMain.handle('aligner:pick-folder', async (_event, which) => {
     if (!Object.hasOwn(FOLDERS, which)) return null;
@@ -446,7 +444,8 @@ function register() {
     try {
       const env = await prepare((progress) => send('aligner:install-progress', progress));
       const chosen = folders();
-      lastOutput = chosen.outputDir;
+      lastOutput = job.copyVideos ? path.join(chosen.videoDir, COPIES_DIR) : chosen.videoDir;
+      const stagingDir = path.join(chosen.videoDir, STAGING_DIR);
       send('aligner:event', { event: 'started', outputDir: lastOutput });
       let useGpu = Boolean(job.useGpu) && !run.cancelled;
       if (useGpu) {
@@ -469,9 +468,14 @@ function register() {
       }
       const { code, cancelled } = await runPython(
         'run',
-        { ...job, ...chosen, useGpu, tools: env.tools, modelDir: env.modelDir, _env: env },
+        { ...job, ...chosen, stagingDir, useGpu, tools: env.tools, modelDir: env.modelDir, _env: env },
         { onEvent: (message) => send('aligner:event', message) },
       );
+      /* A cancelled run leaves a part-written video here. The retries are for
+         Windows, where its ffmpeg can hold the file a moment longer. */
+      await fs.promises
+        .rm(stagingDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 })
+        .catch((error) => console.warn('[aligner] could not clear %s: %s', stagingDir, error.message));
       send('aligner:event', { event: 'finished', code, cancelled: Boolean(cancelled) });
       return { ok: true };
     } catch (error) {
