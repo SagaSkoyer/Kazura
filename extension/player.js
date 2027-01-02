@@ -1805,6 +1805,11 @@ async function generateSecondarySubtitles() {
   }
 
   const targetLanguage = subtitleTargetLanguage();
+  if ((state.language || resolveLanguage()) === targetLanguage) {
+    state.subtitleTranslationStatus = `These subtitles are already in ${targetLanguage}.`;
+    refreshProgressUi();
+    return;
+  }
   // Times go on the wire because they are part of the cache identity the server
   // hashes — the YouTube card has always sent them (`_primaryTranslationCues`),
   // and a player that omitted them hashed the same track differently, so one

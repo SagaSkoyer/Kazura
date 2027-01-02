@@ -1893,6 +1893,12 @@ choice made from the menu would be overwritten the moment the translation
 arrives. Progress still reports through the overlay's pending shimmer, so
 disabling the menu hides nothing. Change one surface and change the other.
 
+A translation can come back **partial** (`missingCount`). What succeeded is saved on
+the server, and pressing translate again fills in only the missing lines, so
+neither surface may call a partial one finished: the card's menu offers "Translate N
+missing lines", and both menus show the status line. Neither surface translates a
+track that is already in the user's own language.
+
 Generating captions from the audio (`generateLocalCaptions`,
 `generateCaptions` on the streaming card) holds the **Primary** picker exactly
 the same way and for the same reason — the generated track does not exist until
