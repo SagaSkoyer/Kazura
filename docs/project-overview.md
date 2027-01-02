@@ -945,18 +945,19 @@ page (`pages/settings.tsx`), `document-reader.tsx`, `quick-reader.tsx`, and `pre
 `background.js`. Both website pages also listen for a `<name>Changed` window
 event the Settings page dispatches, so a flip applies without a reload.
 
-### Signed out, two routes draw the app itself behind the onboarding pop-up
+### Signed out, two routes show the Get Started page
 
-The front page has no form. Its **Get started** (`/start`) opens the real layout
-with no user, and `OnboardingModal` over it asks for the language and the
-account together (`ENTRY_ROUTES` in `client/src/App.tsx`). The front page has no
-Sign in button: a returning user switches the pop-up with its "Already have an
-account? Sign in" link. `/sign-in` opens the same pop-up on that side. So the sidebar and the dashboard must keep rendering with
-`user` null and send nothing; everything behind the pop-up is `inert`. There is
-no guest account: nothing works until the account exists. The account is created
-first and the language saved second, so if the second fails the same pop-up stays
-open on the language alone. The desktop companion still opens on a bare sign-in
-panel (`login.tsx`).
+The front page has no form. Its **Get started** (`/start`) opens
+`client/src/pages/get-started.tsx`, a page of its own with none of the app behind
+it, in two steps: the language, then the username and password (`ENTRY_ROUTES`
+in `client/src/App.tsx`). The front page has no Sign in button: a returning user
+presses "Already have an account? Sign in" on the first step. `/sign-in` opens
+the page on that side. There is no guest account: nothing works until the
+account exists. The account is created first and the language saved second, so if
+the second fails the page stays open on the language alone, and `AppLayout` shows
+that same step, on any route, to an account with no language. The desktop
+companion still opens on a bare sign-in panel (`login.tsx`), whose look this page
+shares.
 
 ### Opening a document is one loading state, and the batch window waits
 

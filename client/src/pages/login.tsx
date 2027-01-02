@@ -119,7 +119,7 @@ export default function LoginPage() {
     }
   };
 
-  // The desktop app's only; on the web the onboarding pop-up asks for these.
+  // The desktop app's only; on the web the Get Started page asks for these.
   const signInPanel = (
     <div className="rounded-2xl bg-white/[0.07] p-4 text-left shadow-2xl">
       <form

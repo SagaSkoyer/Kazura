@@ -197,7 +197,7 @@ function PublicWordSearch({ language }: { language: string }) {
 
 /* The page as a signed-out visitor sees it: the sidebar's brand block over the
  * word, a search for other words in the same language, and a Sign in that opens
- * the app's own sign-in pop-up (`/sign-in`). */
+ * the app's own sign-in page (`/sign-in`). */
 export function PublicWordShell({ params }: { params: { lang: string; word: string } }) {
   const [, navigate] = useLocation();
   const language = parseWordRoute(params.lang, params.word)?.language;
