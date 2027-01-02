@@ -1853,6 +1853,7 @@ async function generateSecondarySubtitles() {
       inFlight: new Set(),
       sourceTrackId: source.id,
       targetLanguage,
+      missingCount: r.missingCount || 0,
     };
 
     const existing = state.subTracks.findIndex((t) => t.id === translated.id);
@@ -4517,6 +4518,8 @@ function buildToolbarSecondaryDropdown() {
   const tracks = selectablePrimaryTracks().filter((track) => track.id !== state.primaryId);
   const generated = state.subTracks.filter((track) => track.kind === "shifted"
     || (track.kind === "translated" && track.sourceTrackId === state.primaryId));
+  // Pressing translate again on a partial translation fills in only its gaps.
+  const missing = generated.find((track) => track.kind === "translated" && track.targetLanguage === targetLanguage)?.missingCount;
   const pending = state.pendingSecondaryId;
   const active = [...tracks, ...generated].find((track) => track.id === state.secondaryId);
   // Generating a translated track holds this slot exactly as extracting an
@@ -4532,7 +4535,9 @@ function buildToolbarSecondaryDropdown() {
     : trackPickerLabel(active, pending);
   return toolbarDropdown("Secondary", label, [
     {
-      label: state.translatingSubtitles ? "Translating…" : `Generate ${targetLanguage} subtitles by translating primary subtitle track`,
+      label: state.translatingSubtitles ? "Translating…"
+        : missing ? `Translate ${missing} missing line${missing === 1 ? "" : "s"}`
+        : `Generate ${targetLanguage} subtitles by translating primary subtitle track`,
       action: true,
       disabled: state.translatingSubtitles || !primaryTrack(),
       onClick: generateSecondarySubtitles,
