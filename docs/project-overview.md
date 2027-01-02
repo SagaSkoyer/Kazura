@@ -1142,6 +1142,11 @@ The mining card editor is exempt while it is open (tested by the presence of
 `.smce-overlay`, not by event target — it is a modal), because its waveform trim
 handles nudge by 0.05s with the same two keys.
 
+While it is open the editor also takes every key on `window` in the capture
+phase (`isolateMiningEditorInput` in `mining.js`), so Space typed into a field
+never reaches the player. **A `keydown` listener added to an element inside the
+editor therefore never fires**: register it with `input.onKeydown(el, handler)`.
+
 ### The line that is drawn and the line that is selected are two questions
 
 Both video surfaces answer them separately, and collapsing them into one is
@@ -1283,8 +1288,12 @@ Four things about it are load-bearing:
   rather than being dropped.
 - **Buckets are keyed by `(date, language, source)`,** because a flush can
   straddle midnight, a language change, or two sites at once. The date is the
-  UTC day, matching what `document-reader.tsx` posts for `reading_seconds`, so
-  both columns of a row split on the same midnight. The route folds a batch
+  user's **local** day, matching what `document-reader.tsx` posts for
+  `reading_seconds`, so both columns of a row split on the same midnight. Never
+  take it from `toISOString()`: that is the UTC day, and it hid an American
+  evening from the graphs, which end at the local today. `/stats` sends its own
+  `today` with the request for the same reason. Rows written before this rule
+  are still on UTC days and cannot be re-split. The route folds a batch
   down to one row per `(date, language)` before the SQL: two locations watched
   on one day are one row with two columns raised, and Postgres refuses an
   `ON CONFLICT DO UPDATE` whose own `VALUES` list hits the same row twice.

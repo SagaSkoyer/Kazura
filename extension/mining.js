@@ -1674,6 +1674,50 @@ async function loadCardMedia(card) {
 
 let activeMiningEditor = null;
 
+// Keeps the card editor's keys and presses away from the video under it.
+//
+// Keys are taken on `window` in the capture phase, the first stop on the way
+// down. Stopping them as they bubble out of the editor is too late for a player
+// that listens in the capture phase, and misses a key pressed while focus is on
+// the page (after a click on a blank part of the editor). All three key events
+// are taken, because a player can act on keyup too.
+//
+// A stopped event reaches no listener below `window`, the editor's own included,
+// so its key handlers are registered here instead of with addEventListener.
+// Typing, Tab and Space on a button are default actions and still happen.
+function isolateMiningEditorInput(overlay) {
+  const handlers = new Map();
+  let escape = null;
+  const onKey = (event) => {
+    event.stopImmediatePropagation();
+    const down = event.type === "keydown";
+    if (down && event.key === "Escape") { escape?.(event); return; }
+    if (!overlay.contains(event.target)) {
+      // A focused <video controls> or page button acts on these by default.
+      // Tab and browser shortcuts are left alone.
+      if (!event.ctrlKey && !event.metaKey && !event.altKey
+          && (event.key.length === 1 || /^(Enter|Arrow.*|Home|End|Page.*)$/.test(event.key))) {
+        event.preventDefault();
+      }
+      return;
+    }
+    if (down) handlers.get(event.target)?.(event);
+  };
+  const keyTypes = ["keydown", "keypress", "keyup"];
+  for (const type of keyTypes) window.addEventListener(type, onKey, true);
+  // In fullscreen the editor is mounted inside the player's own element, where
+  // a press that bubbles out of it is a press on the video.
+  for (const type of ["click", "dblclick", "mousedown", "mouseup", "pointerdown", "pointerup",
+    "touchstart", "touchend", "wheel", "contextmenu"]) {
+    overlay.addEventListener(type, (event) => event.stopPropagation(), { passive: true });
+  }
+  return {
+    onKeydown: (el, handler) => handlers.set(el, handler),
+    onEscape: (handler) => { escape = handler; },
+    release: () => { for (const type of keyTypes) window.removeEventListener(type, onKey, true); },
+  };
+}
+
 function miningEditorIcon(name) {
   const paths = {
     close: '<path d="M18 6 6 18M6 6l12 12"/>',
@@ -2007,20 +2051,7 @@ async function openMiningCardEditor({ card, userId, wordState, ankiDeck, onAnkiD
     </section>`;
   mount.appendChild(overlay);
   activeMiningEditor = overlay;
-  // The editor is a modal appended straight onto <body> (or the fullscreen
-  // element) — nothing traps focus at the DOM level, so a keydown here still
-  // bubbles past it to whatever the host page is listening for on
-  // document/window. YouTube's own player shortcuts (Space, arrows, j/k/l,
-  // m, ...) are exactly the keys someone types while filling in a word or
-  // sentence, so without this every keystroke here doubles as a seek/pause/
-  // mute on the video underneath. Stop it once it reaches this node: by then
-  // the field's own handling (typing, the Ctrl+B/I/U shortcuts below, the
-  // waveform handles' arrow-key nudge) has already run at or below the
-  // target, this only blocks it from going any further up. Escape is the one
-  // exception — it's caught earlier, in the capture-phase listener on
-  // document below, so it can close the editor before the event even reaches
-  // these fields.
-  overlay.addEventListener("keydown", (event) => event.stopPropagation());
+  const input = isolateMiningEditorInput(overlay);
 
   const field = (name) => overlay.querySelector(`[data-field="${name}"]`);
   for (const name of ["word", "wordTranslation"]) {
@@ -2030,7 +2061,7 @@ async function openMiningCardEditor({ card, userId, wordState, ankiDeck, onAnkiD
   setRichField(field("sentenceTranslation"), card.sentenceTranslation || "");
   setRichField(field("dictionaryDefinition"), card.dictionaryDefinition || "");
   overlay.querySelectorAll(".smce__rich").forEach((el) => {
-    el.addEventListener("keydown", (event) => {
+    input.onKeydown(el, (event) => {
       if (!event.ctrlKey || event.altKey || event.shiftKey) return;
       const key = event.key.toLowerCase();
       const format = key === "b" ? "bold" : key === "i" ? "italic" : key === "u" ? "underline" : "";
@@ -2249,7 +2280,7 @@ async function openMiningCardEditor({ card, userId, wordState, ankiDeck, onAnkiD
     };
     handle.addEventListener("pointerup", finish);
     handle.addEventListener("pointercancel", finish);
-    handle.addEventListener("keydown", (event) => {
+    input.onKeydown(handle, (event) => {
       if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
       event.preventDefault();
       const delta = event.key === "ArrowLeft" ? -0.05 : 0.05;
@@ -2307,7 +2338,7 @@ async function openMiningCardEditor({ card, userId, wordState, ankiDeck, onAnkiD
     };
     handle.addEventListener("pointerup", finish);
     handle.addEventListener("pointercancel", finish);
-    handle.addEventListener("keydown", (event) => {
+    input.onKeydown(handle, (event) => {
       if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
       event.preventDefault();
       const delta = event.key === "ArrowLeft" ? -0.05 : 0.05;
@@ -2411,7 +2442,7 @@ async function openMiningCardEditor({ card, userId, wordState, ankiDeck, onAnkiD
   const closeWordAudioOnOutside = (event) => {
     if (!wordAudioPicker.contains(event.target)) closeWordAudioMenu();
   };
-  document.addEventListener("mousedown", closeWordAudioOnOutside);
+  overlay.addEventListener("mousedown", closeWordAudioOnOutside);
 
   const resolveWordAudio = async (choice = wordAudioChoice) => {
     if (choice === "none") return null;
@@ -2542,8 +2573,7 @@ async function openMiningCardEditor({ card, userId, wordState, ankiDeck, onAnkiD
       objectUrls.forEach((url) => URL.revokeObjectURL(url));
       overlay.remove();
       if (activeMiningEditor === overlay) activeMiningEditor = null;
-      document.removeEventListener("keydown", onKeydown, true);
-      document.removeEventListener("mousedown", closeWordAudioOnOutside);
+      input.release();
       document.removeEventListener("selectionchange", paintFormatButtons);
     };
     const cancel = async () => {
@@ -2608,18 +2638,15 @@ async function openMiningCardEditor({ card, userId, wordState, ankiDeck, onAnkiD
       cleanup();
       resolve({ ok: true, pending: true, delivery });
     };
-    const onKeydown = (event) => {
-      if (event.key !== "Escape") return;
+    input.onEscape((event) => {
       event.preventDefault();
-      event.stopPropagation();
       if (!wordAudioMenu.classList.contains("hidden")) {
         closeWordAudioMenu();
         wordAudioTrigger.focus();
         return;
       }
       cancel();
-    };
-    document.addEventListener("keydown", onKeydown, true);
+    });
     overlay.querySelector('[data-action="close"]').addEventListener("click", cancel);
     overlay.querySelector('[data-action="save"]').addEventListener("click", submit);
     overlay.addEventListener("mousedown", (event) => { if (event.target === overlay) cancel(); });
