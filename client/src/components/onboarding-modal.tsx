@@ -4,6 +4,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
+import { isAndroidApp } from "@/lib/android-app";
 import { authenticate, type AuthAction } from "@/lib/auth";
 import { SELECTABLE_LANGUAGES } from "@/lib/languages";
 import { Loader2 } from "lucide-react";
@@ -34,6 +35,8 @@ export function OnboardingModal({ initialAction = "signup" }: { initialAction?: 
   const [busy, setBusy] = useState(false);
 
   const signingIn = !user && action === "signin";
+  // The Android app's wording, matching the desktop app's sign-in panel.
+  const labelPrefix = !signingIn && isAndroidApp() ? "Create " : "";
 
   const submit = async () => {
     if (busy || (!signingIn && !language)) return;
@@ -110,7 +113,7 @@ export function OnboardingModal({ initialAction = "signup" }: { initialAction?: 
                 {!signingIn && <h3 className="text-lg font-semibold">Create your account</h3>}
                 <div className={`grid gap-3 ${signingIn ? "" : "sm:grid-cols-2"}`}>
                   <div className="space-y-1.5">
-                    <Label htmlFor="onboarding-username">Username</Label>
+                    <Label htmlFor="onboarding-username">{labelPrefix}Username</Label>
                     <Input
                       id="onboarding-username"
                       value={credentials.username}
@@ -121,7 +124,7 @@ export function OnboardingModal({ initialAction = "signup" }: { initialAction?: 
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <Label htmlFor="onboarding-password">Password</Label>
+                    <Label htmlFor="onboarding-password">{labelPrefix}Password</Label>
                     <Input
                       id="onboarding-password"
                       type="password"
