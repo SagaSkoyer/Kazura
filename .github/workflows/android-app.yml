@@ -93,7 +93,7 @@ jobs:
 
       - uses: actions/setup-node@v5
         with:
-          node-version: "20"
+          node-version: "24"
 
       - name: Install Playwright
         # --no-save: the test has no package.json of its own and needs nothing
@@ -136,7 +136,7 @@ jobs:
 
       - uses: actions/setup-node@v5
         with:
-          node-version: "20"
+          node-version: "24"
           cache: npm
 
       # The UI the app carries. Its own step so that a type or bundling error in
