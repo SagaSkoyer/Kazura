@@ -28,7 +28,7 @@ const ANKI_VERSION = 6;
 // user's collection, which is what keeps a layout change from rewriting the
 // note type their existing cards are attached to. See the note type versioning
 // block in pre_learn_export.py and docs/anki-note-types.md.
-const ANKI_MODEL_VERSION = "1.2";
+const ANKI_MODEL_VERSION = "1.3";
 
 const ANKI_SANS = '"Noto Sans", sans-serif';
 const ANKI_VARIANTS = {
@@ -73,7 +73,7 @@ function ankiVariantForLanguage(language) {
   return ANKI_VARIANT_BY_ALIAS[String(language || "").trim().toLowerCase()] || "default";
 }
 
-// "Kazura Mandarin v1.2" — matches pre_learn_export._model_name exactly, or
+// "Kazura Mandarin v1.3" — matches pre_learn_export._model_name exactly, or
 // an .apkg import and an AnkiConnect mine land in two different note types.
 function ankiModelNameForVariant(variant) {
   const label = (ANKI_VARIANTS[variant] || ANKI_VARIANTS.default).label;
@@ -176,7 +176,7 @@ function ankiCardFront(langAttr) {
 
 <script>
   document.querySelectorAll('.inline-audio .replay-button')
-    .forEach(b => b.innerHTML = '\\u25B6');
+    .forEach(b => b.innerHTML = '\\u{1F3A7}');
 </script>
 `.trim();
 }
@@ -206,7 +206,7 @@ function ankiCardBack(langAttr) {
 
 <script>
   document.querySelectorAll('.inline-audio .replay-button')
-    .forEach(b => b.innerHTML = '\\u25B6');
+    .forEach(b => b.innerHTML = '\\u{1F3A7}');
 </script>
 
 {{#Dictionary Definition}}<div class="info-box">{{Dictionary Definition}}</div>{{/Dictionary Definition}}
@@ -294,7 +294,8 @@ margin-right: 0.5em;
 .inline-audio .replay-button {
 all: unset;
 font-size: 16px;
-color: #ffffff;
+/* An emoji ignores the color above, and the headphones are dark on a dark card. */
+filter: brightness(0) invert(1);
 opacity: 0.5;
 cursor: pointer;
 vertical-align: middle;
@@ -491,7 +492,7 @@ async function mergedCssFor(modelName) {
 //
 // That repair path is for note types this build did not create: one pinned in
 // the settings, or a note type from before the version suffix
-// existed. A "Kazura … v1.2" the user already has was created whole by this
+// existed. A "Kazura … v1.3" the user already has was created whole by this
 // code, so it never needs repairing — and the next version arrives as a NEW
 // note type rather than as an edit to that one.
 //
@@ -639,7 +640,7 @@ function ankiFieldsForCard(card, mediaTags) {
 // reason, not from an argument each caller would fill in its own way.
 async function deliverCardToAnki(card, media, deckName) {
   const deck = deckName || opts.ankiDeck || "Kazura Mining";
-  // The note type follows the card's language ("Kazura Mandarin v1.2" and
+  // The note type follows the card's language ("Kazura Mandarin v1.3" and
   // its siblings), same as pre-learn exports, unless the user has pinned one in
   // the settings. A pinned note type still gets the card's variant for setup,
   // so if it has to be created it is created in the right script.

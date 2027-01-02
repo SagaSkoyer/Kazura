@@ -158,7 +158,10 @@ const PAGE_MESSAGES = {
   OCR_REQUEST: 'ocr-request', // + id, body, language
   /* The update pop-up has mounted and wants UPDATE_STATE. */
   UPDATE_CHECK: 'update-check',
-  /* Its button was pressed. Neither of these carries anything: what is
+  /* "Check for updates" on the Downloads page. Answered with an UPDATE_STATE
+   * that carries `asked`, and `failed` when the check did not go through. */
+  UPDATE_CHECK_NOW: 'update-check-now',
+  /* The pop-up's button was pressed. None of these carries anything: what is
    * downloaded, and from where, is the app's alone to decide. */
   UPDATE_INSTALL: 'update-install',
 };

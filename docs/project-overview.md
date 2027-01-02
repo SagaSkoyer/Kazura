@@ -947,10 +947,11 @@ event the Settings page dispatches, so a flip applies without a reload.
 
 ### Signed out, two routes draw the app itself behind the onboarding pop-up
 
-The front page has no form. **Get started** (`/start`) and **Sign in**
-(`/sign-in`) open the real layout with no user, and `OnboardingModal` over it
-asks for the language and the account together (`ENTRY_ROUTES` in
-`client/src/App.tsx`). So the sidebar and the dashboard must keep rendering with
+The front page has no form. Its **Get started** (`/start`) opens the real layout
+with no user, and `OnboardingModal` over it asks for the language and the
+account together (`ENTRY_ROUTES` in `client/src/App.tsx`). The front page has no
+Sign in button: a returning user switches the pop-up with its "Already have an
+account? Sign in" link. `/sign-in` opens the same pop-up on that side. So the sidebar and the dashboard must keep rendering with
 `user` null and send nothing; everything behind the pop-up is `inert`. There is
 no guest account: nothing works until the account exists. The account is created
 first and the language saved second, so if the second fails the same pop-up stays
@@ -1892,6 +1893,12 @@ choice made from the menu would be overwritten the moment the translation
 arrives. Progress still reports through the overlay's pending shimmer, so
 disabling the menu hides nothing. Change one surface and change the other.
 
+A translation can come back **partial** (`missingCount`). What succeeded is saved on
+the server, and pressing translate again fills in only the missing lines, so
+neither surface may call a partial one finished: both menus offer "Translate N
+missing lines" and show the status line. Neither surface translates a
+track that is already in the user's own language.
+
 Generating captions from the audio (`generateLocalCaptions`,
 `generateCaptions` on the streaming card) holds the **Primary** picker exactly
 the same way and for the same reason — the generated track does not exist until
@@ -2349,11 +2356,15 @@ track already carry a translation for this cue", and `mining.js`'s
 present — as `card.sentenceTranslation`'s default, ahead of
 `parsed.sentence_translation`. Both values ride along on the card
 (`sentenceTranslationTrack`, `sentenceTranslationLlm`,
-`sentenceTranslationSource`) so the editor's swap button (left of the
-Sentence translation field's bold button, `MINING_REFRESH_SVG`'s
+`sentenceTranslationSource`) so the editor's swap button (beside the
+Sentence translation label, `MINING_REFRESH_SVG`'s
 looping-arrow glyph) can flip between them with no second fetch — it only
 ever appears when a track translation exists, and falls back to the plain LLM
-value with no button at all otherwise. Never wire that button to a fresh
+value with no button at all otherwise. A whole-track translation Kazura
+generated counts as a track translation on both surfaces (the player's
+`kind: "translated"` track, the streaming card's `"llm"` secondary mode); on
+YouTube and Bilibili it is the only kind there is, so leaving it out means the
+button never appears there. Never wire that button to a fresh
 `ensureCueGloss`/`gloss-cue` call: the LLM half is already paid for by the
 mine's own `contextGlossFor` await before the card is built, and the whole
 point of a client-supplied `trackTranslation` is that it costs nothing to

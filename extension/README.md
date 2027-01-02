@@ -454,7 +454,7 @@ Two sources feed one list: saved rows on the server (`user_sentences` with
 the note type, field order, collection setup and tags are `mine-anki.js`'s, the
 same ones a quick mine uses, so a drained card is indistinguishable from one
 that went straight through. The note type follows the card's language
-(`Kazura Mandarin v1.0` and its siblings) unless one is pinned in the
+(`Kazura Mandarin v1.3` and its siblings) unless one is pinned in the
 settings. Tags are three: `kazura`, the surface the card
 was mined on (`kazura-youtube`, `kazura-bilibili`, `kazura-netflix`,
 `kazura-local-video`, or `kazura-reader` for a card built on the website)

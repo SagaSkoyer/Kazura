@@ -577,6 +577,7 @@ class KazuraOverlay {
     this.secondaryCues = null;
     this.translatingSubtitles = false;
     this.subtitleTranslationStatus = "";
+    this.subtitleTranslationMissing = 0;
     // Whether a cached translation already exists for the current primary
     // captions + target language — null until the background check resolves.
     // See _checkSecondaryTranslationCache().
@@ -816,10 +817,17 @@ class KazuraOverlay {
     this.secondaryCues = null;
     this.sentences.forEach((s) => { delete s.subtitleTranslation; });
     this.subtitleTranslationStatus = "";
+    this.subtitleTranslationMissing = 0;
     this.secondaryTranslationCached = null;
     this._secondaryCacheCheckKey = null;
     this._translationSourceKey = null;
     if (this.translationEl) { this.translationEl.remove(); this.translationEl = null; }
+  }
+
+  _primaryLanguage() {
+    return this.captionSource === "track" && this.activeTrack?.languageCode
+      ? codeToLanguageName(this.activeTrack.languageCode)
+      : this.selectedLanguage || this.user?.lastLanguage || "Japanese";
   }
 
   _primaryTranslationCues() {
@@ -992,15 +1000,13 @@ class KazuraOverlay {
   // applied.
   async _checkSecondaryTranslationCache() {
     if (!this.user?.id || !this.sentences.length) return;
-    const sourceLanguage = this.captionSource === "track" && this.activeTrack?.languageCode
-      ? codeToLanguageName(this.activeTrack.languageCode)
-      : this.selectedLanguage || this.user?.lastLanguage || "Japanese";
+    const sourceLanguage = this._primaryLanguage();
     const targetLanguage = subtitleTargetLanguage(this.user);
     const cues = this._primaryTranslationCues();
     const key = `${sourceLanguage}::${targetLanguage}::${this._primaryTranslationKey(cues)}`;
     if (key === this._secondaryCacheCheckKey) return;
     this._secondaryCacheCheckKey = key;
-    // Drop straight back to the neutral "Translate to X" wording for the new
+    // Drop straight back to the neutral "Generate X subtitles…" wording for the new
     // pairing rather than keep showing the previous pairing's cached state
     // until this check resolves. Not re-rendered immediately — this runs after
     // the render pass that call it has already finished building the DOM;
@@ -1029,9 +1035,7 @@ class KazuraOverlay {
       return;
     }
 
-    const sourceLanguage = this.captionSource === "track" && this.activeTrack?.languageCode
-      ? codeToLanguageName(this.activeTrack.languageCode)
-      : this.selectedLanguage || this.user?.lastLanguage || "Japanese";
+    const sourceLanguage = this._primaryLanguage();
     const targetLanguage = subtitleTargetLanguage(this.user);
     const cues = this._primaryTranslationCues();
     const sourceKey = this._primaryTranslationKey(cues);
@@ -1041,6 +1045,7 @@ class KazuraOverlay {
     this.secondaryTrack = null;
     this.secondaryCues = null;
     this._translationSourceKey = sourceKey;
+    this.subtitleTranslationMissing = 0;
     this.subtitleTranslationStatus = `Translating ${cues.length} cues to ${targetLanguage}...`;
     this.render();
     try {
@@ -1072,13 +1077,12 @@ class KazuraOverlay {
       this.subtitleTranslationStatus = r.missingCount
         ? `${baseStatus} ${r.missingCount} cue${r.missingCount === 1 ? "" : "s"} left untranslated.`
         : baseStatus;
-      // The backend now has this pairing cached regardless of whether this
-      // call itself was the cache hit, so the dropdown's top item can flip to
-      // "Translated" immediately instead of waiting on the next
-      // _checkSecondaryTranslationCache() pass — which would otherwise never
-      // re-fire, since its key is keyed off the primary text and that hasn't
-      // changed.
-      this.secondaryTranslationCached = true;
+      // Flipped here because _checkSecondaryTranslationCache() will not re-fire
+      // for the same primary text. Only a complete translation counts: after a
+      // partial one the top item stays a press, and the server fills in just
+      // the missing cues.
+      this.subtitleTranslationMissing = r.missingCount || 0;
+      this.secondaryTranslationCached = !r.missingCount;
     } catch (e) {
       this.secondaryMode = "off";
       this.subtitleTranslationStatus = e?.message || String(e);
@@ -2080,8 +2084,19 @@ class KazuraOverlay {
   // player's trackTranslationForCue in player.js. Looked up by the cue's own
   // midpoint rather than `this._lastTime`, since mining can run a moment
   // after the cue that prompted it stopped being the active one.
+  //
+  // A whole-track translation ("llm" mode, the only secondary YouTube and
+  // Bilibili offer) counts too, as the player's `kind: "translated"` track
+  // does. `cue` is the sentence object itself, so its line is read straight
+  // off it. Only `subtitleTranslation`, never secondaryText()'s fallback to
+  // the parse: that is the other side of the editor's swap button.
   trackTranslationForCue(cue) {
-    if (this.secondaryMode !== "track" || !cue) return "";
+    if (!cue) return "";
+    if (this.secondaryMode === "llm") {
+      return this._translationSourceKey === this._primaryTranslationKey()
+        ? cue.subtitleTranslation || "" : "";
+    }
+    if (this.secondaryMode !== "track") return "";
     const mid = (cue.start + cue.end) / 2;
     return findCueForTime(this.secondaryCues, mid)?.text || "";
   }
@@ -2310,6 +2325,8 @@ class KazuraOverlay {
   buildSecondaryDropdown() {
     const hasPrimary = this.sentences.length > 0;
     const targetLanguage = subtitleTargetLanguage(this.user);
+    const sameLanguage = hasPrimary && this._primaryLanguage() === targetLanguage;
+    const canTranslate = hasPrimary && !sameLanguage;
     let activeLabel = "None";
     if (this.secondaryMode === "track" && this.secondaryTrack) activeLabel = trackLabel(this.secondaryTrack);
     else if (this.secondaryMode === "llm") activeLabel = `${targetLanguage} (translated)`;
@@ -2338,23 +2355,26 @@ class KazuraOverlay {
     let translateLabel;
     if (this.translatingSubtitles) translateLabel = "Translating...";
     else if (this.secondaryTranslationCached) translateLabel = `${targetLanguage} - Translated`;
-    else translateLabel = `Translate to ${targetLanguage}`;
+    else if (this.subtitleTranslationMissing) translateLabel = `Translate ${this.subtitleTranslationMissing} missing line${this.subtitleTranslationMissing === 1 ? "" : "s"}`;
+    else translateLabel = `Generate ${targetLanguage} subtitles by translating primary subtitle track`;
     const translateItem = el("button", {
-      class: "s-dd-item s-dd-item--action" + (this.secondaryMode === "llm" ? " -active" : "") + (hasPrimary ? "" : " s-dd-item--disabled"),
+      class: "s-dd-item s-dd-item--action" + (this.secondaryMode === "llm" ? " -active" : "") + (canTranslate ? "" : " s-dd-item--disabled"),
       type: "button",
-      title: hasPrimary
+      title: sameLanguage
+        ? `These captions are already in ${targetLanguage}`
+        : hasPrimary
         ? (this.secondaryTranslationCached
           ? `Use the ${targetLanguage} translation already cached for these captions`
           : `Translate current captions to ${targetLanguage}`)
         : "Select a primary caption track first",
       onclick: (e) => {
         e.stopPropagation();
-        if (!hasPrimary) return;
+        if (!canTranslate) return;
         menu.classList.add("hidden");
         this.translateCurrentSubtitles();
       },
     }, translateLabel);
-    if (!hasPrimary) translateItem.disabled = true;
+    if (!canTranslate) translateItem.disabled = true;
     menu.appendChild(translateItem);
     if (this.secondaryTranslationCached) {
       menu.appendChild(el("button", {
@@ -2366,6 +2386,13 @@ class KazuraOverlay {
           this.translateCurrentSubtitles({ regenerate: true });
         },
       }, "↻ Regenerate"));
+    }
+    if (this.subtitleTranslationStatus && !this.translatingSubtitles) {
+      // As the player's picker shows it: the only place a failed or partial
+      // translation is reported.
+      const status = el("button", { class: "s-dd-item s-dd-item--disabled", type: "button" }, this.subtitleTranslationStatus);
+      status.disabled = true;
+      menu.appendChild(status);
     }
     menu.appendChild(el("div", { class: "s-dd-divider" }));
     if (VIDEO_SITE.id === "netflix") {

@@ -8,7 +8,8 @@ local UI, not an offline mode.
 
 **A website deploy therefore no longer reaches the apps.** A new version of the
 app does. The app says so itself ("New version available") when the **major**
-version went up; a minor release is only on the site's Downloads page.
+version went up; a minor release is only on the site's Downloads page, whose
+**Check for updates** link (Windows app only) offers any newer version.
 
 ## Beta and main
 
@@ -85,7 +86,8 @@ so somebody still on 1.x is offered 2.3 even if 2.3 was a minor release. Never l
 either number: an app does not install a version lower than its own.
 
 To withdraw a bad release, release a fixed one. People who already
-installed the bad one are only told if the fix raises the major.
+installed the bad one are only told if the fix raises the major, or if they press
+Check for updates in the Windows app.
 
 ## The Downloads page
 
@@ -97,6 +99,11 @@ upload has finished, so nobody meets a missing or half-written file. The GitHub 
 serve it: the repository is private, so they answer 404 to everybody else. The
 extension reads "Coming soon": it will be on the Chrome Web Store, which updates it
 too, and is not handed out as a zip.
+
+Inside the Windows app the page ends with a **Check for updates** link
+(`checkNow` in `desktop/src/main/updates.js`). It offers any newer version, not
+only a higher major, because somebody who presses it is asking. The offer is the
+usual pop-up; "latest version" and "couldn't check" are said beside the link.
 
 | File | Replaced by |
 |---|---|
@@ -147,7 +154,8 @@ long as somebody puts an update off. **Treat `/api` as public:** add fields and
 routes, and do not remove or repurpose one the last few app releases call. The
 apps mark their requests with `KazuraDesktop/<version>` and
 `KazuraAndroid/<version>` in the user agent, which is how to see from the logs
-who is left. Minor releases are never offered, so expect **every** version since
+who is left. Minor releases are offered only to somebody who
+presses Check for updates, so expect **every** version since
 the last major to be in use: a change that breaks one of them needs a new major.
 
 ## How the UI is served
@@ -182,7 +190,9 @@ saves. `test-electron/site-bundle.js` is the test for exactly that.
 
 The site draws it (`client/src/components/app-update-prompt.tsx`) and the app does
 the work, like everything else the two apps add. Three messages, on both bridges:
-`update-check` and `update-install` out, `update-state` back. The first two carry
+`update-check` and `update-install` out, `update-state` back. The desktop has a
+fourth, `update-check-now`, for the Downloads page's link, answered by an
+`update-state` with `asked` (and `failed`) on it. The ones going out carry
 nothing but their type, so no script on the page can choose what gets installed.
 
 * **Desktop**: `src/main/updates.js` over electron-updater. Update downloads,

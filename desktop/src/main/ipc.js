@@ -190,8 +190,10 @@ function register({ onCapture = () => {}, onSettingsChanged = () => {}, onQuit =
         }),
       );
     }
-    /* The update pop-up: what there is, and its one button. */
+    /* The update pop-up: what there is, and its one button. Between them, the
+       Downloads page's "Check for updates". */
     if (message.type === PAGE_MESSAGES.UPDATE_CHECK) updates.report(sendUpdateState);
+    if (message.type === PAGE_MESSAGES.UPDATE_CHECK_NOW) updates.checkNow(sendUpdateState);
     if (message.type === PAGE_MESSAGES.UPDATE_INSTALL) updates.install();
     /* The Comics library: the OS picker, and reads of what was picked. */
     if (message.type === PAGE_MESSAGES.COMIC_FORGET) comicFiles.forget(message.token);

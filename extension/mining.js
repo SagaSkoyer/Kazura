@@ -1790,9 +1790,10 @@ function showMiningEditorLoader() {
           <div class="smce__skel smce__skel--block"></div>
           <div class="smce__skel smce__skel--block"></div>
         </div>
-        <div class="smce__skel smce__skel--frame"></div>
-        <div class="smce__skel smce__skel--row"></div>
-        <div class="smce__skel smce__skel--block smce__skel--wide"></div>
+        <div class="smce__row smce__row--pair">
+          <div class="smce__skel smce__skel--frame"></div>
+          <div class="smce__skel smce__skel--wide"></div>
+        </div>
       </div>
       <footer class="smce__footer"><div class="smce__skel smce__skel--status"></div></footer>
     </section>`;
@@ -1973,14 +1974,16 @@ async function openMiningCardEditor({ card, userId, wordState, ankiDeck, onAnkiD
             <div class="smce__rich" data-field="sentenceTranslation" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Sentence translation" data-placeholder="Sentence translation"></div>
           </div>
         </div>
-        <section class="smce__section">
-          <div class="smce__section-head"><h3>Image</h3></div>
-          <div class="smce__frame" data-image-preview><span>No image captured</span></div>
-        </section>
-        <section class="smce__section">
-          <div class="smce__section-head"><h3>Dictionary definition</h3>${formatGroup("dictionaryDefinition", "Dictionary definition")}</div>
-          <div class="smce__rich smce__rich--wide" data-field="dictionaryDefinition" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Dictionary definition" data-placeholder="Dictionary definition"></div>
-        </section>
+        <div class="smce__row smce__row--pair">
+          <div class="smce__field">
+            <div class="smce__field-head"><span>Image</span></div>
+            <div class="smce__frame" data-image-preview><span>No image captured</span></div>
+          </div>
+          <div class="smce__field smce__field--fill">
+            <div class="smce__field-head"><span>Dictionary definition</span>${formatGroup("dictionaryDefinition", "Dictionary definition")}</div>
+            <div class="smce__rich smce__rich--wide" data-field="dictionaryDefinition" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Dictionary definition" data-placeholder="Dictionary definition"></div>
+          </div>
+        </div>
       </div>
       <footer class="smce__footer">
         <p data-editor-status role="status" aria-live="polite"></p>
