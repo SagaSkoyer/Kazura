@@ -26,10 +26,10 @@ The clients of [kazura.io](https://kazura.io), a free reading and video tool for
 
 Click a word in a YouTube subtitle:
 
-![A word pop-up with dictionary senses open over a Japanese YouTube subtitle and its English translation](attached_assets/screenshot-youtube-mining.webp)
+<img src="attached_assets/screenshot-youtube-mining.webp" alt="A word pop-up with dictionary senses open over a Japanese YouTube subtitle and its English translation" width="50%">
 
 Review the card's information, then send it to Anki for SRS:
 
-![The mining panel over an animated video, with trimmable sentence audio, word, translation and video frame](attached_assets/screenshot-anki-mining.webp)
+<img src="attached_assets/screenshot-anki-mining.webp" alt="The mining panel over an animated video, with trimmable sentence audio, word, translation and video frame" width="50%">
 
 
