@@ -2080,8 +2080,19 @@ class KazuraOverlay {
   // player's trackTranslationForCue in player.js. Looked up by the cue's own
   // midpoint rather than `this._lastTime`, since mining can run a moment
   // after the cue that prompted it stopped being the active one.
+  //
+  // A whole-track translation ("llm" mode, the only secondary YouTube and
+  // Bilibili offer) counts too, as the player's `kind: "translated"` track
+  // does. `cue` is the sentence object itself, so its line is read straight
+  // off it. Only `subtitleTranslation`, never secondaryText()'s fallback to
+  // the parse: that is the other side of the editor's swap button.
   trackTranslationForCue(cue) {
-    if (this.secondaryMode !== "track" || !cue) return "";
+    if (!cue) return "";
+    if (this.secondaryMode === "llm") {
+      return this._translationSourceKey === this._primaryTranslationKey()
+        ? cue.subtitleTranslation || "" : "";
+    }
+    if (this.secondaryMode !== "track") return "";
     const mid = (cue.start + cue.end) / 2;
     return findCueForTime(this.secondaryCues, mid)?.text || "";
   }

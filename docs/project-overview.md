@@ -2350,11 +2350,15 @@ track already carry a translation for this cue", and `mining.js`'s
 present — as `card.sentenceTranslation`'s default, ahead of
 `parsed.sentence_translation`. Both values ride along on the card
 (`sentenceTranslationTrack`, `sentenceTranslationLlm`,
-`sentenceTranslationSource`) so the editor's swap button (left of the
-Sentence translation field's bold button, `MINING_REFRESH_SVG`'s
+`sentenceTranslationSource`) so the editor's swap button (beside the
+Sentence translation label, `MINING_REFRESH_SVG`'s
 looping-arrow glyph) can flip between them with no second fetch — it only
 ever appears when a track translation exists, and falls back to the plain LLM
-value with no button at all otherwise. Never wire that button to a fresh
+value with no button at all otherwise. A whole-track translation Kazura
+generated counts as a track translation on both surfaces (the player's
+`kind: "translated"` track, the streaming card's `"llm"` secondary mode); on
+YouTube and Bilibili it is the only kind there is, so leaving it out means the
+button never appears there. Never wire that button to a fresh
 `ensureCueGloss`/`gloss-cue` call: the LLM half is already paid for by the
 mine's own `contextGlossFor` await before the card is built, and the whole
 point of a client-supplied `trackTranslation` is that it costs nothing to
