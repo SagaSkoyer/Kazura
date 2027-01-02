@@ -316,7 +316,7 @@ export default function Header() {
   // Split the list: languages the user has saved settings for go on top,
   // separated from the rest by a divider (both keep SELECTABLE_LANGUAGE_NAMES
   // order). The list is imported rather than spelled out here because this
-  // menu and the onboarding modal used to carry two copies of it, and one of
+  // menu and the Get Started page used to carry two copies of it, and one of
   // them was always a language behind. `WITHHELD_STUDY_LANGUAGES` in
   // `lib/languages` is what keeps the unfinished ones out of both.
   const startedLanguages = SELECTABLE_LANGUAGE_NAMES.filter((lang) => savedLanguages.includes(lang));

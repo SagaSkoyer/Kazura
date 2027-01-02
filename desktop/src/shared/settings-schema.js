@@ -60,19 +60,17 @@ const DEFAULT_SETTINGS = Object.freeze({
   debugDumpResponses: false,
 
   /* Bulk Align Subtitles: the folders last chosen in the OS picker (null
-   * `subsDir` is "with the videos", null `outputDir` is an Aligned folder inside
-   * them) and its Advanced options. Written by src/main/aligner.js alone and
+   * `subsDir` is "with the videos") and its Advanced options. Written by src/main/aligner.js alone and
    * never sent to the page. */
   aligner: Object.freeze({
     videoDir: null,
     subsDir: null,
-    outputDir: null,
-    method: 'FFSUBSYNC',
-    otherMethods: true,
+    method: 'ALL',
     saveSubtitles: false,
     condensedAudio: false,
     condensedPadding: 0.5,
     useGpu: false,
+    copyVideos: false,
   }),
 
   /* Remembered across restarts. null until the window has been placed once. */
@@ -176,7 +174,7 @@ function distinctToggleHotkey(input, d) {
   return taken.includes(d.toggleWindowHotkey.toLowerCase()) ? '' : d.toggleWindowHotkey;
 }
 
-const ALIGN_METHODS = ['FFSUBSYNC', 'ALASS', 'AUTOSUBSYNC'];
+const ALIGN_METHODS = ['ALL', 'FFSUBSYNC', 'ALASS', 'AUTOSUBSYNC'];
 
 function asAligner(value) {
   const input = value && typeof value === 'object' ? value : {};
@@ -185,15 +183,17 @@ function asAligner(value) {
   return {
     videoDir: folder(input.videoDir),
     subsDir: folder(input.subsDir),
-    outputDir: folder(input.outputDir),
-    method: ALIGN_METHODS.includes(input.method) ? input.method : d.method,
-    otherMethods: asBoolean(input.otherMethods, d.otherMethods),
+    /* `otherMethods` was a switch beside a method that was always set. On, which
+     * was the default, it is today's ALL. */
+    method: ALIGN_METHODS.includes(input.method) && input.otherMethods !== true
+      ? input.method : d.method,
     saveSubtitles: asBoolean(input.saveSubtitles, d.saveSubtitles),
     condensedAudio: asBoolean(input.condensedAudio, d.condensedAudio),
     condensedPadding: Number.isFinite(input.condensedPadding)
       ? Math.min(10, Math.max(0, input.condensedPadding))
       : d.condensedPadding,
     useGpu: asBoolean(input.useGpu, d.useGpu),
+    copyVideos: asBoolean(input.copyVideos, d.copyVideos),
   };
 }
 

@@ -260,22 +260,22 @@ async function signInWithPassword({ username, password }) {
   return await storeSession(data);
 }
 
-// Username + email + password account creation — the popup's "Create Account"
+// Username + password account creation — the popup's "Create Account"
 // path, mirroring the website's own signup form (login.tsx) against the same
 // /api/auth/register endpoint. `language` is the popup's new-account language
 // picker, not a field the endpoint knows about: it is written afterwards
 // through the same PATCH updateLanguage() uses, so a freshly created account
 // gets a users.last_language exactly the way an existing one gets a new one —
 // including the analyzer pre-pull for Japanese/Korean.
-async function registerLocalUser({ username, email, password, language }) {
-  if (!username || !email || !password) {
-    throw new Error("Enter an email, username and password");
+async function registerLocalUser({ username, password, language }) {
+  if (!username || !password) {
+    throw new Error("Enter a username and password");
   }
 
   const res = await fetch(`${KAZURA_API_BASE}/api/auth/register`, {
     method: "POST",
     headers: { "Content-Type": "application/json", "X-Kazura-Client": "extension" },
-    body: JSON.stringify({ username, email, password }),
+    body: JSON.stringify({ username, password }),
   });
   const data = await res.json().catch(() => null);
   if (!res.ok || !data?.user) {

@@ -219,8 +219,8 @@ Step by step, including pointing it at another backend:
    screen is just "Create Account" and "Sign In". Sign In is the existing
    username/email + password form. Create Account is a study-language picker
    (which pre-pulls that language's analyzer assets and becomes
-   `users.last_language` on success) plus email, username, password and
-   confirm password — both flows post straight to `/api/auth/register` or
+   `users.last_language` on success) plus username, password and
+   confirm password (never an email) — both flows post straight to `/api/auth/register` or
    `/api/auth/login`, the same endpoints the website's own signup form uses.
 
    The response carries a session token (the extension sends

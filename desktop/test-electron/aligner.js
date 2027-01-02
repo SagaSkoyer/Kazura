@@ -210,6 +210,7 @@ app.whenReady().then(async () => {
   const { dialog, ipcMain } = require('electron');
   const season = fs.mkdtempSync(path.join(os.tmpdir(), 'kazura-season-'));
   const other = fs.mkdtempSync(path.join(os.tmpdir(), 'kazura-other-'));
+  const third = fs.mkdtempSync(path.join(os.tmpdir(), 'kazura-third-'));
   let picked = season;
   dialog.showOpenDialog = async () => ({ canceled: !picked, filePaths: picked ? [picked] : [] });
   const tracks = (...langs) => langs.map((lang, i) => (
@@ -272,8 +273,7 @@ app.whenReady().then(async () => {
     await click('pick-video');
     await waitFor(() => shown('audio'), 'the audio track');
     assert.equal(await text('path-video'), season);
-    assert.equal(await text('path-subs'), 'Same folder as the videos');
-    assert.equal(await text('path-out'), path.join(season, 'Aligned'));
+    assert.equal(await text('path-subs'), 'In the same folder as the videos');
     assert.equal(await text('audio'), '2 · Japanese');
     assert.equal(await text('audio-hint'), 'Track 2 of 2 in all 2 videos');
     assert.equal(await shown('audio-warn'), false);
@@ -311,15 +311,16 @@ app.whenReady().then(async () => {
 
   await check('another season starts from the defaults again', async () => {
     picked = other;
-    await click('pick-out');
-    await waitFor(async () => (await text('path-out')) === other, 'the output folder');
+    await click('pick-subs');
+    await waitFor(async () => (await text('path-subs')) === other, 'the subtitles folder');
+    picked = third;
     probe = { videos: 2, files: [
       { video: 'ep01.mkv', tracks: tracks('en', 'ja') },
       { video: 'ep02.mkv', tracks: tracks('ja', 'en') },
     ] };
     await click('pick-video');
-    await waitFor(async () => (await text('path-video')) === other, 'the video folder');
-    assert.equal(await text('path-out'), path.join(other, 'Aligned'));
+    await waitFor(async () => (await text('path-video')) === third, 'the video folder');
+    assert.equal(await text('path-subs'), 'In the same folder as the videos');
     await waitFor(async () => (await text('audio')) === 'Japanese', 'the mixed tracks');
   });
 
@@ -327,6 +328,9 @@ app.whenReady().then(async () => {
     assert.equal(await shown('padding-row'), false);
     await fire('condensed', 'checked', true);
     await fire('use-gpu', 'checked', true);
+    assert.equal(await run('document.getElementById("copy-videos").checked'), false);
+    await fire('copy-videos', 'checked', true);
+    assert.equal(await text('method'), 'All methods');
     await run('document.querySelector("#method-menu [data-value=ALASS]").click()');
     await settle();
     assert.equal(await run('!document.getElementById("padding-row").hidden'), true);
@@ -334,7 +338,8 @@ app.whenReady().then(async () => {
     assert.equal(saved.condensedAudio, true);
     assert.equal(saved.useGpu, true);
     assert.equal(saved.method, 'ALASS');
-    assert.equal(saved.videoDir, other);
+    assert.equal(saved.copyVideos, true);
+    assert.equal(saved.videoDir, third);
   });
 
   const row = (list, video) => run(`(() => {
@@ -356,7 +361,8 @@ app.whenReady().then(async () => {
     await click('run');
     await settle();
     assert.deepEqual(job.audioTracks, { 'ep01.mkv': 2, 'ep02.mkv': 1 });
-    assert.deepEqual(job.engines, { FFSUBSYNC: 1, ALASS: 2, AUTOSUBSYNC: 1 });
+    assert.deepEqual(job.engines, { FFSUBSYNC: 0, ALASS: 2, AUTOSUBSYNC: 0 });
+    assert.equal(job.copyVideos, true);
     assert.equal(job.subLang, 'ja');
     assert.equal(Object.keys(job).some((key) => /dir/i.test(key)), false);
     assert.equal(await shown('setup'), false);
@@ -430,7 +436,10 @@ app.whenReady().then(async () => {
   await check('a run that never got going returns to the form with the reason', async () => {
     await click('again');
     assert.equal(await shown('setup'), true);
+    await run('document.querySelector("#method-menu [data-value=ALL]").click()');
     await click('run');
+    await settle();
+    assert.deepEqual(job.engines, { FFSUBSYNC: 2, ALASS: 1, AUTOSUBSYNC: 1 });
     await emit(
       { event: 'fatal', message: 'No subtitle files in there.' },
       { event: 'finished', code: 1, cancelled: false },

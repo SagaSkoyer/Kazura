@@ -14,6 +14,7 @@ import Stats from "@/pages/stats";
 import AssistedReader from "@/pages/assisted-reader";
 import DocumentReader from "@/pages/document-reader";
 import LoginPage from "@/pages/login";
+import GetStartedPage from "@/pages/get-started";
 import SavedSentences from "@/pages/saved-sentences";
 import QuickReader from "@/pages/quick-reader";
 import WordLookup from "@/pages/word-lookup";
@@ -30,13 +31,12 @@ import SettingsPage from "@/pages/settings";
 import DownloadsPage from "@/pages/downloads";
 import Header from "@/components/layout/header";
 import { ColorSchemeProvider } from "@/components/color-scheme-provider";
-import { OnboardingModal } from "@/components/onboarding-modal";
 import { AppUpdatePrompt } from "@/components/app-update-prompt";
 
 // Moved to main.tsx for highest-level capture
 
-/* The signed-out front page's two ways in. Both open the app itself, with the
- * onboarding pop-up over it asking for the account. */
+/* The signed-out front page's two ways in. Both show the Get Started
+ * page, which asks for the account, and lead to the dashboard once there is one. */
 const ENTRY_ROUTES = ["/start", "/sign-in"];
 
 function AppLayout() {
@@ -44,9 +44,6 @@ function AppLayout() {
   const [location] = useLocation();
   const isAssistedReader = location.startsWith('/r');
   const [focusedReading, setFocusedReading] = useState(false);
-
-  // Signed out (an entry route), or an account with no language set yet.
-  const showOnboarding = !user?.lastLanguage;
 
   // Listen for focused reading changes
   useEffect(() => {
@@ -70,22 +67,21 @@ function AppLayout() {
 
   const tempHideHeader = hideHeaderInFocused || isDocumentReader || isPreLearnResults;
 
+  // Signed out (an entry route), or an account with no language set yet: the
+  // app is not drawn at all until that is settled.
+  if (!user?.lastLanguage) {
+    return <GetStartedPage initialAction={location === "/sign-in" ? "signin" : "signup"} />;
+  }
+
   return (
     <>
-      {showOnboarding && (
-        <OnboardingModal initialAction={location === "/sign-in" ? "signin" : "signup"} />
-      )}
       {/* `app-has-sidebar` is how the shell tells the reader dock where the body
           column starts (`--body-inset` in index.css). The dock is fixed to the
           viewport, so without it the dock centres on the window and sits half a
           sidebar left of the text — plain in the desktop companion's narrow
           window. It tracks the sidebar, so it is absent on the routes below
-          that hide it.
-
-          `inert` while the pop-up is up: signed out, a link tabbed to behind it
-          would lead back to the front page. React 18 has no prop for it, hence
-          the lowercase string attribute. */}
-      <div {...(showOnboarding ? { inert: "" } : {})} className={`flex min-h-screen ${tempHideHeader ? "" : "app-has-sidebar"}`}>
+          that hide it. */}
+      <div className={`flex min-h-screen ${tempHideHeader ? "" : "app-has-sidebar"}`}>
         {!tempHideHeader && <Header />}
         <div className="flex-1 min-w-0">
           <main className={tempHideHeader ? "" : "p-4 sm:p-6 md:p-8"}>
@@ -94,7 +90,7 @@ function AppLayout() {
                 <Route path="/" component={Dashboard} />
                 {ENTRY_ROUTES.map((path) => (
                   <Route key={path} path={path}>
-                    {() => (user ? <Redirect to="/" replace /> : <Dashboard />)}
+                    {() => <Redirect to="/" replace />}
                   </Route>
                 ))}
                 <Route path="/my-vocabulary" component={Vocabulary} />

@@ -23,8 +23,9 @@ export default function PrivacyPage() {
         <h2 className="text-xl font-semibold">Information we collect</h2>
         <ul className="list-disc pl-6 space-y-2">
           <li>
-            <strong>Account information.</strong> We receive your username, email
-            address, and password when you create an account. Passwords are transmitted
+            <strong>Account information.</strong> We receive your username and password
+            when you create an account. An email address is not required; if you gave one
+            when signing up, we store it. Passwords are transmitted
             over an encrypted connection and stored only as a secure hash. The
             extension stores a session token locally so it can keep you signed in.
           </li>

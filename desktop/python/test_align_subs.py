@@ -24,6 +24,8 @@ not print the event protocol.
 """
 
 import io
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -642,6 +644,97 @@ class Single(unittest.TestCase):
         code, events = self._run(dict.fromkeys(A.ENGINE_ORDER, lambda *args: None))
         self.assertEqual(code, 1)
         self.assertEqual(events[-1][0], "fatal")
+
+
+@unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "needs ffmpeg")
+class Output(unittest.TestCase):
+    """What a run leaves on disk. By default it rewrites the user's own videos."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.dir = Path(tmp.name)
+        self.events = []
+        patch = mock.patch.object(
+            A, "emit", lambda event, **fields: self.events.append((event, fields)))
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def _video(self, name, title="Signs"):
+        """Three seconds of picture and sound, with a track that is not ours."""
+        sub = self.dir / "own.srt"
+        sub.write_text(srt([(0, "own")]), encoding="utf-8")
+        mp4 = name.endswith(".mp4")
+        subprocess.run([
+            "ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc=d=3:s=64x64",
+            "-i", str(sub), "-f", "lavfi", "-i", "sine=d=3",
+            "-map", "0", "-map", "1", "-map", "2", "-c:v", "mpeg4",
+            "-c:s", "mov_text" if mp4 else "srt",
+            "-metadata:s:s:0", f"{'handler_name' if mp4 else 'title'}={title}",
+            str(self.dir / name),
+        ], check=True)
+        sub.unlink()
+        (self.dir / "ep.srt").write_text(srt([(0, "そうだ"), (1, "ね")]), encoding="utf-8")
+        return self.dir / name
+
+    def _run(self, engines=(2, 1, 1), **job):
+        copies = dict.fromkeys(A.ENGINE_ORDER, Single._copies)
+        with mock.patch.multiple(
+            A, ENGINE_RUNNERS=copies,
+            match_subtitles=lambda videos, subs, *_: {
+                v: (subs[0], {"percent": 50.0}, []) for v in videos},
+            compute_shift_stats=lambda *_: None,
+        ):
+            return A.do_run({
+                "videoDir": str(self.dir), "stagingDir": str(self.dir / ".staging"),
+                "engines": dict(zip(A.ENGINE_ORDER, engines)), "subLang": "ja", **job})
+
+    @staticmethod
+    def _names(video):
+        return [s["tags"].get("title") or s["tags"].get("handler_name")
+                for s in A.probe(video)["streams"] if s["codec_type"] == "subtitle"]
+
+    ALL = ["Aligned (method 1)", "Aligned (method 2)", "Aligned (method 3)", "Untimed-Original"]
+
+    def test_a_second_run_replaces_our_tracks_and_keeps_the_rest(self):
+        for name in ("ep.mkv", "ep.mp4"):
+            with self.subTest(name):
+                video = self._video(name)
+                self.assertEqual(self._run(), 0)
+                self.assertEqual(self._names(video), ["Signs", *self.ALL])
+                self.assertEqual(self._run(engines=(0, 2, 0)), 0)
+                self.assertEqual(self._names(video),
+                                 ["Signs", "Aligned (method 2)", "Untimed-Original"])
+                default = [s["disposition"]["default"] for s in A.probe(video)["streams"]
+                           if s["codec_type"] == "subtitle"]
+                self.assertEqual(default, [0, 1, 0])
+                video.unlink()
+        self.assertEqual(sorted(p.name for p in self.dir.iterdir()), [".staging", "ep.srt"])
+
+    def test_a_copy_leaves_the_video_alone(self):
+        video = self._video("ep.mkv")
+        before = video.read_bytes()
+        self.assertEqual(self._run(copyVideos=True), 0)
+        self.assertEqual(video.read_bytes(), before)
+        self.assertEqual(self._names(self.dir / "Aligned Videos" / "ep.mkv"), ["Signs", *self.ALL])
+
+    def test_the_extra_files_get_folders_of_their_own(self):
+        self._video("ep.mkv", title="Aligned (method 1)")
+        self.assertEqual(self._run(saveSubtitles=True, condensedAudio=True), 0)
+        self.assertEqual([p.name for p in (self.dir / "Audio").iterdir()], ["ep.condensed.mp3"])
+        self.assertEqual(sorted(p.name for p in (self.dir / "Aligned Subtitles").iterdir()),
+                         ["ep.alass.srt", "ep.autosubsync.srt", "ep.ffsubsync.srt"])
+
+    def test_a_failure_leaves_the_video_as_it_was(self):
+        video = self._video("ep.mkv")
+        before = video.read_bytes()
+        with mock.patch.object(A, "holds_everything", return_value=False):
+            self.assertEqual(self._run(), 1)
+        with mock.patch.object(A.os, "replace", side_effect=PermissionError):
+            self.assertEqual(self._run(), 1)
+        self.assertIn("open in another program", str(self.events))
+        self.assertEqual(video.read_bytes(), before)
+        self.assertEqual(list((self.dir / ".staging").iterdir()), [])
 
 
 if __name__ == "__main__":
