@@ -2,7 +2,7 @@
 
 The clients of [kazura.io](https://kazura.io), a free reading and video tool for language learners.
 
-## Watch
+### Watch
 - **Video Support**: watch Netflix, YouTube, Bilibili or your own local files.
 - **Bulk Subtitle Alignment**: match a folder of subtitle files to each file and align their timing to the video.
 - **Clickable Subtitles**: click any word in a subtitle for a pop-up definition in context.
@@ -10,19 +10,19 @@ The clients of [kazura.io](https://kazura.io), a free reading and video tool for
 - **Subtitle Generation**: generate subtitles from the audio when a video has none.
 - **Anki Mining**: make a card in one click, with audio, dictionary entry and screenshot.
 
-## Read
+### Read
 - **Assisted Reader**: read sentence by sentence with breakdowns, or a full page at a time.
 - **Native Audio**: hear words pronounced by native speakers, and listen to whole sentences.
 - **Sentence Translations**: show a bilingual translation of each sentence, or leave it off.
 - **Progress Sync**: keep your current page and progress across devices.
 
-## And More
+### And More
 - **Comics and Webtoons**: read with word-lookup support
 - **Video Games**: look up and parse text in games by capturing it from the screen.
 - **Pre-Learn**: study the upcoming unknown words in a book or show before you start it.
 - **Vocabulary Import**: load your known vocabulary from other tools like Anki.
 
-## Video Mining Workflow - Screenshots
+### Video Mining Workflow - Screenshots
 
 Click a word in a YouTube subtitle:
 
