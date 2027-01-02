@@ -4,13 +4,16 @@ KAZURA - LICENSES
 KAZURA'S OWN CODE
 -----------------
 
-Copyright (c) Kazura. All rights reserved.
+Copyright (c) Kazura.
 
-The source is publicly visible, but no license is granted to use, copy, modify
-or distribute it. Third-party material listed below stays under its own license,
-and nothing above limits the rights those licenses give you.
+GNU General Public License v3.0 (GPL-3.0-only). The full text is in LICENSE.
 
-This file names each third-party license. It does not reproduce the full texts.
+This covers only what Kazura's authors have the right to license. Third-party
+material stays under its own license, and material copied or ported from
+software that does not permit it is not relicensed here.
+
+This file names each third-party license. Apart from Kazura's own (see
+LICENSE), it does not reproduce the full texts.
 
 
 BUNDLED IN THE REPOSITORY AND THE BROWSER EXTENSION
@@ -54,6 +57,10 @@ CODE PORTED FROM OTHER PROJECTS
 Fushi manga OCR and reader                GPL-3.0
     client/src/lib/comic-lens.ts and the Comics reader
     https://github.com/hajisensai/Fushi
+    Copyright (c) the Fushi Authors. Kazura's version is modified and is not
+    an official Fushi build. Fushi is free and open-source software, and its
+    official builds are free of charge. It adds terms under GPL section 7:
+    https://github.com/hajisensai/Fushi/blob/main/ADDITIONAL_TERMS.md
 
 
 DATA DOWNLOADED AT RUN TIME
